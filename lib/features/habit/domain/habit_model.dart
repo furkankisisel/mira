@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'habit_types.dart';
+import 'habit_weekdays.dart';
 import 'subtask_model.dart';
 import '../../../core/icons/icon_mapping.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
@@ -57,7 +58,7 @@ class Habit {
   // Vision-style frequency configuration for preserving edit selections
   String?
       frequencyType; // 'daily' | 'specificWeekdays' | 'specificMonthDays' | 'specificYearDays' | 'periodic'
-  List<int>? selectedWeekdays; // 1..7
+  List<int>? selectedWeekdays; // 1..7, see habit_weekdays.dart
   List<int>? selectedMonthDays; // 1..31
   List<String>? selectedYearDays; // 'MM-DD'
   int? periodicDays; // every N days
@@ -142,12 +143,8 @@ class Habit {
         return true;
       case 'weekly':
       case 'specificWeekdays':
-        if (selectedWeekdays == null || selectedWeekdays!.isEmpty) {
-          return true;
-        }
-        final int weekdayIndex = date.weekday - 1; // 0=Mon, 6=Sun
-        return selectedWeekdays!.contains(weekdayIndex) ||
-            selectedWeekdays!.contains(date.weekday);
+      case 'FrequencyType.specificWeekdays':
+        return isDueOnWeekday(selectedWeekdays, date);
       case 'monthly':
       case 'specificMonthDays':
         if (selectedMonthDays == null || selectedMonthDays!.isEmpty) {
@@ -249,7 +246,10 @@ class Habit {
         'unit': unit,
         'frequency': frequency,
         'frequencyType': frequencyType,
-        if (selectedWeekdays != null) 'selectedWeekdays': selectedWeekdays,
+        if (selectedWeekdays != null) ...{
+          'selectedWeekdays': selectedWeekdays,
+          weekdayBaseKey: weekdayBase,
+        },
         if (selectedMonthDays != null) 'selectedMonthDays': selectedMonthDays,
         if (selectedYearDays != null) 'selectedYearDays': selectedYearDays,
         if (periodicDays != null) 'periodicDays': periodicDays,
@@ -338,10 +338,7 @@ class Habit {
       unit: json['unit'] as String?,
       frequency: json['frequency'] as String?,
       frequencyType: json['frequencyType'] as String?,
-      selectedWeekdays: (json['selectedWeekdays'] as List?)
-          ?.whereType<num>()
-          .map((e) => e.toInt())
-          .toList(),
+      selectedWeekdays: weekdaysFromStored(json),
       selectedMonthDays: (json['selectedMonthDays'] as List?)
           ?.whereType<num>()
           .map((e) => e.toInt())

@@ -1,3 +1,4 @@
+import '../../../core/language_manager.dart';
 import '../domain/room_member_model.dart';
 import '../domain/room_habit_model.dart';
 
@@ -93,7 +94,9 @@ class RoomMemberScore {
       rawList.add(
         _RawMemberScore(
           uid: member.uid,
-          displayName: member.displayName.isNotEmpty ? member.displayName : 'Üye',
+          displayName: member.displayName.isNotEmpty
+              ? member.displayName
+              : (LanguageManager.isTr ? 'Üye' : 'Member'),
           avatarUrl: member.avatarUrl,
           points: points,
           completedCount: completedCount,

@@ -436,17 +436,30 @@ class _MoodAnalyticsScreenState extends State<MoodAnalyticsScreen>
     final score = _statistics!.averageMoodScore;
     final moodColor = _getMoodColorByScore(score);
 
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
     String statusTitle;
     String statusSubtitle;
     if (score >= 4.0) {
-      statusTitle = 'Harika Denge ✨';
-      statusSubtitle = 'Pozitif enerji ve motivasyonun oldukça yüksek';
+      statusTitle = isTr
+          ? 'Harika Denge ✨'
+          : 'In a great place ✨';
+      statusSubtitle = isTr
+          ? 'Pozitif enerji ve motivasyonun oldukça yüksek'
+          : 'Your energy and motivation are high';
     } else if (score >= 3.0) {
-      statusTitle = 'Dengeli & Sakin 🌿';
-      statusSubtitle = 'Duyguların stabil ve dengeli bir akışta';
+      statusTitle = isTr
+          ? 'Dengeli & Sakin 🌿'
+          : 'Balanced & calm 🌿';
+      statusSubtitle = isTr
+          ? 'Duyguların stabil ve dengeli bir akışta'
+          : 'Your mood has been steady';
     } else {
-      statusTitle = 'Yenilenme Vakti 🕊️';
-      statusSubtitle = 'Kendine zaman tanı ve dinlenmeye özen göster';
+      statusTitle = isTr
+          ? 'Yenilenme Vakti 🕊️'
+          : 'Time to recharge 🕊️';
+      statusSubtitle = isTr
+          ? 'Kendine zaman tanı ve dinlenmeye özen göster'
+          : 'Give yourself time and some rest';
     }
 
     return Container(
@@ -755,7 +768,9 @@ class _MoodAnalyticsScreenState extends State<MoodAnalyticsScreen>
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '$total kayıt',
+                  Localizations.localeOf(context).languageCode == 'tr'
+                      ? '$total kayıt'
+                      : '$total entries',
                   style: TextStyle(
                     color: textColor.withValues(alpha: 0.65),
                     fontSize: 11.5,
@@ -872,7 +887,9 @@ class _MoodAnalyticsScreenState extends State<MoodAnalyticsScreen>
                     SizedBox(
                       width: 68,
                       child: Text(
-                        '$count (%${(percent * 100).toStringAsFixed(0)})',
+                        Localizations.localeOf(context).languageCode == 'tr'
+                            ? '$count (%${(percent * 100).toStringAsFixed(0)})'
+                            : '$count (${(percent * 100).toStringAsFixed(0)}%)',
                         textAlign: TextAlign.end,
                         style: TextStyle(
                           color: textColor.withValues(alpha: 0.65),
@@ -947,15 +964,17 @@ class _MoodAnalyticsScreenState extends State<MoodAnalyticsScreen>
             textColor: textColor,
             isDark: isDark,
           ),
-          const SizedBox(height: 10),
-          _buildPatternItem(
-            label: l10n.mostCommonEmotion,
-            value: _getSubEmotionTitle(_statistics!.mostCommonSubEmotion, l10n),
-            icon: _getSubEmotionIcon(_statistics!.mostCommonSubEmotion),
-            color: primaryColor,
-            textColor: textColor,
-            isDark: isDark,
-          ),
+          if (_statistics!.mostCommonSubEmotion case final emotion?) ...[
+            const SizedBox(height: 10),
+            _buildPatternItem(
+              label: l10n.mostCommonEmotion,
+              value: _getSubEmotionTitle(emotion, l10n),
+              icon: _getSubEmotionIcon(emotion),
+              color: primaryColor,
+              textColor: textColor,
+              isDark: isDark,
+            ),
+          ],
           const SizedBox(height: 10),
           _buildPatternItem(
             label: l10n.mostCommonReason,
@@ -2294,16 +2313,19 @@ class _MoodAnalyticsScreenState extends State<MoodAnalyticsScreen>
   }
 
   String _formatDateTime(DateTime dateTime) {
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final now = DateTime.now();
     final difference = now.difference(dateTime);
 
     if (difference.inDays == 0 && now.day == dateTime.day) {
-      return 'Bugün ${_formatTime(dateTime)}';
+      return '${isTr ? 'Bugün' : 'Today'} ${_formatTime(dateTime)}';
     } else if (difference.inDays <= 1 ||
         (now.day - dateTime.day == 1 && now.month == dateTime.month)) {
-      return 'Dün ${_formatTime(dateTime)}';
+      return '${isTr ? 'Dün' : 'Yesterday'} ${_formatTime(dateTime)}';
     } else if (difference.inDays < 7) {
-      return '${difference.inDays} gün önce';
+      return isTr
+          ? '${difference.inDays} gün önce'
+          : '${difference.inDays} days ago';
     } else {
       return '${dateTime.day}.${dateTime.month}.${dateTime.year}';
     }

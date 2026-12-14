@@ -1,120 +1,114 @@
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
-struct LiveRhythmEntry: TimelineEntry {
-    let date: Date
-    let data: WidgetDataProvider.RhythmData
-}
-
-struct LiveRhythmProvider: TimelineProvider {
-    func placeholder(in context: Context) -> LiveRhythmEntry {
-        LiveRhythmEntry(date: Date(), data: WidgetDataProvider.getRhythmData())
-    }
-    
-    func getSnapshot(in context: Context, completion: @escaping (LiveRhythmEntry) -> Void) {
-        let entry = LiveRhythmEntry(date: Date(), data: WidgetDataProvider.getRhythmData())
-        completion(entry)
-    }
-    
-    func getTimeline(in context: Context, completion: @escaping (Timeline<LiveRhythmEntry>) -> Void) {
-        let entry = LiveRhythmEntry(date: Date(), data: WidgetDataProvider.getRhythmData())
-        // Update every 30 minutes
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: Date())!
-        let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-        completion(timeline)
-    }
-}
-
+/// The current rhythm window, what comes next, and the focus or next open habit.
 struct LiveRhythmWidgetView: View {
-    var entry: LiveRhythmEntry
-    @Environment(\.widgetFamily) var family
-    @Environment(\.colorScheme) var colorScheme
-    
+    let entry: MiraEntry
+
     var body: some View {
-        let data = entry.data
-        let progressPercent = data.focusTarget > 0 ? Double(data.focusProgress) / Double(data.focusTarget) : 0
-        
-        VStack(alignment: .leading, spacing: 8) {
-            // Header
-            HStack {
-                Text(data.emoji)
-                    .font(.title2)
-                Text(data.windowName)
-                    .font(.subheadline)
-                    .fontWeight(.bold)
-                    .foregroundColor(.widgetText)
-                Spacer()
-            }
-            
-            if !data.focusHabitName.isEmpty {
-                // Focus habit
-                HStack {
-                    Text(data.focusHabitEmoji)
-                        .font(.callout)
-                    Text(data.focusHabitName)
-                        .font(.subheadline)
-                        .foregroundColor(.widgetText)
-                        .lineLimit(1)
+        WidgetFrame(entry) { scope in
+            LiveRhythm(scope: scope)
+        } picture: { scope, landscape in
+            let ground = min(66, landscape.h * 0.45)
+            landscape.sky(scope.hour, ground: ground)
+            landscape.hillPlants(scope.world, ground: ground)
+        }
+    }
+}
+
+private struct LiveRhythm: View {
+    let scope: WidgetScope
+
+    var body: some View {
+        // Without a focus for today, whatever is still open
+        let due = scope.dueToday
+        let habit = due.first { $0.isFocus } ?? due.first { !$0.isDone }
+        VStack(alignment: .leading, spacing: 0) {
+            windows
+            Spacer(minLength: 4)
+            if let habit {
+                let message = scope.string("focus_habit_ai_message")
+                if habit.isFocus && !message.isEmpty && scope.isWide {
+                    card {
+                        Text(message).look(12, scope.colors.text)
+                    }
+                    .padding(.bottom, 5)
                 }
-                
-                // Progress bar
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.gray.opacity(0.3))
-                            .frame(height: 8)
-                        
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.widgetAccent)
-                            .frame(width: geometry.size.width * progressPercent, height: 8)
+                HabitPill(scope: scope, habit: habit, height: 44)
+            } else {
+                card {
+                    let isFree = due.isEmpty
+                    Text(isFree ? scope.texts.noFocus : scope.texts.allDone)
+                        .look(13, scope.colors.text, .medium)
+                    if isFree {
+                        Text(scope.texts.noFocusHint).look(11, scope.colors.subtext)
                     }
                 }
-                .frame(height: 8)
-                
-                Text("\(Int(progressPercent * 100))%")
-                    .font(.caption2)
-                    .foregroundColor(.widgetSecondaryText)
-                
-                // AI Message
-                if !data.aiMessage.isEmpty && family != .systemSmall {
-                    Text(data.aiMessage)
-                        .font(.caption2)
-                        .foregroundColor(.widgetSecondaryText)
-                        .lineLimit(2)
-                }
-            } else {
-                Text("Odak alışkanlığı yok")
-                    .font(.subheadline)
-                    .foregroundColor(.widgetSecondaryText)
-                Text("Bir alışkanlığı odak olarak ayarlayın")
-                    .font(.caption2)
-                    .foregroundColor(.widgetSecondaryText)
             }
-            
-            Spacer()
         }
-        .padding()
-        .containerBackground(for: .widget) {
-            Color.widgetBackground
+        .padding(scope.isWide ? 12 : 10)
+    }
+
+    private var windows: some View {
+        let ranges = RhythmRange.all()
+        let now = Int(scope.hour * 60 + 0.5)
+        // Same choice as RhythmProfile.getCurrentWindow() in the app
+        let current = ranges.first { $0.contains(now) }?.window ?? "reflection"
+        let next = ranges
+            .filter { $0.window != current && $0.start != $0.end }
+            .min { wait(from: now, to: $0.start) < wait(from: now, to: $1.start) }
+        return VStack(alignment: .leading, spacing: 1) {
+            Text("\(emoji(current)) \(scope.texts.rhythmWindow(current))")
+                .look(scope.isWide ? 18 : 15, scope.ink, .bold)
+            if let next {
+                let time = String(format: "%02d:%02d", next.start / 60 % 24, next.start % 60)
+                Text(scope.texts.rhythmNext(time, scope.texts.rhythmWindow(next.window)))
+                    .look(scope.isWide ? 13 : 11, scope.ink, lines: scope.isWide ? 1 : 2)
+            }
         }
+        .padding(.leading, 4)
+    }
+
+    /// Minutes until the time `start` comes round.
+    private func wait(from now: Int, to start: Int) -> Int {
+        (start - now + 24 * 60) % (24 * 60)
+    }
+
+    private func emoji(_ window: String) -> String {
+        switch window {
+        case "focus": return "🧠"
+        case "energy": return "⚡"
+        case "light": return "🌤️"
+        default: return "🌙"
+        }
+    }
+
+    /// A surface that keeps text readable on the landscape.
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                scope.colors.surface.color,
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
 struct LiveRhythmWidget: Widget {
-    let kind: String = "LiveRhythmWidget"
-    
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: LiveRhythmProvider()) { entry in
+        let texts = WidgetTexts.current
+        return StaticConfiguration(
+            kind: "LiveRhythmWidget", provider: MiraProvider(followsRhythm: true)
+        ) { entry in
             LiveRhythmWidgetView(entry: entry)
         }
-        .configurationDisplayName("Canlı Ritim")
-        .description("Canlı ritminizi ve odak alışkanlığınızı gösterir")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .mira(texts.rhythmName, texts.rhythmDescription, [.systemSmall, .systemMedium])
     }
 }
 
 #Preview(as: .systemMedium) {
     LiveRhythmWidget()
 } timeline: {
-    LiveRhythmEntry(date: Date(), data: WidgetDataProvider.getRhythmData())
+    MiraEntry(date: Date())
 }

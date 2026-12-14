@@ -1434,12 +1434,14 @@ class _SimpleHabitScreenState extends State<SimpleHabitScreen>
       onTap: () async {
         if (isLocked) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Oda alışkanlığı başlangıç tarihi sonradan değiştirilemez.',
+                Localizations.localeOf(context).languageCode == 'tr'
+                    ? 'Oda alışkanlığı başlangıç tarihi sonradan değiştirilemez.'
+                    : 'The start date of a room habit cannot be changed later.',
               ),
               behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 2),
+              duration: const Duration(seconds: 2),
             ),
           );
           return;
@@ -1526,7 +1528,9 @@ class _SimpleHabitScreenState extends State<SimpleHabitScreen>
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'Kilitli',
+                            Localizations.localeOf(context).languageCode == 'tr'
+                                ? 'Kilitli'
+                                : 'Locked',
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -1539,7 +1543,9 @@ class _SimpleHabitScreenState extends State<SimpleHabitScreen>
                   ),
                   Text(
                     isLocked
-                        ? 'Oda alışkanlığı tarihi değiştirilemez'
+                        ? (Localizations.localeOf(context).languageCode == 'tr'
+                            ? 'Oda alışkanlığı tarihi değiştirilemez'
+                            : 'Room habit dates cannot be changed')
                         : (!isToday
                             ? _getDaysFromNow(_startDate)
                             : AppLocalizations.of(context).startDate),

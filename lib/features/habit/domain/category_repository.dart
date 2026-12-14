@@ -13,6 +13,12 @@ class CategoryRepository extends ChangeNotifier {
 
   List<HabitCategory> get customCategories => List.unmodifiable(_custom);
 
+  /// Re-reads everything after a backup was restored.
+  Future<void> reload() async {
+    _initialized = false;
+    await initialize();
+  }
+
   Future<void> initialize() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();

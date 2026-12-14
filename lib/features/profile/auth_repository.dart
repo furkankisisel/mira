@@ -1,9 +1,13 @@
+import 'dart:io' show SocketException;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'account_deletion_api.dart';
 import 'profile_repository.dart';
+import '../../core/language_manager.dart';
 import '../../services/premium_manager.dart';
 
 class AuthRepository extends ChangeNotifier {
@@ -55,44 +59,19 @@ class AuthRepository extends ChangeNotifier {
     }
   }
 
-  /// Returns authenticated headers (including access token) to call Google APIs.
+  /// Headers for calling Google APIs, or null when nobody is signed in.
+  /// Throws a [SocketException] when the token cannot be fetched offline.
   Future<Map<String, String>?> getAuthHeaders() async {
     final acc = _account ?? await _googleSignIn.signInSilently();
-    if (acc == null) {
-      debugPrint('No Google account found');
-      return null;
-    }
+    if (acc == null) return null;
+    _account = acc;
     try {
-      // Force token refresh to avoid 401 errors with stale tokens
-      final auth = await acc.authentication;
-      debugPrint('Token refreshed, checking expiry...');
-
-      final headers = await acc.authHeaders;
-      if (kDebugMode) {
-        // Check what scopes are actually granted
-        try {
-          final currentScopes = await _googleSignIn.requestScopes([]);
-          debugPrint('Scopes check returned: $currentScopes');
-
-          // Also check serverAuthCode availability
-          final serverCode = acc.serverAuthCode;
-          debugPrint('Server auth code available: ${serverCode != null}');
-
-          // Log token info
-          debugPrint('Access token available: ${auth.accessToken != null}');
-          if (auth.accessToken != null) {
-            debugPrint(
-              'Access token (first 20 chars): ${auth.accessToken!.substring(0, auth.accessToken!.length > 20 ? 20 : auth.accessToken!.length)}...',
-            );
-          }
-          debugPrint('ID token available: ${auth.idToken != null}');
-        } catch (e) {
-          debugPrint('Error checking scopes: $e');
-        }
+      return await acc.authHeaders;
+    } on PlatformException catch (e) {
+      debugPrint('Error getting auth headers: ${e.code}');
+      if (e.code == GoogleSignIn.kNetworkError) {
+        throw const SocketException('Google sign-in is offline');
       }
-      return headers;
-    } catch (e) {
-      debugPrint('Error getting auth headers: $e');
       return null;
     }
   }
@@ -158,12 +137,17 @@ class AuthRepository extends ChangeNotifier {
       // Map common Google Play Services errors to clearer messages.
       final raw = '${e.code}: ${e.message ?? ''}'.toLowerCase();
       if (e.code == 'sign_in_failed' && (e.message?.contains('10:') ?? false)) {
-        _lastError =
-            'Google giriş yapılandırma hatası (ApiException 10).\n'
+        _lastError = !LanguageManager.isTr
+            ? 'Google sign-in is not configured correctly (ApiException 10).\n'
+                'The SHA-1 fingerprint is probably missing from Firebase or wrong.\n'
+                'Add your Android debug/release SHA-1 under Firebase Project Settings > your Android app and download google-services.json again.'
+            : 'Google giriş yapılandırma hatası (ApiException 10).\n'
             'Büyük olasılıkla SHA-1 parmak izi Firebase\'e ekli değil veya yanlış.\n'
             'Lütfen Android debug/release SHA-1\'ınızı Firebase Project Settings > Android uygulamanıza ekleyin ve google-services.json dosyasını yeniden indirin.';
       } else {
-        _lastError = 'Google giriş hatası: $raw';
+        _lastError = LanguageManager.isTr
+            ? 'Google giriş hatası: $raw'
+            : 'Google sign-in error: $raw';
       }
       notifyListeners();
       return null;
@@ -194,7 +178,7 @@ class AuthRepository extends ChangeNotifier {
       // Set default profile
       try {
         final repo = ProfileRepository.instance;
-        await repo.setName('Misafir');
+        await repo.setName(LanguageManager.isTr ? 'Misafir' : 'Guest');
         await repo.setAvatarUrl(null);
       } catch (_) {}
 
@@ -234,32 +218,21 @@ class AuthRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Optionally request Drive App Data scope later (after a successful sign-in),
-  /// to avoid blocking the initial Google sign-in with a sensitive scope.
+  /// Deletes the signed-in user's account on the server, then signs out.
+  /// Throws when the server did not delete the account.
+  Future<void> deleteAccount() async {
+    final idToken = await _firebaseAuth?.currentUser?.getIdToken();
+    if (idToken == null) throw StateError('Not signed in');
+    await requestAccountDeletion(idToken);
+    await signOut();
+  }
+
+  /// Asks the user for access to the app's private Drive folder.
   Future<bool> requestDriveAppDataScope() async {
     try {
-      debugPrint('Requesting Drive AppData scope...');
-      debugPrint('Current account: ${_account?.email}');
-
-      final ok = await _googleSignIn.requestScopes([
+      return await _googleSignIn.requestScopes([
         'https://www.googleapis.com/auth/drive.appdata',
       ]);
-
-      debugPrint('Drive scope request returned: $ok');
-
-      if (ok) {
-        // Force account refresh to get new scopes
-        debugPrint('Attempting to refresh account with new scopes...');
-        final refreshedAccount = await _googleSignIn.signInSilently();
-        debugPrint('Account refreshed: ${refreshedAccount != null}');
-
-        if (refreshedAccount != null) {
-          _account = refreshedAccount;
-          notifyListeners();
-        }
-      }
-
-      return ok;
     } catch (e) {
       debugPrint('Error requesting Drive scope: $e');
       return false;
@@ -269,13 +242,7 @@ class AuthRepository extends ChangeNotifier {
   /// Clears the token cache to force a fresh token on next request
   Future<void> clearTokenCache() async {
     try {
-      debugPrint('Clearing token cache...');
-      final account = _account;
-      if (account != null) {
-        // Force token refresh by calling clearAuthCache
-        await account.clearAuthCache();
-        debugPrint('Token cache cleared successfully');
-      }
+      await _account?.clearAuthCache();
     } catch (e) {
       debugPrint('Error clearing token cache: $e');
     }

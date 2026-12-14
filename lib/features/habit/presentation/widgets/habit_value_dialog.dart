@@ -312,7 +312,7 @@ Future<void> showAdvancedHabitDialog({
                         fontWeight: FontWeight.bold,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'Hedef: ${habit.targetCount}',
+                        hintText: l10n.targetShort('${habit.targetCount}'),
                         suffixText: habit.unit,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -513,7 +513,9 @@ Future<void> _showSubtasksBottomSheet({
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            '$completedCount / $totalCount tamamlandı',
+                            Localizations.localeOf(context).languageCode == 'tr'
+                                ? '$completedCount / $totalCount tamamlandı'
+                                : '$completedCount / $totalCount completed',
                             style: TextStyle(
                               fontSize: 12,
                               color: isDark

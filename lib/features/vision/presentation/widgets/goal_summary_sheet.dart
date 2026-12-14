@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../habit/domain/habit_model.dart';
 import '../../../habit/domain/habit_repository.dart';
 import '../../../habit/domain/habit_types.dart';
+import '../../../habit/domain/habit_weekdays.dart';
 import '../../data/vision_model.dart';
 import '../../data/vision_repository.dart';
 import '../../data/vision_task_model.dart';
@@ -106,12 +107,8 @@ class _GoalSummarySheetState extends State<GoalSummarySheet> {
     switch (habit.frequencyType) {
       case 'weekly':
       case 'specificWeekdays':
-        if (habit.selectedWeekdays == null || habit.selectedWeekdays!.isEmpty) {
-          return true;
-        }
-        final int weekdayIndex = now.weekday - 1; // 0=Mon, 6=Sun
-        return habit.selectedWeekdays!.contains(weekdayIndex) ||
-            habit.selectedWeekdays!.contains(now.weekday);
+      case 'FrequencyType.specificWeekdays':
+        return isDueOnWeekday(habit.selectedWeekdays, now);
       case 'monthly':
       case 'specificMonthDays':
         if (habit.selectedMonthDays == null ||
@@ -487,7 +484,7 @@ class _GoalSummarySheetState extends State<GoalSummarySheet> {
         String dateInfo = '';
         if (vision.endDate != null) {
           final end = vision.endDate!;
-          dateInfo = 'Bitiş: ${end.day}.${end.month}.${end.year}';
+          dateInfo = '${l10n.endDateLabel}: ${end.day}.${end.month}.${end.year}';
         } else {
           dateInfo = l10n.durationIndefinite;
         }
@@ -644,8 +641,9 @@ class _GoalSummarySheetState extends State<GoalSummarySheet> {
                         ),
                         if (habit.habitType != HabitType.simple)
                           Text(
-                            'Hedef: ${habit.targetCount} ${habit.unit ?? ''}'
-                                .trim(),
+                            AppLocalizations.of(context).targetShort(
+                                '${habit.targetCount} ${habit.unit ?? ''}'
+                                    .trim()),
                             style: TextStyle(
                               fontSize: 11,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -805,7 +803,8 @@ class _GoalSummarySheetState extends State<GoalSummarySheet> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            habit.frequency ?? 'Günlük',
+                            habit.frequency ??
+                                AppLocalizations.of(context).daily,
                             style: TextStyle(
                               fontSize: 11,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -894,7 +893,9 @@ class _GoalSummarySheetState extends State<GoalSummarySheet> {
                   controller: _taskCtrl,
                   autofocus: true,
                   decoration: InputDecoration(
-                    hintText: 'Görev adı...',
+                    hintText: Localizations.localeOf(context).languageCode == 'tr'
+                        ? 'Görev adı...'
+                        : 'Task name...',
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),
                     filled: true,
@@ -930,7 +931,9 @@ class _GoalSummarySheetState extends State<GoalSummarySheet> {
             ),
             child: Center(
               child: Text(
-                'Eklenmiş tek seferlik görev yok',
+                Localizations.localeOf(context).languageCode == 'tr'
+                    ? 'Eklenmiş tek seferlik görev yok'
+                    : 'No one-time tasks yet',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

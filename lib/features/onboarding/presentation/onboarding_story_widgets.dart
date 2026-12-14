@@ -1,33 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
-
-/// The same editorial scenes introduce Mira and accompany related questions.
-enum OnboardingStory { vision, routine, connection, balance }
-
-extension OnboardingStoryContent on OnboardingStory {
-  String get asset => 'assets/images/onboarding_${name}_v2.png';
-
-  String title(AppLocalizations l10n) => switch (this) {
-        OnboardingStory.vision => l10n.onboardingStoryVisionTitle,
-        OnboardingStory.routine => l10n.onboardingStoryRoutineTitle,
-        OnboardingStory.connection => l10n.onboardingStoryConnectionTitle,
-        OnboardingStory.balance => l10n.onboardingStoryBalanceTitle,
-      };
-
-  String body(AppLocalizations l10n) => switch (this) {
-        OnboardingStory.vision => l10n.onboardingStoryVisionBody,
-        OnboardingStory.routine => l10n.onboardingStoryRoutineBody,
-        OnboardingStory.connection => l10n.onboardingStoryConnectionBody,
-        OnboardingStory.balance => l10n.onboardingStoryBalanceBody,
-      };
-
-  IconData get icon => switch (this) {
-        OnboardingStory.vision => Icons.auto_awesome_outlined,
-        OnboardingStory.routine => Icons.check_rounded,
-        OnboardingStory.connection => Icons.people_outline_rounded,
-        OnboardingStory.balance => Icons.favorite_border_rounded,
-      };
-}
+import 'onboarding_art.dart';
+import 'onboarding_landscape.dart';
 
 class OnboardingPalette {
   OnboardingPalette(BuildContext context)
@@ -40,13 +14,18 @@ class OnboardingPalette {
   Color get line => dark ? const Color(0xFF3D4741) : const Color(0xFFE2E7E2);
   Color get selected =>
       dark ? const Color(0xFF3C4A3F) : const Color(0xFFE9EFE6);
+  Color get card => dark ? const Color(0xFF252D2B) : Colors.white;
   Color get accent => dark ? const Color(0xFFC5D6B9) : const Color(0xFF5C7355);
 }
 
 class OnboardingScene extends StatefulWidget {
-  const OnboardingScene({super.key, required this.story, required this.height});
-  final OnboardingStory story;
+  const OnboardingScene(
+      {super.key, required this.art, required this.height, this.disc});
+  final OnboardingArt art;
   final double height;
+
+  /// The colour of the round window behind the scene.
+  final Color? disc;
 
   @override
   State<OnboardingScene> createState() => _OnboardingSceneState();
@@ -54,78 +33,42 @@ class OnboardingScene extends StatefulWidget {
 
 class _OnboardingSceneState extends State<OnboardingScene>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _float = AnimationController(
+  late final AnimationController _time = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2800),
+    duration: const Duration(seconds: 14),
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
-      _float.stop();
-      _float.value = 0;
-    } else if (!_float.isAnimating) {
-      _float.repeat(reverse: true);
+      _time.stop();
+      _time.value = .27; // a moment at which every scene is complete
+    } else if (!_time.isAnimating) {
+      _time.repeat();
     }
   }
 
   @override
   void dispose() {
-    _float.dispose();
+    _time.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final palette = OnboardingPalette(context);
-    return ExcludeSemantics(
-      child: SizedBox(
-        height: widget.height,
-        child: Center(
-          child: SizedBox(
-            width: widget.height * 1.2,
-            child: AnimatedBuilder(
-              animation: _float,
-              builder: (context, child) => Transform.translate(
-                offset:
-                    Offset(0, -4 * Curves.easeInOut.transform(_float.value)),
-                child: child,
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Image.asset(
-                    widget.story.asset,
-                    fit: BoxFit.contain,
-                    height: widget.height,
-                    cacheWidth: 640,
-                    gaplessPlayback: true,
-                  ),
-                  PositionedDirectional(
-                    top: widget.height * .16,
-                    end: widget.height * .08,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: palette.background,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: palette.line),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(11),
-                        child: Icon(widget.story.icon,
-                            color: palette.accent, size: 21),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size(double.infinity, widget.height),
+            painter: OnboardingArtPainter(
+              art: widget.art,
+              time: _time,
+              dark: OnboardingPalette(context).dark,
+              disc: widget.disc,
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class OnboardingAnswerScale extends StatelessWidget {
@@ -134,92 +77,114 @@ class OnboardingAnswerScale extends StatelessWidget {
       required this.questionId,
       required this.answers,
       required this.selected,
-      required this.onSelected});
+      required this.onSelected,
+      required this.colors});
   final String questionId;
   final List<String> answers;
   final int? selected;
   final ValueChanged<int>? onSelected;
+  final SideColors colors;
 
   @override
   Widget build(BuildContext context) {
     final palette = OnboardingPalette(context);
+    final still = MediaQuery.disableAnimationsOf(context);
+    final middle = (answers.length - 1) / 2;
+    final edge = TextStyle(color: palette.muted, fontSize: 13, height: 1.35);
     return Column(children: [
-      Row(
-          children: List.generate(answers.length, (index) {
-        final active = selected == index;
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(
-                end: index == answers.length - 1 ? 0 : 4),
-            child: Semantics(
-              label: answers[index],
-              enabled: onSelected != null,
-              onTap: onSelected == null ? null : () => onSelected!(index),
-              selected: active,
-              inMutuallyExclusiveGroup: true,
-              button: true,
-              child: ExcludeSemantics(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    key: ValueKey('answer_${questionId}_$index'),
-                    onTap: onSelected == null ? null : () => onSelected!(index),
-                    borderRadius: BorderRadius.circular(16),
-                    child: AnimatedContainer(
-                      duration: Duration(
-                          milliseconds: MediaQuery.disableAnimationsOf(context)
-                              ? 0
-                              : 180),
-                      alignment: Alignment.center,
-                      constraints: const BoxConstraints(minHeight: 54),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        color: active
-                            ? palette.ink
-                            : palette.selected.withValues(alpha: .4),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                            color: active ? palette.ink : palette.line),
+      Stack(alignment: Alignment.center, children: [
+        Positioned.fill(
+          child: FractionallySizedBox(
+            widthFactor: 1 - 1 / answers.length,
+            heightFactor: 3 / 64,
+            child: ColoredBox(color: colors.field),
+          ),
+        ),
+        Row(
+          children: [
+            for (var i = 0; i < answers.length; i++)
+              Expanded(
+                child: Semantics(
+                  label: answers[i],
+                  enabled: onSelected != null,
+                  onTap: onSelected == null ? null : () => onSelected!(i),
+                  selected: selected == i,
+                  inMutuallyExclusiveGroup: true,
+                  button: true,
+                  child: ExcludeSemantics(
+                    child: GestureDetector(
+                      key: ValueKey('answer_${questionId}_$i'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onSelected == null ? null : () => onSelected!(i),
+                      child: SizedBox(
+                        height: 64,
+                        child: Center(
+                          child: _AnswerDot(
+                            size: 32 + 10 * (i - middle).abs(),
+                            colors: colors,
+                            selected: selected == i,
+                            still: still,
+                          ),
+                        ),
                       ),
-                      child: Text('${index + 1}',
-                          style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color:
-                                  active ? palette.background : palette.ink)),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-        );
-      })),
-      const SizedBox(height: 9),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-            child: Text(answers.first,
-                style: TextStyle(
-                    color: palette.muted, fontSize: 11, height: 1.4))),
-        const SizedBox(width: 44),
-        Expanded(
-            child: Text(answers.last,
-                textAlign: TextAlign.end,
-                style: TextStyle(
-                    color: palette.muted, fontSize: 11, height: 1.4))),
+          ],
+        ),
       ]),
-      const SizedBox(height: 12),
+      const SizedBox(height: 4),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Text(answers.first, style: edge)),
+        const SizedBox(width: 40),
+        Expanded(
+            child: Text(answers.last, textAlign: TextAlign.end, style: edge)),
+      ]),
+      const SizedBox(height: 14),
       Semantics(
         liveRegion: true,
-        child: Text(selected == null ? '—' : answers[selected!],
+        child: Text(selected == null ? '' : answers[selected!],
             textAlign: TextAlign.center,
             style: TextStyle(
-                color: palette.accent,
-                fontSize: 13,
-                fontWeight: FontWeight.w600)),
+                color: palette.ink, fontSize: 15, fontWeight: FontWeight.w600)),
       ),
     ]);
   }
+}
+
+class _AnswerDot extends StatelessWidget {
+  const _AnswerDot({
+    required this.size,
+    required this.colors,
+    required this.selected,
+    required this.still,
+  });
+  final double size;
+  final SideColors colors;
+  final bool selected;
+  final bool still;
+
+  @override
+  Widget build(BuildContext context) => AnimatedScale(
+        scale: selected ? 1.08 : 1,
+        duration: Duration(milliseconds: still ? 0 : 260),
+        curve: Curves.easeOutBack,
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: still ? 0 : 180),
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: selected ? colors.strong : colors.field,
+            border: Border.all(color: colors.strong, width: 1.6),
+          ),
+          child: selected
+              ? Icon(Icons.check_rounded,
+                  size: size * .5, color: OnboardingPalette(context).background)
+              : null,
+        ),
+      );
 }
 
 class OnboardingAction extends StatelessWidget {
@@ -242,7 +207,6 @@ class OnboardingAction extends StatelessWidget {
         minimumSize: const Size(double.infinity, 54),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
       child: busy
           ? SizedBox(
@@ -250,7 +214,11 @@ class OnboardingAction extends StatelessWidget {
               height: 20,
               child:
                   CircularProgressIndicator(strokeWidth: 2, color: palette.ink))
-          : Text(label, textAlign: TextAlign.center),
+          // Styled here, so that the font of the app stays.
+          : Text(label,
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -265,101 +233,106 @@ class OnboardingWelcome extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = OnboardingPalette(context);
     final l10n = AppLocalizations.of(context);
+    final colors = SideColors(palette, null);
     return Scaffold(
       backgroundColor: palette.background,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 20, 28, 0),
-                  child: Row(children: [
-                    Text('mira',
-                        style: TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -1,
-                            color: palette.ink)),
-                    const Spacer(),
-                    if (onSkip != null)
-                      TextButton(
-                          onPressed: onSkip,
-                          child: Text(l10n.skipTest,
-                              style: TextStyle(color: palette.muted))),
-                  ]),
-                ),
-                Expanded(
-                  child: LayoutBuilder(builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 32, vertical: 12),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                            minHeight: (constraints.maxHeight - 24)
-                                .clamp(0, double.infinity)),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            OnboardingScene(
-                                story: OnboardingStory.vision,
-                                height: (constraints.maxHeight * .49)
-                                    .clamp(180, 300)),
-                            const SizedBox(height: 22),
-                            Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: List.generate(
-                                    3,
-                                    (index) => Container(
-                                          margin: const EdgeInsets.symmetric(
-                                              horizontal: 4),
-                                          width: index == 0 ? 20 : 6,
-                                          height: 6,
-                                          decoration: BoxDecoration(
-                                              color: index == 0
-                                                  ? palette.ink
-                                                  : palette.line,
-                                              borderRadius:
-                                                  BorderRadius.circular(8)),
-                                        ))),
-                            const SizedBox(height: 22),
+      body: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(builder: (context, box) {
+              final top = MediaQuery.paddingOf(context).top;
+              final horizon =
+                  top + ((box.maxHeight - top) * .6).clamp(250.0, 480.0);
+              return SingleChildScrollView(
+                child: Stack(children: [
+                  HillBackdrop(colors: colors, height: horizon),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Column(children: [
+                        SizedBox(height: top + 8),
+                        SizedBox(
+                          height: 48,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(28, 0, 16, 0),
+                            child: Row(children: [
+                              Text('mira',
+                                  textScaler: TextScaler.noScaling,
+                                  style: TextStyle(
+                                      fontSize: 25,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -1,
+                                      color: palette.ink)),
+                              const SizedBox(width: 12),
+                              if (onSkip != null)
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: TextButton(
+                                          onPressed: onSkip,
+                                          child: Text(l10n.skipTest,
+                                              style: TextStyle(
+                                                  color: palette.ink))),
+                                    ),
+                                  ),
+                                ),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        OnboardingScene(
+                            art: OnboardingArt.sunrise,
+                            disc: colors.disc,
+                            height: horizon - top - 78),
+                        const SizedBox(height: 34),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 30),
+                          child: Column(children: [
                             Text(l10n.onboardingStoryWelcomeTitle,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                    fontSize: 29,
-                                    height: 1.22,
-                                    letterSpacing: -.8,
+                                    fontSize: 31,
+                                    height: 1.15,
+                                    letterSpacing: -.9,
                                     fontWeight: FontWeight.w600,
                                     color: palette.ink)),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 14),
                             Text(l10n.onboardingStoryWelcomeBody,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                    fontSize: 15,
-                                    height: 1.65,
+                                    fontSize: 16,
+                                    height: 1.5,
                                     color: palette.muted)),
-                          ],
+                            const SizedBox(height: 16),
+                          ]),
                         ),
-                      ),
-                    );
-                  }),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
-                  child: Column(children: [
-                    Text(l10n.onboardingStoryNote,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: palette.muted)),
-                    const SizedBox(height: 18),
-                    OnboardingAction(
-                        label: l10n.startJourney, onPressed: onStart),
-                  ]),
-                ),
-              ],
+                      ]),
+                    ),
+                  ),
+                ]),
+              );
+            }),
+          ),
+          SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+                child: Column(children: [
+                  Text(l10n.onboardingStoryNote,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: palette.muted)),
+                  const SizedBox(height: 14),
+                  OnboardingAction(
+                      label: l10n.startJourney, onPressed: onStart),
+                ]),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

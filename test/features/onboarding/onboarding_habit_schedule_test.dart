@@ -39,10 +39,9 @@ void main() {
 
     test('AiHabitDto.toHabit ensures today is always scheduled even if frequency is weekly', () {
       final now = DateTime.now();
-      final todayIndex = now.weekday - 1; // 0=Mon..6=Sun
 
       // Suppose the AI provided days that do NOT include today
-      final otherDay = todayIndex == 6 ? 'mon' : 'sun';
+      final otherDay = now.weekday == DateTime.sunday ? 'mon' : 'sun';
       final dto = AiHabitDto(
         title: 'Weekly Habit',
         description: 'Test weekly habit',
@@ -56,20 +55,19 @@ void main() {
       final habit = dto.toHabit();
       expect(habit.selectedWeekdays, isNotNull);
       // Ensure today's weekday was added so the habit is immediately visible
-      expect(habit.selectedWeekdays!.contains(todayIndex), isTrue);
+      expect(habit.selectedWeekdays, contains(now.weekday));
       // And ActiveGoalCard scheduled check returns true for today
       expect(ActiveGoalCard.isHabitScheduledForDate(habit, now), isTrue);
     });
 
-    test('HabitRepository heals existing habits that were missing today', () async {
+    test('HabitRepository leaves the chosen weekdays alone on other days', () async {
       final now = DateTime.now();
-      final todayIndex = now.weekday - 1;
-      final otherWeekday = (todayIndex + 3) % 7;
+      final otherWeekday = (now.weekday + 2) % 7 + 1;
 
       final existingHabit = Habit(
-        id: 'test_habit_heal',
-        title: 'Healing Habit',
-        description: 'Previously missed today',
+        id: 'test_habit_weekly',
+        title: 'Weekly Habit',
+        description: 'Not due today',
         icon: Icons.star,
         color: Colors.blue,
         targetCount: 1,
@@ -77,7 +75,7 @@ void main() {
         habitType: HabitType.timer,
         frequency: 'weekly',
         frequencyType: 'specificWeekdays',
-        selectedWeekdays: [otherWeekday], // does NOT contain todayIndex
+        selectedWeekdays: [otherWeekday], // not today
         currentStreak: 0,
         isCompleted: false,
         progressDate: '2026-10-01',
@@ -91,12 +89,10 @@ void main() {
       final repo = HabitRepository.instance;
       await repo.reload();
 
-      final loaded = repo.findById('test_habit_heal');
+      final loaded = repo.findById('test_habit_weekly');
       expect(loaded, isNotNull);
-      expect(loaded!.selectedWeekdays, isNotNull);
-      // Verify healing added today's weekday
-      expect(loaded.selectedWeekdays!.contains(todayIndex), isTrue);
-      expect(ActiveGoalCard.isHabitScheduledForDate(loaded, now), isTrue);
+      expect(loaded!.selectedWeekdays, [otherWeekday]);
+      expect(ActiveGoalCard.isHabitScheduledForDate(loaded, now), isFalse);
     });
   });
 }

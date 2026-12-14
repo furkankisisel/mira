@@ -3,8 +3,12 @@ import 'package:flutter/services.dart';
 
 import '../data/room_service.dart';
 import '../../../l10n/app_localizations.dart';
+import 'widgets/room_game_ui.dart';
+import 'widgets/room_scene.dart';
+import 'widgets/room_today.dart';
+import 'widgets/room_world.dart';
 
-/// Modern, tactile dialog for creating a new social room.
+/// Creates a room and previews the landscape it will play in.
 class CreateRoomDialog extends StatefulWidget {
   const CreateRoomDialog({super.key});
 
@@ -80,268 +84,119 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final l10n = AppLocalizations.of(context);
-    final accent = cs.primary;
-
-    final dialogBg = cs.surfaceContainerHigh;
-    final inputBg = cs.surfaceContainerLow;
-    final inputBorder =
-        cs.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.7);
+    final world = RoomWorld.forEmoji(_selectedEmoji);
 
     return Dialog(
-      backgroundColor: dialogBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-        side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.7),
-          width: 1.2,
-        ),
-      ),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
       child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header with glowing icon
-              Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The symbol decides where the room climbs.
+            SizedBox(
+              height: 150,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                child: RoomScene(
+                  key: ValueKey(world),
+                  world: world,
+                  today: RoomToday.empty,
+                  myUid: null,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: isDark ? 0.20 : 0.12),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: accent.withValues(alpha: isDark ? 0.35 : 0.25),
-                        width: 1.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.20),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      _selectedEmoji,
-                      style: const TextStyle(fontSize: 24),
-                    ),
+                  Text(
+                    l10n.createRoomTitle,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700, letterSpacing: -.3),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.createRoomTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                            fontSize: 18,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          l10n.createRoomSubtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _nameCtrl,
+                    decoration: gameField(context, l10n.roomNameHint),
+                    textCapitalization: TextCapitalization.sentences,
+                    maxLength: 30,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _create(),
                   ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              // Emoji Selection Section
-              Text(
-                'Oda Simgesi',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white70 : const Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _emojis.map((emoji) {
-                  final isSelected = _selectedEmoji == emoji;
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _selectedEmoji = emoji);
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? accent.withValues(alpha: isDark ? 0.24 : 0.14)
-                            : inputBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isSelected
-                              ? accent
-                              : (isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : Colors.black.withValues(alpha: 0.06)),
-                          width: isSelected ? 1.8 : 1.0,
-                        ),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: accent.withValues(alpha: 0.25),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
+                  const SizedBox(height: 16),
+                  Text(
+                    isTr
+                        ? 'Simgen rotanı belirler: ${world.title(isTr)}'
+                        : 'Your symbol sets the route: ${world.title(isTr)}',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 10),
+                  GridView.count(
+                    crossAxisCount: 6,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    children: [
+                      for (final emoji in _emojis)
+                        Semantics(
+                          button: true,
+                          selected: emoji == _selectedEmoji,
+                          child: GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedEmoji = emoji);
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: cs.surface,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: emoji == _selectedEmoji
+                                      ? cs.primary
+                                      : cs.onSurface.withValues(alpha: .08),
+                                  width: emoji == _selectedEmoji ? 2 : 1,
                                 ),
-                              ]
-                            : null,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(emoji, style: const TextStyle(fontSize: 20)),
-                    ),
-                  );
-                }).toList(),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Room Name field
-              Text(
-                l10n.roomNameLabel,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white70 : const Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: inputBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: inputBorder, width: 1.1),
-                ),
-                child: TextField(
-                  controller: _nameCtrl,
-                  decoration: InputDecoration(
-                    hintText: l10n.roomNameHint,
-                    hintStyle: TextStyle(
-                      color: cs.onSurfaceVariant.withValues(alpha: 0.6),
-                      fontSize: 14,
-                    ),
-                    border: InputBorder.none,
-                    prefixIcon:
-                        Icon(Icons.groups_rounded, color: accent, size: 20),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 14),
-                    counterText: '',
-                  ),
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLength: 30,
-                  style: const TextStyle(
-                      fontSize: 14.5, fontWeight: FontWeight.w600),
-                  onSubmitted: (_) => _create(),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Action buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      onPressed: _loading ? null : () => Navigator.pop(context),
-                      child: Text(
-                        l10n.cancelButton,
-                        style: TextStyle(
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: GestureDetector(
-                      onTap: _loading ? null : _create,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          gradient: LinearGradient(
-                            colors: [
-                              accent,
-                              Color.lerp(
-                                  accent, Colors.black, isDark ? 0.20 : 0.10)!,
-                            ],
-                          ),
-                          border: Border.all(
-                            color: Colors.white
-                                .withValues(alpha: isDark ? 0.25 : 0.50),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(
-                                  alpha: isDark ? 0.35 : 0.25),
-                              blurRadius: 14,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: _loading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.check_rounded,
-                                      color: Colors.white, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.createButton,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14.5,
-                                    ),
-                                  ),
-                                ],
                               ),
+                              child: Text(emoji,
+                                  style: const TextStyle(fontSize: 20)),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed:
+                            _loading ? null : () => Navigator.pop(context),
+                        child: Text(l10n.cancelButton),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: GameButton(
+                          label: l10n.createButton,
+                          busy: _loading,
+                          onTap: _nameCtrl.text.trim().isEmpty ? null : _create,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

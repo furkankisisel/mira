@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:app_settings/app_settings.dart' as sys;
 import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../data/notification_settings_repository.dart';
+import '../data/notification_sound.dart';
 import '../../../design_system/theme/theme_variations.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -103,6 +105,50 @@ class _NotificationSettingsScreenState
     setState(() => _sound = value);
   }
 
+  Future<void> _pickSound(NotificationKind kind, String title) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => NotificationSoundSheet(
+        title: title,
+        selected: _repo.soundOf(kind),
+        onSelected: (sound) => _repo.setSoundOf(kind, sound),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  List<Widget> _soundRows(bool isTr) => [
+        for (final (kind, icon, title) in [
+          (
+            NotificationKind.habit,
+            Icons.alarm,
+            isTr ? 'Alışkanlık sesi' : 'Habit sound',
+          ),
+          (
+            NotificationKind.timer,
+            Icons.timer_outlined,
+            isTr ? 'Süre bitti sesi' : 'Timer finished sound',
+          ),
+          (
+            NotificationKind.social,
+            Icons.groups_rounded,
+            isTr ? 'Oda sesi' : 'Room sound',
+          ),
+        ]) ...[
+          const Divider(height: 1),
+          ListTile(
+            enabled: _masterEnabled && _sound,
+            leading: Icon(icon),
+            title: Text(title),
+            subtitle: Text(_repo.soundOf(kind).label(isTr)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _pickSound(kind, title),
+          ),
+        ],
+      ];
+
   Future<void> _toggleVibration(bool value) async {
     await _repo.setVibration(value);
     setState(() => _vibration = value);
@@ -167,9 +213,13 @@ class _NotificationSettingsScreenState
                       const Divider(height: 1),
                       SwitchListTile(
                         secondary: const Icon(Icons.timer_outlined),
-                        title: const Text('Zamanlayıcı ve Odaklanma'),
-                        subtitle: const Text(
-                          'Süreölçer, geri sayım ve pomodoro canlı durum bildirimleri',
+                        title: Text(Localizations.localeOf(context).languageCode == 'tr'
+                            ? 'Zamanlayıcı ve Odaklanma'
+                            : 'Timer and Focus'),
+                        subtitle: Text(
+                          Localizations.localeOf(context).languageCode == 'tr'
+                              ? 'Süreölçer, geri sayım ve pomodoro canlı durum bildirimleri'
+                              : 'Live stopwatch, countdown and Pomodoro notifications',
                         ),
                         value: _timerEnabled && _masterEnabled,
                         onChanged: _masterEnabled ? _toggleTimerEnabled : null,
@@ -177,9 +227,13 @@ class _NotificationSettingsScreenState
                       const Divider(height: 1),
                       SwitchListTile(
                         secondary: const Icon(Icons.groups_rounded),
-                        title: const Text('Sosyal Oda Etkileşimleri'),
-                        subtitle: const Text(
-                          'Odalardaki notlar, dürtmeler ve üye ilerleme bildirimleri',
+                        title: Text(Localizations.localeOf(context).languageCode == 'tr'
+                            ? 'Sosyal Oda Etkileşimleri'
+                            : 'Social Room Activity'),
+                        subtitle: Text(
+                          Localizations.localeOf(context).languageCode == 'tr'
+                              ? 'Odalardaki notlar, dürtmeler ve üye ilerleme bildirimleri'
+                              : 'Notes, nudges and member progress in your rooms',
                         ),
                         value: _socialAlerts && _masterEnabled,
                         onChanged: _masterEnabled ? _toggleSocialAlerts : null,
@@ -211,6 +265,8 @@ class _NotificationSettingsScreenState
                         value: _sound && _masterEnabled,
                         onChanged: _masterEnabled ? _toggleSound : null,
                       ),
+                      ..._soundRows(
+                          Localizations.localeOf(context).languageCode == 'tr'),
                       const Divider(height: 1),
                       SwitchListTile(
                         secondary: Icon(
@@ -347,5 +403,83 @@ class _NotificationSettingsScreenState
     // apply the golden/world variation theme for a consistent look.
 
     return content;
+  }
+}
+
+/// Lists the sounds; tapping one plays it and selects it.
+class NotificationSoundSheet extends StatefulWidget {
+  const NotificationSoundSheet({
+    super.key,
+    required this.title,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String title;
+  final NotificationSound selected;
+  final ValueChanged<NotificationSound> onSelected;
+
+  @override
+  State<NotificationSoundSheet> createState() => _NotificationSoundSheetState();
+}
+
+class _NotificationSoundSheetState extends State<NotificationSoundSheet> {
+  static const _preview = MethodChannel('com.koralabs.mira/sound_preview');
+
+  late NotificationSound _selected = widget.selected;
+
+  Future<void> _invoke(String method, [String? file]) async {
+    try {
+      await _preview.invokeMethod<void>(method, file);
+    } catch (_) {
+      // The choice still counts when it cannot be played.
+    }
+  }
+
+  void _pick(NotificationSound sound) {
+    setState(() => _selected = sound);
+    _invoke('play', sound.file);
+    widget.onSelected(sound);
+  }
+
+  @override
+  void dispose() {
+    _invoke('stop');
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                widget.title,
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final sound in NotificationSound.values)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                selected: sound == _selected,
+                title: Text(sound.label(isTr)),
+                trailing: sound == _selected
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => _pick(sound),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }

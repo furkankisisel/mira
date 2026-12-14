@@ -1081,11 +1081,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get determiningBestReminder =>
-      '⏰ En uygun hatırlatıcı zamanı belirleniyor...';
+      '⏰ Determining the best reminder time...';
 
   @override
   String get determiningBestSettings =>
-      'Sizin için en iyi ayarları belirliyoruz';
+      'We are determining the best settings for you';
 
   @override
   String get diagnosticsData => 'Diagnostics data';
@@ -1374,10 +1374,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get featureAdvancedFinance => 'Advanced Finance Features';
 
   @override
+  String get featureAdvancedFinanceDesc => 'Set a monthly spending budget';
+
+  @override
   String get featureAdvancedHabits => 'Advanced Habit Creation';
 
   @override
-  String get featureAiBioClock => 'AI Powered Biological Clock';
+  String get featureAdvancedHabitsDesc =>
+      'Habits with number, duration and subtask goals';
+
+  @override
+  String get featureAiBioClock => 'Biological Clock';
 
   @override
   String get featureAiBioClockDesc =>
@@ -1394,10 +1401,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get featureBackup => 'Backup Feature';
 
   @override
+  String get featureBackupDesc => 'Manual or automatic backup to Google Drive';
+
+  @override
   String get featurePremiumThemes => 'Premium Themes';
 
   @override
+  String get featurePremiumThemesDesc => '4 extra color themes';
+
+  @override
   String get featureVisionCreation => 'Vision Creation';
+
+  @override
+  String get featureVisionCreationDesc => 'Gather your goals on a visual board';
 
   @override
   String get feelingMoreSpecific =>
@@ -3068,73 +3084,73 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retry => 'Retry';
 
   @override
-  String get rhythmA1_1 => '10:00 PM – 11:00 PM';
+  String get rhythmA1_1 => '5:00 – 6:30 AM';
 
   @override
-  String get rhythmA1_2 => '11:00 PM – 12:00 AM';
+  String get rhythmA1_2 => '6:30 – 7:45 AM';
 
   @override
-  String get rhythmA1_3 => '12:00 AM – 1:00 AM';
+  String get rhythmA1_3 => '7:45 – 9:45 AM';
 
   @override
-  String get rhythmA1_4 => '1:00 AM+';
+  String get rhythmA1_4 => '9:45 – 11:00 AM';
 
   @override
   String get rhythmA1_5 => '11:00 AM – 12:00 PM';
 
   @override
-  String get rhythmA2_1 => '6:00 AM – 7:00 AM';
+  String get rhythmA2_1 => 'Very tired';
 
   @override
-  String get rhythmA2_2 => '7:00 AM – 8:00 AM';
+  String get rhythmA2_2 => 'Fairly tired';
 
   @override
-  String get rhythmA2_3 => '8:00 AM – 9:00 AM';
+  String get rhythmA2_3 => 'A little tired';
 
   @override
-  String get rhythmA2_4 => '9:00 AM+';
+  String get rhythmA2_4 => 'Not tired at all';
 
   @override
-  String get rhythmA3_1 => 'Early morning';
+  String get rhythmA3_1 => '8:00 – 9:00 PM';
 
   @override
-  String get rhythmA3_2 => 'Mid-morning';
+  String get rhythmA3_2 => '9:00 – 10:15 PM';
 
   @override
-  String get rhythmA3_3 => 'Afternoon';
+  String get rhythmA3_3 => '10:15 PM – 12:30 AM';
 
   @override
-  String get rhythmA3_4 => 'Evening';
+  String get rhythmA3_4 => '12:30 – 1:45 AM';
 
   @override
-  String get rhythmA3_5 => 'No difference';
+  String get rhythmA3_5 => '1:45 – 3:00 AM';
 
   @override
-  String get rhythmA4_1 => 'Morning';
+  String get rhythmA4_1 => '5:00 – 9:00 AM';
 
   @override
-  String get rhythmA4_2 => 'Noon';
+  String get rhythmA4_2 => '9:00 AM – 2:00 PM';
 
   @override
-  String get rhythmA4_3 => 'Evening';
+  String get rhythmA4_3 => '2:00 – 5:00 PM';
 
   @override
-  String get rhythmA4_4 => 'Night';
+  String get rhythmA4_4 => '5:00 – 9:00 PM';
 
   @override
-  String get rhythmA4_5 => 'Varies';
+  String get rhythmA4_5 => '9:00 PM – 5:00 AM';
 
   @override
-  String get rhythmA5_1 => 'Morning';
+  String get rhythmA5_1 => 'Definitely a morning person';
 
   @override
-  String get rhythmA5_2 => 'Noon';
+  String get rhythmA5_2 => 'More of a morning person';
 
   @override
-  String get rhythmA5_3 => 'Evening';
+  String get rhythmA5_3 => 'More of an evening person';
 
   @override
-  String get rhythmA5_4 => 'None';
+  String get rhythmA5_4 => 'Definitely an evening person';
 
   @override
   String get rhythmAnalyzing => 'Live Rhythm is analyzing...';
@@ -3174,13 +3190,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rhythmLightHint => 'Emails, social media, small tasks';
 
   @override
-  String get rhythmQ1 => 'What time do you usually go to sleep?';
+  String get rhythmQ1 =>
+      'If it were entirely up to you and you had nothing planned the next day, what time would you get up?';
 
   @override
-  String get rhythmQ2 => 'What time do you usually wake up?';
+  String get rhythmQ2 =>
+      'How tired do you usually feel in the first half hour after waking up?';
 
   @override
-  String get rhythmQ3 => 'When do you tackle difficult tasks most comfortably?';
+  String get rhythmQ3 =>
+      'Your evening is free and you have nothing planned the next day. What time would you go to bed?';
 
   @override
   String get rhythmQ4 =>

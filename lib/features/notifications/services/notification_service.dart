@@ -6,12 +6,14 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/language_manager.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_repository.dart';
 import '../../social/data/room_repository.dart';
 import '../../social/presentation/room_detail_screen.dart';
 import '../data/notification_settings_repository.dart';
+import '../data/notification_sound.dart';
 
 class NotificationService {
   NotificationService._();
@@ -36,16 +38,7 @@ class NotificationService {
       'Live timer notifications with controls';
   static const int _timerNotificationId = 9999;
 
-  static const String _timerCompletedChannelId = 'mira_timer_completed_channel_v2';
-  static const String _timerCompletedChannelName = 'Timer Completed Alerts';
-  static const String _timerCompletedChannelDescription =
-      'Sound and vibration alerts when a countdown or pomodoro session completes';
   static const int _timerCompletedNotificationId = 9998;
-
-  static const String _socialChannelId = 'social_interactions_v2';
-  static const String _socialChannelName = 'Oda ve Sosyal Bildirimler';
-  static const String _socialChannelDescription =
-      'Odalardaki notlar, dürtmeler ve sosyal etkileşim bildirimleri';
 
   static const String _notificationIcon = 'ic_stat_mira';
   static const String _largeIcon = 'ic_notification_large_v2';
@@ -70,7 +63,7 @@ class NotificationService {
       onDidReceiveNotificationResponse: _onNotificationTap,
     );
 
-    // Create notification channel for Android
+    // The other channels depend on the chosen sounds, see _syncChannels.
     const androidChannel = AndroidNotificationChannel(
       _timerChannelId,
       _timerChannelName,
@@ -81,43 +74,10 @@ class NotificationService {
       showBadge: false,
     );
 
-    const habitReminderChannel = AndroidNotificationChannel(
-      'habit_reminders',
-      'Habit Reminders',
-      description: 'Daily reminders for your habits',
-      importance: Importance.high,
-      playSound: true,
-      enableVibration: true,
-      showBadge: true,
-    );
-
-    const timerCompletedChannel = AndroidNotificationChannel(
-      _timerCompletedChannelId,
-      _timerCompletedChannelName,
-      description: _timerCompletedChannelDescription,
-      importance: Importance.max,
-      playSound: true,
-      enableVibration: true,
-      showBadge: true,
-    );
-
-    const socialChannel = AndroidNotificationChannel(
-      _socialChannelId,
-      _socialChannelName,
-      description: _socialChannelDescription,
-      importance: Importance.high,
-      playSound: true,
-      enableVibration: true,
-      showBadge: true,
-    );
-
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
 
     await androidPlugin?.createNotificationChannel(androidChannel);
-    await androidPlugin?.createNotificationChannel(habitReminderChannel);
-    await androidPlugin?.createNotificationChannel(timerCompletedChannel);
-    await androidPlugin?.createNotificationChannel(socialChannel);
 
     // Request notification permissions
     final notificationPermission =
@@ -249,7 +209,9 @@ class NotificationService {
       when: when, // Milliseconds since epoch
       // The chronometer is the useful time indicator; a separate timestamp is noise.
       showWhen: true,
-      subText: 'Mira  •  Odak sayacı',
+      subText: LanguageManager.isTr
+          ? 'Mira  •  Odak sayacı'
+          : 'Mira  •  Focus timer',
       // Use BigTextStyle for better text visibility instead of MediaStyle
       styleInformation: BigTextStyleInformation(
         body,
@@ -266,7 +228,8 @@ class NotificationService {
         if (isRunning)
           AndroidNotificationAction(
             'pause',
-            _l10n?.timerPause ?? 'Duraklat',
+            _l10n?.timerPause ??
+                (LanguageManager.isTr ? 'Duraklat' : 'Pause'),
             // Let Flutter receive the action reliably, including when the app
             // is backgrounded. The old background-only callback was dropped by
             // Android and left the timer visibly running.
@@ -276,13 +239,14 @@ class NotificationService {
         else
           AndroidNotificationAction(
             'resume',
-            _l10n?.timerResume ?? 'Devam et',
+            _l10n?.timerResume ??
+                (LanguageManager.isTr ? 'Devam et' : 'Resume'),
             showsUserInterface: true,
             cancelNotification: false,
           ),
         AndroidNotificationAction(
           'stop',
-          _l10n?.timerStop ?? 'Bitir',
+          _l10n?.timerStop ?? (LanguageManager.isTr ? 'Bitir' : 'Finish'),
           showsUserInterface: true,
           cancelNotification: false,
         ),
@@ -328,7 +292,9 @@ class NotificationService {
             usesChronometer: usesChronometer,
             chronometerCountDown: chronometerCountDown,
             when: when,
-            subText: 'Mira • Odak Sayacı',
+            subText: LanguageManager.isTr
+                ? 'Mira • Odak Sayacı'
+                : 'Mira • Focus Timer',
           ),
           iOS: iosDetails,
         );
@@ -356,30 +322,36 @@ class NotificationService {
     await cancelTimerNotification();
 
     final androidDetails = AndroidNotificationDetails(
-      _timerCompletedChannelId,
-      _timerCompletedChannelName,
-      channelDescription: _timerCompletedChannelDescription,
+      _channelId(NotificationKind.timer),
+      _channelName(NotificationKind.timer),
+      channelDescription: _channelDescription(NotificationKind.timer),
       importance: Importance.max,
       priority: Priority.max,
       icon: _notificationIcon,
       color: _notificationColor,
-      playSound: true,
-      enableVibration: true,
-      vibrationPattern: Int64List.fromList([0, 500, 250, 500, 250, 500]),
+      playSound: _shouldPlaySound(),
+      sound: _androidSound(NotificationKind.timer),
+      enableVibration: _shouldVibrate(),
+      vibrationPattern: _shouldVibrate()
+          ? Int64List.fromList([0, 500, 250, 500, 250, 500])
+          : null,
       autoCancel: true,
       ongoing: false,
       largeIcon: const DrawableResourceAndroidBitmap(_largeIcon),
-      subText: 'Mira • Sayaç tamamlandı',
+      subText: LanguageManager.isTr
+          ? 'Mira • Sayaç tamamlandı'
+          : 'Mira • Timer finished',
       styleInformation: BigTextStyleInformation(
         body,
         contentTitle: title,
       ),
     );
 
-    const iosDetails = DarwinNotificationDetails(
+    final iosDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
-      presentSound: true,
+      presentSound: _shouldPlaySound(),
+      sound: _iosSound(NotificationKind.timer),
     );
 
     final details = NotificationDetails(
@@ -400,18 +372,21 @@ class NotificationService {
       try {
         final fallbackDetails = NotificationDetails(
           android: AndroidNotificationDetails(
-            _timerCompletedChannelId,
-            _timerCompletedChannelName,
-            channelDescription: _timerCompletedChannelDescription,
+            _channelId(NotificationKind.timer),
+            _channelName(NotificationKind.timer),
+            channelDescription: _channelDescription(NotificationKind.timer),
             importance: Importance.max,
             priority: Priority.max,
             icon: _notificationIcon,
             color: _notificationColor,
-            playSound: true,
-            enableVibration: true,
+            playSound: _shouldPlaySound(),
+      sound: _androidSound(NotificationKind.timer),
+            enableVibration: _shouldVibrate(),
             autoCancel: true,
             ongoing: false,
-            subText: 'Mira • Sayaç Tamamlandı',
+            subText: LanguageManager.isTr
+                ? 'Mira • Sayaç Tamamlandı'
+                : 'Mira • Timer Finished',
           ),
           iOS: iosDetails,
         );
@@ -437,6 +412,85 @@ class NotificationService {
     await _plugin.cancel(_timerNotificationId);
   }
 
+  static String _channelName(NotificationKind kind) => switch (kind) {
+        NotificationKind.habit => LanguageManager.isTr
+            ? 'Alışkanlık hatırlatıcıları'
+            : 'Habit reminders',
+        NotificationKind.timer =>
+          LanguageManager.isTr ? 'Süre bitti uyarısı' : 'Timer finished',
+        NotificationKind.social => LanguageManager.isTr
+            ? 'Oda ve Sosyal Bildirimler'
+            : 'Room and Social Notifications',
+      };
+
+  static String _channelDescription(NotificationKind kind) => switch (kind) {
+        NotificationKind.habit => LanguageManager.isTr
+            ? 'Alışkanlıkların için günlük hatırlatmalar'
+            : 'Daily reminders for your habits',
+        NotificationKind.timer => LanguageManager.isTr
+            ? 'Geri sayım veya pomodoro bitince gelen uyarı'
+            : 'Alerts when a countdown or Pomodoro session ends',
+        NotificationKind.social => LanguageManager.isTr
+            ? 'Odalardaki notlar, dürtmeler ve sosyal etkileşim bildirimleri'
+            : 'Notes, nudges and other activity in your rooms',
+      };
+
+  NotificationSettingsRepository get _settings =>
+      _settingsRepo ?? NotificationSettingsRepository.instance;
+
+  String _channelId(NotificationKind kind) => _settings.channelIdOf(kind);
+
+  AndroidNotificationSound? _androidSound(NotificationKind kind) {
+    final file = _settings.soundOf(kind).file;
+    return file == null ? null : RawResourceAndroidNotificationSound(file);
+  }
+
+  String? _iosSound(NotificationKind kind) {
+    final file = _settings.soundOf(kind).file;
+    return file == null ? null : '$file.wav';
+  }
+
+  Future<void> _channelWork = Future.value();
+
+  /// Keeps one channel per kind, with the chosen sound and vibration.
+  Future<void> _syncChannels() => _channelWork = _channelWork.then((_) async {
+        final android = _plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+        if (android == null) return;
+        try {
+          final wanted = {
+            for (final kind in NotificationKind.values) _channelId(kind),
+          };
+          for (final kind in NotificationKind.values) {
+            await android.createNotificationChannel(AndroidNotificationChannel(
+              _channelId(kind),
+              _channelName(kind),
+              description: _channelDescription(kind),
+              importance: kind == NotificationKind.timer
+                  ? Importance.max
+                  : Importance.high,
+              playSound: _shouldPlaySound(),
+              sound: _androidSound(kind),
+              enableVibration: _shouldVibrate(),
+            ));
+          }
+          for (final old in await android.getNotificationChannels() ??
+              const <AndroidNotificationChannel>[]) {
+            final ours = NotificationKind.values.any((kind) =>
+                old.id == kind.oldChannelId ||
+                old.id.startsWith(kind.channelPrefix));
+            if (ours && !wanted.contains(old.id)) {
+              await android.deleteNotificationChannel(old.id);
+            }
+          }
+        } catch (e) {
+          debugPrint('⚠️ Could not update notification channels: $e');
+        }
+      });
+
+  /// Called after the sounds change, so pushes can follow.
+  VoidCallback? onSoundsChanged;
+
   Future<void> applySettings(NotificationSettingsRepository repo) async {
     if (!_initialized) return;
     _settingsRepo = repo;
@@ -457,7 +511,9 @@ class NotificationService {
     _onSettingsChanged();
   }
 
-  void _onSettingsChanged() {
+  Future<void> _onSettingsChanged() async {
+    await _syncChannels();
+    onSoundsChanged?.call();
     if (_shouldShowHabitReminder()) {
       rescheduleAllHabitReminders();
     } else {
@@ -527,12 +583,11 @@ class NotificationService {
   }
 
   bool _shouldPlaySound() {
-    return (_settingsRepo?.enabled ?? true) && (_settingsRepo?.sound ?? true);
+    return _settings.sound;
   }
 
   bool _shouldVibrate() {
-    return (_settingsRepo?.enabled ?? true) &&
-        (_settingsRepo?.vibration ?? true);
+    return _settings.vibration;
   }
 
   // Habit Reminder Notifications
@@ -585,24 +640,28 @@ class NotificationService {
     print('   Sound: $playSound, Vibration: $vibrate');
 
     final androidDetails = AndroidNotificationDetails(
-      'habit_reminders',
-      'Habit Reminders',
-      channelDescription: 'Daily reminders for your habits',
+      _channelId(NotificationKind.habit),
+      _channelName(NotificationKind.habit),
+      channelDescription: _channelDescription(NotificationKind.habit),
       importance: Importance.high,
       priority: Priority.high,
       icon: _notificationIcon,
       color: _notificationColor,
       playSound: playSound,
+      sound: _androidSound(NotificationKind.habit),
       enableVibration: vibrate,
       largeIcon: const DrawableResourceAndroidBitmap(_largeIcon),
       // Makes the notification understandable even in its collapsed state.
-      subText: 'Mira • Alışkanlık hatırlatıcısı',
+      subText: LanguageManager.isTr
+          ? 'Mira • Alışkanlık hatırlatıcısı'
+          : 'Mira • Habit reminder',
     );
 
     final iosDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
       presentSound: playSound,
+      sound: _iosSound(NotificationKind.habit),
     );
 
     final details = NotificationDetails(
@@ -611,9 +670,13 @@ class NotificationService {
     );
 
     final emoji = habit.emoji ?? '✅';
-    final title = 'Alışkanlık zamanı: $emoji ${habit.title}';
+    final title = LanguageManager.isTr
+        ? 'Alışkanlık zamanı: $emoji ${habit.title}'
+        : 'Habit time: $emoji ${habit.title}';
     final body = _l10n?.habitReminderBody ??
-        'Bugünkü alışkanlığını tamamlamak için küçük bir adım at. 🔥';
+        (LanguageManager.isTr
+            ? 'Bugünkü alışkanlığını tamamlamak için küçük bir adım at. 🔥'
+            : 'Take a small step to complete today\'s habit. 🔥');
 
     try {
       await _plugin.zonedSchedule(
@@ -688,16 +751,18 @@ class NotificationService {
     final vibrate = _shouldVibrate();
 
     final androidDetails = AndroidNotificationDetails(
-      _socialChannelId,
-      _socialChannelName,
-      channelDescription: _socialChannelDescription,
+      _channelId(NotificationKind.social),
+      _channelName(NotificationKind.social),
+      channelDescription: _channelDescription(NotificationKind.social),
       importance: Importance.max,
       priority: Priority.max,
       icon: _notificationIcon,
       color: _notificationColor,
       playSound: playSound,
+      sound: _androidSound(NotificationKind.social),
       enableVibration: vibrate,
-      subText: subText ?? 'Mira • Sosyal Oda',
+      subText: subText ??
+          (LanguageManager.isTr ? 'Mira • Sosyal Oda' : 'Mira • Social Room'),
       largeIcon: const DrawableResourceAndroidBitmap(_largeIcon),
       styleInformation: BigTextStyleInformation(
         body,
@@ -705,10 +770,11 @@ class NotificationService {
       ),
     );
 
-    const iosDetails = DarwinNotificationDetails(
+    final iosDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
-      presentSound: true,
+      presentSound: playSound,
+      sound: _iosSound(NotificationKind.social),
     );
 
     final details = NotificationDetails(
@@ -729,16 +795,18 @@ class NotificationService {
       try {
         final fallbackDetails = NotificationDetails(
           android: AndroidNotificationDetails(
-            _socialChannelId,
-            _socialChannelName,
-            channelDescription: _socialChannelDescription,
+            _channelId(NotificationKind.social),
+            _channelName(NotificationKind.social),
+            channelDescription: _channelDescription(NotificationKind.social),
             importance: Importance.max,
             priority: Priority.max,
             icon: _notificationIcon,
             color: _notificationColor,
             playSound: playSound,
+      sound: _androidSound(NotificationKind.social),
             enableVibration: vibrate,
-            subText: subText ?? 'Mira • Sosyal Oda',
+            subText: subText ??
+          (LanguageManager.isTr ? 'Mira • Sosyal Oda' : 'Mira • Social Room'),
           ),
           iOS: iosDetails,
         );

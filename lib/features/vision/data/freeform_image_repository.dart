@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/media/media_store.dart';
 import 'freeform_image_model.dart';
 
 class FreeformImageRepository {
@@ -22,6 +23,7 @@ class FreeformImageRepository {
     if (raw != null && raw.isNotEmpty) {
       final list = (json.decode(raw) as List).cast<Map<String, dynamic>>();
       _items = list.map(FreeformImage.fromJson).toList();
+      await _keepExistingImages();
     } else {
       _items = const [];
     }
@@ -30,7 +32,26 @@ class FreeformImageRepository {
 
   List<FreeformImage> all() => List.unmodifiable(_items);
 
-  Future<void> add(FreeformImage t) async {
+  /// Moves pictures picked by older versions out of the temporary cache.
+  Future<void> _keepExistingImages() async {
+    var changed = false;
+    final next = <FreeformImage>[];
+    for (final image in _items) {
+      final kept = await _kept(image);
+      changed |= kept.path != image.path;
+      next.add(kept);
+    }
+    if (!changed) return;
+    _items = next;
+    await _persist();
+  }
+
+  Future<FreeformImage> _kept(FreeformImage image) async => image.copyWith(
+        path: await MediaStore.instance.keep(image.path),
+      );
+
+  Future<void> add(FreeformImage image) async {
+    final t = await _kept(image);
     _items = [t, ..._items];
     await _persist();
   }

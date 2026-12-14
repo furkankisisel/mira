@@ -4,6 +4,8 @@ plugins {
     id("com.google.gms.google-services")
     // END: FlutterFire Configuration
     id("kotlin-android")
+    // Compiles the @Composable home screen widgets; without it they crash.
+    id("org.jetbrains.kotlin.plugin.compose")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -58,6 +60,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // The app language can differ from the phone language, so Play must deliver
+    // the widget strings of every language, not only the phone's.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     signingConfigs {
         // Only create the release signing config when a VALID keystore file is present to avoid errors.
         if (hasValidKeystore && resolvedStoreFileForCheck != null) {
@@ -80,6 +90,10 @@ android {
             // so `flutter run --release` works.
             isMinifyEnabled = true
             isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             signingConfig = if (hasValidKeystore) {
                 signingConfigs.getByName("release")
             } else {

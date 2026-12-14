@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import '../../../core/language_manager.dart';
+import '../../../core/media/media_store.dart';
 import '../../habit/domain/habit_repository.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_types.dart';
@@ -35,6 +37,7 @@ class VisionRepository {
     if (raw != null && raw.isNotEmpty) {
       final list = (json.decode(raw) as List).cast<Map<String, dynamic>>();
       _items = list.map(Vision.fromJson).toList();
+      await _keepExistingCovers();
     } else {
       // Start clean with no default visions; mark as seeded to avoid any future seeding.
       _items = const [];
@@ -206,7 +209,8 @@ class VisionRepository {
 
           final habit = Habit(
             id: habitId,
-            title: (h['title'] as String?) ?? 'Alışkanlık',
+            title: (h['title'] as String?) ??
+              (LanguageManager.isTr ? 'Alışkanlık' : 'Habit'),
             description: (h['description'] as String?) ?? '',
             icon: icon,
             emoji: emojiStr,
@@ -411,7 +415,8 @@ class VisionRepository {
 
         final habit = Habit(
           id: id,
-          title: (h['title'] as String?) ?? 'Alışkanlık',
+          title: (h['title'] as String?) ??
+              (LanguageManager.isTr ? 'Alışkanlık' : 'Habit'),
           description: (h['description'] as String?) ?? '',
           icon: icon,
           emoji: emojiStr,
@@ -637,7 +642,8 @@ class VisionRepository {
 
         final habit = Habit(
           id: id,
-          title: (h['title'] as String?) ?? 'Alışkanlık',
+          title: (h['title'] as String?) ??
+              (LanguageManager.isTr ? 'Alışkanlık' : 'Habit'),
           description: (h['description'] as String?) ?? '',
           icon: icon,
           emoji: emojiStr,
@@ -946,12 +952,31 @@ class VisionRepository {
 
   List<Vision> all() => List.unmodifiable(_items);
 
-  Future<void> add(Vision v) async {
+  /// Moves covers picked by older versions out of the temporary cache.
+  Future<void> _keepExistingCovers() async {
+    final next = [for (final v in _items) await _withKeptCover(v)];
+    final changed = [
+      for (var i = 0; i < next.length; i++)
+        if (!identical(next[i], _items[i])) i,
+    ].isNotEmpty;
+    if (!changed) return;
+    _items = next;
+    await _persist();
+  }
+
+  Future<Vision> _withKeptCover(Vision v) async {
+    final kept = await MediaStore.instance.keep(v.coverImage);
+    return kept == v.coverImage ? v : v.copyWith(coverImage: kept);
+  }
+
+  Future<void> add(Vision vision) async {
+    final v = await _withKeptCover(vision);
     _items = [..._items, v];
     await _persist();
   }
 
-  Future<void> update(Vision v) async {
+  Future<void> update(Vision vision) async {
+    final v = await _withKeptCover(vision);
     final index = _items.indexWhere((element) => element.id == v.id);
     if (index == -1) return;
 

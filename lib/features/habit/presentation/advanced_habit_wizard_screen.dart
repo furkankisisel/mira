@@ -1,16 +1,13 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/widgets/wizard_base_widgets.dart';
+import '../../../design_system/nature/nature.dart';
 import '../domain/habit_model.dart';
 import '../domain/habit_types.dart';
 import '../domain/subtask_model.dart';
-import 'package:provider/provider.dart';
-import '../../../ui/premium_gate.dart';
-import '../../../providers/premium_provider.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
-import '../../rhythm/domain/live_rhythm_repository.dart';
+import '../../../design_system/nature/nature_form.dart';
+import 'widgets/habit_form_parts.dart';
 
 /// Gelişmiş alışkanlık oluşturma wizard'ı - 6 sayfalı kompakt akış
 class AdvancedHabitWizardScreen extends StatefulWidget {
@@ -33,7 +30,7 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
 
   HabitType _habitType = HabitType.numerical;
   String _selectedEmoji = '🎯';
-  Color _selectedColor = const Color(0xFF6366F1);
+  Color _selectedColor = const Color(0xFFA5D6A7);
   String _selectedFrequency = 'daily';
   final Set<int> _weeklyDays = {};
   final Set<int> _monthDays = {};
@@ -72,16 +69,6 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
     Color(0xFFC5E1A5),
     Color(0xFFFFCC80),
     Color(0xFFFFAB91),
-    Color(0xFFEF4444),
-    Color(0xFFEC4899),
-    Color(0xFFA855F7),
-    Color(0xFF6366F1),
-    Color(0xFF3B82F6),
-    Color(0xFF14B8A6),
-    Color(0xFF22C55E),
-    Color(0xFFEAB308),
-    Color(0xFFF97316),
-    Color(0xFF374151),
   ];
 
   static const List<String> _quickEmojis = [
@@ -226,7 +213,7 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
       frequencyType: _selectedFrequency,
       frequency: _getFrequencyText(),
       selectedWeekdays:
-          _selectedFrequency == 'weekly' ? _weeklyDays.toList() : null,
+          _selectedFrequency == 'weekly' ? (_weeklyDays.toList()..sort()) : null,
       selectedMonthDays:
           _selectedFrequency == 'monthly' ? _monthDays.toList() : null,
       periodicDays: _selectedFrequency == 'periodic' ? _periodicDays : null,
@@ -276,12 +263,21 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
     return true;
   }
 
+  void _goTo(int page) => _pageController.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+
+  bool get _isTr => Localizations.localeOf(context).languageCode == 'tr';
+
   @override
   Widget build(BuildContext context) {
     return WizardScaffold(
       currentStep: _currentPage,
       totalSteps: _totalPages,
-      showProgress: true,
+      color: _selectedColor,
+      emoji: _currentPage < 2 ? null : _selectedEmoji,
       onBack: _previousPage,
       onClose: () => Navigator.pop(context),
       child: PageView(
@@ -318,244 +314,52 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
 
   Widget _buildTypePage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final types = [
-      (HabitType.numerical, l10n.numericalType, '📊', l10n.numericTypeDesc),
-      (HabitType.timer, l10n.timer, '⏱️', l10n.timerTracking),
-      (HabitType.simple, l10n.checkboxType, '✅', l10n.checkboxTypeDesc),
-      (HabitType.subtasks, l10n.subtasks, '📋', l10n.multipleSubItems),
-    ];
+    Widget icon(IconData icon) => Icon(icon,
+        size: 26, color: NaturePalette(context).text(_selectedColor));
 
     return WizardPage(
-      emoji: '🎯',
-      title: l10n.habitTypeLabel,
-      subtitle: l10n.howToTrackHabit,
-      bottomWidget: WizardNavigationButtons(
-        onNext: _nextPage,
-        accentColor: _selectedColor,
-      ),
-      child: Column(
-        children: types.map((type) {
-          final isSelected = _habitType == type.$1;
-          final isDark = theme.brightness == Brightness.dark;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: InkWell(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                setState(() => _habitType = type.$1);
-              },
-              borderRadius: BorderRadius.circular(20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? _selectedColor.withValues(alpha: 0.12)
-                      : (isDark
-                          ? colorScheme.surfaceContainerHigh
-                          : Colors.white),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected
-                        ? _selectedColor
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : Colors.white.withValues(alpha: 0.95)),
-                    width: isSelected ? 2 : 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isSelected
-                          ? _selectedColor.withValues(alpha: 0.22)
-                          : Colors.black.withValues(
-                              alpha: isDark ? 0.2 : 0.04,
-                            ),
-                      blurRadius: isSelected ? 12 : 8,
-                      offset: const Offset(0, 2),
-                    ),
-                    if (!isDark && !isSelected)
-                      BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        blurRadius: 2,
-                        offset: const Offset(0, -1),
-                      ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? _selectedColor.withValues(alpha: 0.18)
-                            : (isDark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : const Color(0xFFF1F5F9)),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Center(
-                        child: Text(type.$3, style: const TextStyle(fontSize: 24)),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            type.$2,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15.5,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            type.$4,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurface.withValues(
-                                alpha: isSelected ? 0.8 : 0.55,
-                              ),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isSelected)
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: _selectedColor,
-                        size: 22,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(),
+      title: _isTr ? 'Nasıl takip edeceksin?' : l10n.howToTrackHabit,
+      bottomWidget: WizardNavigationButtons(onNext: _nextPage),
+      child: ChoiceList<HabitType>(
+        color: _selectedColor,
+        selected: _habitType,
+        onSelected: (type) => setState(() => _habitType = type),
+        choices: [
+          FormChoice(HabitType.numerical, l10n.numericalType,
+              detail: l10n.numericTypeDesc, leading: icon(Icons.tag_rounded)),
+          FormChoice(HabitType.timer, l10n.timer,
+              detail: l10n.timerTracking, leading: icon(Icons.timer_outlined)),
+          FormChoice(HabitType.simple, l10n.checkboxType,
+              detail: l10n.checkboxTypeDesc,
+              leading: icon(Icons.task_alt_rounded)),
+          FormChoice(HabitType.subtasks, l10n.subtasks,
+              detail: l10n.multipleSubItems,
+              leading: icon(Icons.checklist_rounded)),
+        ],
       ),
     );
   }
 
   Widget _buildNamePage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final isValid = _nameController.text.trim().isNotEmpty;
 
     return WizardPage(
-      emoji: '✏️',
       title: l10n.simpleHabitNameTitle,
       subtitle: l10n.simpleHabitNameSubtitle,
       bottomWidget: WizardNavigationButtons(
         onNext: _nextPage,
         isNextEnabled: isValid,
-        accentColor: _selectedColor,
       ),
-      child: Column(
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: isDark ? colorScheme.surfaceContainerHigh : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.12)
-                    : Colors.white.withValues(alpha: 0.95),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-                if (!isDark)
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    blurRadius: 2,
-                    offset: const Offset(0, -1),
-                  ),
-              ],
-            ),
-            child: TextField(
-              controller: _nameController,
-              autofocus: true,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-              decoration: InputDecoration(
-                hintText: l10n.habitNameHint,
-                hintStyle: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.35),
-                  fontWeight: FontWeight.w500,
-                ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 18,
-                ),
-              ),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) {
-                if (isValid) _nextPage();
-              },
-            ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            decoration: BoxDecoration(
-              color: isDark ? colorScheme.surfaceContainerHigh : Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.09)
-                    : Colors.white.withValues(alpha: 0.9),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-                if (!isDark)
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    blurRadius: 2,
-                    offset: const Offset(0, -1),
-                  ),
-              ],
-            ),
-            child: TextField(
-              controller: _descriptionController,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurface.withValues(alpha: 0.85),
-              ),
-              decoration: InputDecoration(
-                hintText: l10n.descriptionHintOptional,
-                hintStyle: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.35),
-                ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
-                ),
-              ),
-            ),
-          ),
-        ],
+      child: HabitNameFields(
+        name: _nameController,
+        description: _descriptionController,
+        color: _selectedColor,
+        onChanged: () => setState(() {}),
+        onIdea: (emoji) => setState(() => _selectedEmoji = emoji),
+        onSubmitted: () {
+          if (isValid) _nextPage();
+        },
       ),
     );
   }
@@ -564,89 +368,25 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
     final l10n = AppLocalizations.of(context);
 
     return WizardPage(
-      emoji: '🎨',
       title: l10n.simpleHabitEmojiTitle,
       subtitle: l10n.simpleHabitEmojiSubtitle,
-      bottomWidget: WizardNavigationButtons(
-        onNext: _nextPage,
-        accentColor: _selectedColor,
-      ),
+      bottomWidget: WizardNavigationButtons(onNext: _nextPage),
       child: Column(
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            alignment: WrapAlignment.center,
-            children: [
-              ..._quickEmojis.map((emoji) {
-                final isSelected = emoji == _selectedEmoji;
-                return WizardSelectionCard(
-                  isSelected: isSelected,
-                  onTap: () => setState(() => _selectedEmoji = emoji),
-                  size: 52,
-                  borderRadius: 14,
-                  selectedColor: _selectedColor,
-                  child: Text(emoji, style: const TextStyle(fontSize: 26)),
-                );
-              }),
-              WizardSelectionCard(
-                isSelected: false,
-                onTap: _showCustomEmojiInput,
-                size: 52,
-                borderRadius: 14,
-                selectedColor: _selectedColor,
-                child: Icon(
-                  Icons.add_reaction_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ],
+          // The colours first: the emojis are many.
+          ColorChoice(
+            colors: _colors,
+            selected: _selectedColor,
+            onSelected: (color) => setState(() => _selectedColor = color),
           ),
-          const SizedBox(height: 24),
-          Text(
-            l10n.simpleHabitColorTitle,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            alignment: WrapAlignment.center,
-            children: _colors.map((color) {
-              final isSelected = color.value == _selectedColor.value;
-              return GestureDetector(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  setState(() => _selectedColor = color);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: isSelected ? 42 : 34,
-                  height: isSelected ? 42 : 34,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: isSelected
-                        ? Border.all(
-                            color: Theme.of(context).colorScheme.surface,
-                            width: 3,
-                          )
-                        : null,
-                    boxShadow: isSelected
-                        ? [
-                            BoxShadow(
-                              color: color.withOpacity(0.4),
-                              blurRadius: 12,
-                              spreadRadius: 2,
-                            ),
-                          ]
-                        : null,
-                  ),
-                ),
-              );
-            }).toList(),
+          const SizedBox(height: 18),
+          EmojiChoice(
+            emojis: _quickEmojis.toSet().toList(),
+            selected: _selectedEmoji,
+            color: _selectedColor,
+            onSelected: (emoji) => setState(() => _selectedEmoji = emoji),
+            onMore: _showCustomEmojiInput,
+            moreLabel: l10n.customEmoji,
           ),
         ],
       ),
@@ -655,203 +395,112 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
 
   Widget _buildTargetFrequencyPage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final frequencies = [
-      ('daily', l10n.daily, '📅', l10n.dailyDesc),
-      ('weekly', l10n.weekly, '📆', l10n.weeklyDesc),
-      ('monthly', l10n.monthly, '🗓️', l10n.monthlyDesc),
-      ('periodic', l10n.periodic, '🔄', l10n.periodicDesc),
-    ];
+    final target = _buildTargetSection();
+    final frequency = FrequencyChoice(
+      frequency: _selectedFrequency,
+      weeklyDays: _weeklyDays,
+      monthDays: _monthDays,
+      periodicDays: _periodicDays,
+      color: _selectedColor,
+      onFrequency: (value) => setState(() => _selectedFrequency = value),
+      onPeriodicDays: (days) => setState(() => _periodicDays = days),
+      onDays: () => setState(() {}),
+    );
 
     return WizardPage(
-      emoji: _habitType == HabitType.timer ? '⏱️' : '🎯',
-      title: l10n.simpleHabitFrequencyTitle,
-      subtitle: l10n.simpleHabitFrequencySubtitle,
+      title: target == null
+          ? l10n.simpleHabitFrequencyTitle
+          : (_isTr ? 'Hedefin ne olsun?' : 'What is your goal?'),
+      subtitle: target == null ? l10n.simpleHabitFrequencySubtitle : null,
       bottomWidget: WizardNavigationButtons(
         onNext: _nextPage,
         isNextEnabled: _isTargetFrequencyPageValid,
-        accentColor: _selectedColor,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ─── Hedef Bölümü ───
-          _buildTargetSection(),
-
-          const SizedBox(height: 20),
-
-          // ─── Sıklık Bölümü ───
-          Text(
-            l10n.simpleHabitFrequencyTitle,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          ...frequencies.map((freq) {
-            final isSelected = _selectedFrequency == freq.$1;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: InkWell(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  setState(() => _selectedFrequency = freq.$1);
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? _selectedColor.withOpacity(0.1)
-                        : colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(14),
-                    border: isSelected
-                        ? Border.all(color: _selectedColor, width: 2)
-                        : null,
-                  ),
-                  child: Row(
-                    children: [
-                      Text(freq.$3, style: const TextStyle(fontSize: 22)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              freq.$2,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              freq.$4,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurface.withOpacity(0.6),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (isSelected)
-                        Icon(Icons.check_circle,
-                            color: _selectedColor, size: 20),
-                    ],
-                  ),
+      child: target == null
+          ? frequency
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                target,
+                FormSection(
+                  title: l10n.simpleHabitFrequencyTitle,
+                  child: frequency,
                 ),
-              ),
-            );
-          }),
-
-          // Gün seçimi animasyonlu
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            child: _selectedFrequency != 'daily'
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: _buildDaysSection(),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ],
-      ),
+              ],
+            ),
     );
   }
 
-  Widget _buildTargetSection() {
+  Widget? _buildTargetSection() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     switch (_habitType) {
       case HabitType.numerical:
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              l10n.numericalGoalShort,
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  flex: 2,
-                  child: TextField(
-                    controller: _targetController,
-                    keyboardType: TextInputType.number,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: _selectedColor,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: '1',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                      filled: true,
-                      fillColor:
-                          colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                    ),
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onChanged: (_) => setState(() {}),
+                for (final (type, label) in [
+                  (NumericalTargetType.minimum, l10n.atLeast),
+                  (NumericalTargetType.exact, l10n.exact),
+                  (NumericalTargetType.maximum, l10n.atMost),
+                ])
+                  ChoicePill(
+                    label: label,
+                    color: _selectedColor,
+                    selected: _numericalTargetType == type,
+                    onTap: () => setState(() => _numericalTargetType = type),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _unitController,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
-                    decoration: InputDecoration(
-                      hintText: l10n.customUnitHint,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                      filled: true,
-                      fillColor:
-                          colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                    ),
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: 10),
-            // Hedef tipi
-            _buildTargetTypeSelector(),
+            const SizedBox(height: 22),
+            NumberStepper(
+              value: int.tryParse(_targetController.text) ?? 0,
+              label: _targetController.text,
+              controller: _targetController,
+              max: 999999,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+            LineField(
+              controller: _unitController,
+              hint: l10n.customUnitHint,
+              color: _selectedColor,
+            ),
           ],
         );
 
       case HabitType.timer:
+        final minutes = _timerDuration.inMinutes;
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${l10n.duration}: ${_timerDuration.inMinutes} ${l10n.minLabel}',
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
+            NumberStepper(
+              value: minutes,
+              label: '$minutes ${l10n.minLabel}',
+              min: 1,
+              max: 24 * 60 - 1,
+              step: minutes >= 10 ? 5 : 1,
+              onChanged: (value) =>
+                  setState(() => _timerDuration = Duration(minutes: value)),
             ),
-            const SizedBox(height: 8),
-            Container(
-              height: 150,
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: CupertinoTimerPicker(
-                mode: CupertinoTimerPickerMode.hm,
-                initialTimerDuration: _timerDuration,
-                onTimerDurationChanged: (Duration newDuration) {
-                  setState(() => _timerDuration = newDuration);
-                },
-              ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final value in const [10, 20, 30, 45, 60])
+                  ChoicePill(
+                    label: '$value',
+                    color: _selectedColor,
+                    selected: minutes == value,
+                    onTap: () => setState(
+                        () => _timerDuration = Duration(minutes: value)),
+                  ),
+              ],
             ),
           ],
         );
@@ -860,593 +509,119 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              l10n.subtasks,
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            ...List.generate(_subtaskControllers.length, (index) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _subtaskControllers[index],
-                        decoration: InputDecoration(
-                          hintText: l10n.subtaskIndex(index + 1),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          filled: true,
-                          fillColor: colorScheme.surfaceContainerHighest
-                              .withOpacity(0.5),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
+            for (final (index, controller) in _subtaskControllers.indexed)
+              Row(
+                key: ObjectKey(controller),
+                children: [
+                  Expanded(
+                    child: LineField(
+                      controller: controller,
+                      hint: l10n.subtaskIndex(index + 1),
+                      color: _selectedColor,
+                      onChanged: (_) => setState(() {}),
                     ),
-                    if (_subtaskControllers.length > 1)
-                      IconButton(
-                        icon: Icon(Icons.remove_circle_outline,
-                            color: colorScheme.error),
-                        onPressed: () {
-                          setState(() {
-                            _subtaskControllers[index].dispose();
-                            _subtaskControllers.removeAt(index);
-                          });
-                        },
-                      ),
-                  ],
-                ),
-              );
-            }),
-            TextButton.icon(
-              onPressed: () {
-                setState(() {
-                  _subtaskControllers.add(TextEditingController());
-                });
-              },
-              icon: Icon(Icons.add, color: _selectedColor),
-              label: Text(l10n.addSubtask,
-                  style: TextStyle(color: _selectedColor)),
+                  ),
+                  if (_subtaskControllers.length > 1)
+                    IconButton(
+                      tooltip: l10n.delete,
+                      icon: Icon(Icons.close_rounded,
+                          size: 22, color: NaturePalette(context).muted),
+                      onPressed: () {
+                        setState(() => _subtaskControllers.removeAt(index));
+                        // Its field is still on the screen until then.
+                        WidgetsBinding.instance
+                            .addPostFrameCallback((_) => controller.dispose());
+                      },
+                    ),
+                ],
+              ),
+            const SizedBox(height: 16),
+            ChoicePill(
+              icon: Icons.add_rounded,
+              label: l10n.addSubtask,
+              color: _selectedColor,
+              onTap: () => setState(
+                  () => _subtaskControllers.add(TextEditingController())),
             ),
           ],
         );
 
-      default: // simple
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: _selectedColor.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.check_circle, size: 32, color: _selectedColor),
-              const SizedBox(width: 12),
-              Text(
-                l10n.dailyCheck,
-                style: theme.textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-        );
+      default: // Only done or not done.
+        return null;
     }
-  }
-
-  Widget _buildTargetTypeSelector() {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final types = [
-      (NumericalTargetType.minimum, l10n.atLeast, Icons.arrow_upward),
-      (NumericalTargetType.exact, l10n.exact, Icons.radio_button_checked),
-      (NumericalTargetType.maximum, l10n.atMost, Icons.arrow_downward),
-    ];
-
-    return Row(
-      children: types.map((type) {
-        final isSelected = _numericalTargetType == type.$1;
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: InkWell(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                setState(() => _numericalTargetType = type.$1);
-              },
-              borderRadius: BorderRadius.circular(10),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding:
-                    const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? _selectedColor.withOpacity(0.1)
-                      : colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                  borderRadius: BorderRadius.circular(10),
-                  border: isSelected
-                      ? Border.all(color: _selectedColor, width: 2)
-                      : null,
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      type.$3,
-                      color: isSelected
-                          ? _selectedColor
-                          : colorScheme.onSurface.withOpacity(0.6),
-                      size: 18,
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      type.$2,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.normal,
-                        color: isSelected
-                            ? _selectedColor
-                            : colorScheme.onSurface.withOpacity(0.6),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildDaysSection() {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    if (_selectedFrequency == 'weekly') {
-      final weekdays = [
-        l10n.mondayShort,
-        l10n.tuesdayShort,
-        l10n.wednesdayShort,
-        l10n.thursdayShort,
-        l10n.fridayShort,
-        l10n.saturdayShort,
-        l10n.sundayShort,
-      ];
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.simpleHabitWeekdaysTitle,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: List.generate(7, (index) {
-              final isSelected = _weeklyDays.contains(index);
-              return GestureDetector(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  setState(() {
-                    if (isSelected) {
-                      _weeklyDays.remove(index);
-                    } else {
-                      _weeklyDays.add(index);
-                    }
-                  });
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? _selectedColor
-                        : colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Text(
-                      weekdays[index],
-                      style: TextStyle(
-                        color:
-                            isSelected ? Colors.white : colorScheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
-      );
-    }
-
-    if (_selectedFrequency == 'monthly') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.simpleHabitMonthDaysTitle,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            children: List.generate(31, (index) {
-              final day = index + 1;
-              final isSelected = _monthDays.contains(day);
-              return GestureDetector(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  setState(() {
-                    if (isSelected) {
-                      _monthDays.remove(day);
-                    } else {
-                      _monthDays.add(day);
-                    }
-                  });
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? _selectedColor
-                        : colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$day',
-                      style: TextStyle(
-                        color:
-                            isSelected ? Colors.white : colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
-      );
-    }
-
-    if (_selectedFrequency == 'periodic') {
-      return Column(
-        children: [
-          Text(
-            '$_periodicDays ${l10n.days}',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: _selectedColor,
-                ),
-          ),
-          Slider(
-            value: _periodicDays.toDouble(),
-            min: 2,
-            max: 30,
-            divisions: 28,
-            activeColor: _selectedColor,
-            onChanged: (value) {
-              HapticFeedback.selectionClick();
-              setState(() => _periodicDays = value.round());
-            },
-          ),
-        ],
-      );
-    }
-
-    return const SizedBox.shrink();
   }
 
   Widget _buildSchedulePage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final hasProfile = LiveRhythmRepository.instance.hasProfile;
-
-    final windows = [
-      (
-        RhythmWindow.focus,
-        '🧠',
-        l10n.rhythmWindowFocus,
-        l10n.rhythmWindowFocusDesc
-      ),
-      (
-        RhythmWindow.energy,
-        '⚡',
-        l10n.rhythmWindowEnergy,
-        l10n.rhythmWindowEnergyDesc
-      ),
-      (
-        RhythmWindow.light,
-        '🌤️',
-        l10n.rhythmWindowLight,
-        l10n.rhythmWindowLightDesc
-      ),
-      (
-        RhythmWindow.reflection,
-        '🌙',
-        l10n.rhythmWindowReflection,
-        l10n.rhythmWindowReflectionDesc
-      ),
-    ];
+    final words = MaterialLocalizations.of(context);
 
     return WizardPage(
-      emoji: '📆',
-      title: l10n.dateRangeLabel,
+      title: l10n.simpleHabitStartDateTitle,
       subtitle: l10n.simpleHabitStartDateSubtitle,
-      bottomWidget: WizardNavigationButtons(
-        onNext: _nextPage,
-        accentColor: _selectedColor,
-      ),
+      bottomWidget: WizardNavigationButtons(onNext: _nextPage),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ─── Tarih Aralığı ───
-          Text(
-            l10n.dateRangeLabel,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.4),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                // Başlangıç tarihi
-                ListTile(
-                  leading: Icon(Icons.play_arrow, color: _selectedColor),
-                  title: Text(l10n.startDate),
-                  subtitle: Text(
-                    '${_startDate.day}/${_startDate.month}/${_startDate.year}',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: _selectedColor,
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _startDate,
-                      firstDate:
-                          DateTime.now().subtract(const Duration(days: 30)),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                    );
-                    if (picked != null) setState(() => _startDate = picked);
-                  },
-                ),
-                Divider(height: 1, color: colorScheme.outline.withOpacity(0.2)),
-                // Bitiş tarihi
-                ListTile(
-                  leading: Icon(Icons.stop, color: colorScheme.error),
-                  title: Text(l10n.endDate),
-                  subtitle: Text(
-                    _endDate != null
-                        ? '${_endDate!.day}/${_endDate!.month}/${_endDate!.year}'
-                        : l10n.durationIndefinite,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: _endDate != null
-                          ? colorScheme.error
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_endDate != null)
-                        IconButton(
-                          icon: Icon(Icons.clear,
-                              color: colorScheme.error, size: 18),
-                          onPressed: () => setState(() => _endDate = null),
-                        ),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate:
-                          _endDate ?? _startDate.add(const Duration(days: 30)),
-                      firstDate: _startDate,
-                      lastDate:
-                          DateTime.now().add(const Duration(days: 365 * 2)),
-                    );
-                    if (picked != null) setState(() => _endDate = picked);
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // ─── Hatırlatıcı ───
-          Text(
-            l10n.simpleHabitReminderTitle,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: _reminderEnabled
-                  ? _selectedColor.withOpacity(0.1)
-                  : colorScheme.surfaceContainerHighest.withOpacity(0.5),
-              borderRadius: BorderRadius.circular(14),
-              border: _reminderEnabled
-                  ? Border.all(color: _selectedColor, width: 2)
-                  : null,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  _reminderEnabled
-                      ? Icons.notifications_active
-                      : Icons.notifications_off_outlined,
-                  color: _reminderEnabled
-                      ? _selectedColor
-                      : colorScheme.onSurface.withOpacity(0.5),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _reminderEnabled
-                      ? GestureDetector(
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: _reminderTime,
-                            );
-                            if (picked != null)
-                              setState(() => _reminderTime = picked);
-                          },
-                          child: Text(
-                            _reminderTime.format(context),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: _selectedColor,
-                            ),
-                          ),
-                        )
-                      : Text(l10n.reminderDisabled),
-                ),
-                Switch(
-                  value: _reminderEnabled,
-                  activeColor: _selectedColor,
-                  onChanged: (value) {
-                    HapticFeedback.lightImpact();
-                    setState(() => _reminderEnabled = value);
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // ─── Ritim Penceresi ─── (Premium)
-          Text(
-            l10n.rhythmWindowStepTitle,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.rhythmWindowStepSubtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurface.withOpacity(0.6),
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (!hasProfile)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: colorScheme.tertiaryContainer.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(10),
+          FactList(
+            facts: [
+              (
+                l10n.startDate,
+                words.formatFullDate(_startDate),
+                () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _startDate,
+                    firstDate:
+                        DateTime.now().subtract(const Duration(days: 30)),
+                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                  );
+                  if (picked != null) setState(() => _startDate = picked);
+                }
               ),
-              child: Row(
-                children: [
-                  const Text('💡', style: TextStyle(fontSize: 16)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.rhythmWindowNoProfileHint,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurface.withOpacity(0.7),
-                      ),
-                    ),
-                  ),
-                ],
+              (
+                l10n.endDate,
+                _endDate == null
+                    ? l10n.durationIndefinite
+                    : words.formatFullDate(_endDate!),
+                () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate:
+                        _endDate ?? _startDate.add(const Duration(days: 30)),
+                    firstDate: _startDate,
+                    lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                  );
+                  if (picked != null) setState(() => _endDate = picked);
+                }
+              ),
+            ],
+          ),
+          if (_endDate != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ChoicePill(
+                icon: Icons.all_inclusive_rounded,
+                label: l10n.durationIndefinite,
+                color: _selectedColor,
+                onTap: () => setState(() => _endDate = null),
               ),
             ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: windows.map((w) {
-              final isSelected = _selectedRhythmWindow == w.$1;
-              final isPremium = context.read<PremiumProvider>().isPremium;
-              return GestureDetector(
-                onTap: () async {
-                  if (!isPremium) {
-                    await requirePremium(context);
-                    return;
-                  }
-                  HapticFeedback.lightImpact();
-                  setState(
-                      () => _selectedRhythmWindow = isSelected ? null : w.$1);
-                },
-                child: Opacity(
-                  opacity: isPremium ? 1.0 : 0.6,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? _selectedColor.withOpacity(0.15)
-                          : colorScheme.surfaceContainerHighest
-                              .withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: isSelected
-                          ? Border.all(color: _selectedColor, width: 2)
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(w.$2, style: const TextStyle(fontSize: 18)),
-                        const SizedBox(width: 6),
-                        Text(
-                          w.$3,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: isSelected ? FontWeight.w600 : null,
-                            color: isSelected ? _selectedColor : null,
-                          ),
-                        ),
-                        if (!isPremium) ...[
-                          const SizedBox(width: 4),
-                          Icon(Icons.lock_outline,
-                              size: 14,
-                              color: colorScheme.onSurface.withOpacity(0.5)),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
+          ],
+          TimeChoice(
+            title: l10n.simpleHabitReminderTitle,
+            offText: l10n.reminderDisabled,
+            enabled: _reminderEnabled,
+            time: _reminderTime,
+            color: _selectedColor,
+            onEnabled: (on) => setState(() => _reminderEnabled = on),
+            onTime: (time) => setState(() => _reminderTime = time),
+          ),
+          RhythmWindowChoice(
+            selected: _selectedRhythmWindow,
+            color: _selectedColor,
+            onSelected: (window) =>
+                setState(() => _selectedRhythmWindow = window),
           ),
         ],
       ),
@@ -1455,8 +630,6 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
 
   Widget _buildPreviewPage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     String targetText = '';
     if (_habitType == HabitType.numerical) {
@@ -1467,119 +640,65 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
     } else if (_habitType == HabitType.subtasks) {
       final count =
           _subtaskControllers.where((c) => c.text.trim().isNotEmpty).length;
-      targetText = '$count subtasks';
+      targetText = Localizations.localeOf(context).languageCode == 'tr'
+          ? '$count alt görev'
+          : '$count subtasks';
     }
 
-    final habitName = _nameController.text.trim().isEmpty
-        ? l10n.habitNamePlaceholder
-        : _nameController.text.trim();
-
-    final List<String> tags = [
-      if (targetText.isNotEmpty) targetText,
-      _getFrequencyText(),
-      if (_reminderEnabled) '🔔 ${_reminderTime.format(context)}',
-    ];
+    final name = _nameController.text.trim();
+    final description = _descriptionController.text.trim();
+    final words = MaterialLocalizations.of(context);
 
     return WizardPage(
-      emoji: '🎉',
-      title: l10n.simpleHabitPreviewTitle,
-      subtitle: l10n.simpleHabitPreviewSubtitle,
-      bottomWidget: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _saveHabit,
-            style: FilledButton.styleFrom(
-              backgroundColor: _selectedColor,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  l10n.createHabit,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.check, size: 20),
-              ],
-            ),
-          ),
-        ),
+      title: name.isEmpty ? l10n.habitNamePlaceholder : name,
+      subtitle:
+          description.isEmpty ? l10n.simpleHabitPreviewSubtitle : description,
+      bottomWidget: WizardNavigationButtons(
+        onNext: _saveHabit,
+        nextLabel: l10n.createHabit,
+        isLastStep: true,
       ),
-      child: Column(
-        children: [
-          WizardPreviewCard(
-            emoji: _selectedEmoji,
-            title: habitName,
-            subtitle: _descriptionController.text.trim().isNotEmpty
-                ? _descriptionController.text.trim()
-                : null,
-            color: _selectedColor,
-            tags: tags,
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.3),
-              borderRadius: BorderRadius.circular(16),
+      child: FactList(
+        facts: [
+          if (targetText.isNotEmpty)
+            (
+              _isTr ? 'Hedef' : 'Goal',
+              _habitType == HabitType.numerical
+                  ? '${switch (_numericalTargetType) {
+                      NumericalTargetType.minimum => l10n.atLeast,
+                      NumericalTargetType.exact => l10n.exact,
+                      NumericalTargetType.maximum => l10n.atMost,
+                    }} ${targetText.trim()}'
+                  : targetText,
+              () => _goTo(3)
             ),
-            child: Column(
-              children: [
-                _buildDetailRow(
-                  Icons.calendar_today,
-                  l10n.startsOn,
-                  '${_startDate.day}/${_startDate.month}/${_startDate.year}',
-                ),
-                if (_reminderEnabled)
-                  _buildDetailRow(
-                    Icons.notifications,
-                    l10n.reminder,
-                    _reminderTime.format(context),
-                  ),
-                if (_selectedRhythmWindow != null)
-                  _buildDetailRow(
-                    Icons.schedule,
-                    l10n.rhythmWindowStepTitle,
-                    _selectedRhythmWindow!.name,
-                  ),
-              ],
-            ),
+          (
+            l10n.frequency,
+            frequencyFact(l10n, _selectedFrequency, _weeklyDays, _monthDays,
+                _periodicDays),
+            () => _goTo(3)
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetailRow(IconData icon, String label, String value) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: colorScheme.onSurface.withOpacity(0.6)),
-          const SizedBox(width: 12),
-          Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurface.withOpacity(0.6),
-            ),
+          (
+            l10n.startsOn,
+            _endDate == null
+                ? words.formatFullDate(_startDate)
+                : '${words.formatMediumDate(_startDate)} – '
+                    '${words.formatMediumDate(_endDate!)}',
+            () => _goTo(4)
           ),
-          const Spacer(),
-          Text(
-            value,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+          (
+            l10n.reminder,
+            _reminderEnabled
+                ? _reminderTime.format(context)
+                : l10n.reminderDisabled,
+            () => _goTo(4)
           ),
+          if (_selectedRhythmWindow case final window?)
+            (
+              l10n.rhythmWindowStepTitle,
+              rhythmWindowName(l10n, window),
+              () => _goTo(4)
+            ),
         ],
       ),
     );

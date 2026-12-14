@@ -3,11 +3,40 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import '../config/constants.dart';
 import '../models/mira_plan.dart';
 import 'premium_manager.dart';
+
+/// End of the subscription period that contains [now], including the free trial.
+/// The store only reports subscriptions that are still active, so a purchase
+/// older than one period has been renewed. Null for unknown products.
+DateTime? subscriptionExpiry({
+  required String productId,
+  required String? transactionDate,
+  required DateTime now,
+}) {
+  final period = switch (productId) {
+    AppConstants.monthlyProductId => const Duration(days: 30),
+    AppConstants.yearlyProductId => const Duration(days: 365),
+    _ => null,
+  };
+  if (period == null) return null;
+
+  final purchasedMs = int.tryParse(transactionDate ?? '');
+  final purchasedAt = purchasedMs == null
+      ? now
+      : DateTime.fromMillisecondsSinceEpoch(purchasedMs);
+  var expiry = purchasedAt
+      .add(const Duration(days: AppConstants.trialDays))
+      .add(period);
+  while (!expiry.isAfter(now)) {
+    expiry = expiry.add(period);
+  }
+  return expiry;
+}
 
 class IAPService {
   IAPService._();
@@ -43,6 +72,10 @@ class IAPService {
       _handlePurchaseUpdate,
       onError: (error) => debugPrint('[IAP] Stream Hatası: $error'),
     );
+
+    // Google Play silently reports active subscriptions, which also picks up
+    // renewals. On iOS restoring may ask for a password, so it stays manual.
+    if (Platform.isAndroid) unawaited(_restoreSilently());
   }
 
   /// Ürünleri Google Play'den yükler
@@ -117,6 +150,12 @@ class IAPService {
 
   void _handlePurchaseUpdate(List<PurchaseDetails> purchases) {
     for (final purchase in purchases) {
+      // Restoring on Android also reports purchases that are not paid for yet.
+      if (purchase is GooglePlayPurchaseDetails &&
+          purchase.billingClientPurchase.purchaseState !=
+              PurchaseStateWrapper.purchased) {
+        continue;
+      }
       if (purchase.status == PurchaseStatus.purchased ||
           purchase.status == PurchaseStatus.restored) {
         debugPrint('[IAP] Başarılı işlem: ${purchase.productID}');
@@ -125,25 +164,29 @@ class IAPService {
           _iap.completePurchase(purchase);
         }
 
-        // Calculate expiry date based on product type
-        DateTime? expiryDate;
-        if (purchase.productID == AppConstants.monthlyProductId) {
-          // Monthly subscription: 1 month + 14 day trial
-          expiryDate = DateTime.now().add(
-            const Duration(days: 30 + AppConstants.trialDays),
-          );
-        } else if (purchase.productID == AppConstants.yearlyProductId) {
-          // Yearly subscription: 1 year + 14 day trial
-          expiryDate = DateTime.now().add(
-            const Duration(days: 365 + AppConstants.trialDays),
-          );
-        }
+        final expiryDate = subscriptionExpiry(
+          productId: purchase.productID,
+          transactionDate: purchase.transactionDate,
+          now: DateTime.now(),
+        );
 
-        PremiumManager.instance.setPremium(true, expiryDate: expiryDate);
+        PremiumManager.instance.setPremium(
+          true,
+          expiryDate: expiryDate,
+          fromStore: true,
+        );
         _premiumStatusStream.add(true);
 
         debugPrint('[IAP] Premium activated until: $expiryDate');
       }
+    }
+  }
+
+  Future<void> _restoreSilently() async {
+    try {
+      await _iap.restorePurchases();
+    } catch (e) {
+      debugPrint('[IAP] Abonelik kontrolü başarısız: $e');
     }
   }
 

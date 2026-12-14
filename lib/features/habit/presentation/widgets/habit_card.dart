@@ -607,9 +607,11 @@ class _HabitCardState extends State<HabitCard>
                             );
                           },
                           icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                          label: const Text(
-                            "Süre Tut", // TODO: Localize
-                            style: TextStyle(
+                          label: Text(
+                            Localizations.localeOf(context).languageCode == 'tr'
+                                ? "Süre Tut"
+                                : "Track Time",
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
                               height: 1.0,
@@ -745,9 +747,13 @@ class _HabitCardState extends State<HabitCard>
                               HapticFeedback.selectionClick();
                             },
                             child: Text(
-                              isTimer
-                                  ? "Klavyeyle girmek için dokun"
-                                  : "Klavyeyle girmek için rakama dokun", // TODO: Localize
+                              Localizations.localeOf(context).languageCode == 'tr'
+                                  ? (isTimer
+                                      ? "Klavyeyle girmek için dokun"
+                                      : "Klavyeyle girmek için rakama dokun")
+                                  : (isTimer
+                                      ? "Tap to type it in"
+                                      : "Tap the number to type it in"),
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: cs.onSurfaceVariant.withValues(alpha: 0.7),
                                 fontSize: 11,
@@ -770,7 +776,7 @@ class _HabitCardState extends State<HabitCard>
                         textAlign: TextAlign.center,
                         decoration: InputDecoration(
                           labelText: widget.unit ?? l10n.valueLabel,
-                          hintText: 'Hedef: ${widget.targetCount}',
+                          hintText: l10n.targetShort('${widget.targetCount}'),
                           labelStyle: const TextStyle(fontSize: 14),
                           prefixIcon: Icon(
                             Icons.edit_note_rounded,
@@ -853,7 +859,9 @@ class _HabitCardState extends State<HabitCard>
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Bugünkü İlerleme', // TODO: Localize
+                              Localizations.localeOf(context).languageCode == 'tr'
+                                  ? 'Bugünkü İlerleme'
+                                  : 'Today\'s Progress',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: cs.onSurfaceVariant,
@@ -1084,7 +1092,9 @@ class _HabitCardState extends State<HabitCard>
                 if (widget.onGoToRoom != null)
                   ListTile(
                     leading: Icon(Icons.meeting_room_outlined, color: widget.color),
-                    title: const Text('Odaya Git'),
+                    title: Text(Localizations.localeOf(context).languageCode == 'tr'
+                        ? 'Odaya Git'
+                        : 'Go to Room'),
                     onTap: () {
                       Navigator.pop(ctx);
                       widget.onGoToRoom?.call();
@@ -1094,7 +1104,9 @@ class _HabitCardState extends State<HabitCard>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                     child: Text(
-                      'Bu bir oda alışkanlığıdır. Sadece oluşturan kişi düzenleyebilir veya silebilir.',
+                      Localizations.localeOf(context).languageCode == 'tr'
+                          ? 'Bu bir oda alışkanlığıdır. Sadece oluşturan kişi düzenleyebilir veya silebilir.'
+                          : 'This is a room habit. Only its creator can edit or delete it.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: cs.onSurfaceVariant.withValues(alpha: 0.7),
                         fontStyle: FontStyle.italic,
@@ -1107,8 +1119,10 @@ class _HabitCardState extends State<HabitCard>
                       Icons.center_focus_strong_rounded,
                       color: widget.color,
                     ),
-                    title: const Text('Bugünün Odağı Yap'),
-                    subtitle: const Text('Bu alışkanlığı önceliklendir'),
+                    title: Text(l10n.setAsTodayFocus),
+                    subtitle: Text(Localizations.localeOf(context).languageCode == 'tr'
+                        ? 'Bu alışkanlığı önceliklendir'
+                        : 'Give this habit priority'),
                     onTap: () {
                       Navigator.pop(ctx);
                       widget.onSetAsFocus?.call();
@@ -1522,7 +1536,7 @@ class _HabitCardState extends State<HabitCard>
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              '${widget.currentStreak} / ${widget.targetCount}${widget.unit != null ? ' ${widget.unit}' : widget.habitType == HabitType.timer ? ' dk' : ''}',
+                                              '${widget.currentStreak} / ${widget.targetCount}${widget.unit != null ? ' ${widget.unit}' : widget.habitType == HabitType.timer ? (Localizations.localeOf(context).languageCode == 'tr' ? ' dk' : ' min') : ''}',
                                               style: theme.textTheme.bodySmall?.copyWith(
                                                 fontSize: 10,
                                                 color: cs.onSurfaceVariant.withValues(alpha: 0.5),
@@ -1708,8 +1722,10 @@ class _HabitCardState extends State<HabitCard>
                             ),
                             child: Text(
                               widget.habitType == HabitType.timer
-                                  ? '${(_dragProgress * widget.targetCount).round()} / ${widget.targetCount} dk (%${(_dragProgress * 100).round()})'
-                                  : '${(_dragProgress * widget.targetCount).round()} / ${widget.targetCount}${widget.unit != null ? ' ${widget.unit}' : ''} (%${(_dragProgress * 100).round()})',
+                                  ? (Localizations.localeOf(context).languageCode == 'tr'
+                                      ? '${(_dragProgress * widget.targetCount).round()} / ${widget.targetCount} dk (%${(_dragProgress * 100).round()})'
+                                      : '${(_dragProgress * widget.targetCount).round()} / ${widget.targetCount} min (${(_dragProgress * 100).round()}%)')
+                                  : '${(_dragProgress * widget.targetCount).round()} / ${widget.targetCount}${widget.unit != null ? ' ${widget.unit}' : ''} (${Localizations.localeOf(context).languageCode == 'tr' ? '%${(_dragProgress * 100).round()}' : '${(_dragProgress * 100).round()}%'})',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,

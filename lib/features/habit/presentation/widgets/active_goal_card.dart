@@ -10,6 +10,7 @@ import '../../../vision/presentation/widgets/goal_summary_sheet.dart';
 import '../../domain/habit_model.dart';
 import '../../domain/habit_repository.dart';
 import '../../domain/habit_types.dart';
+import '../../domain/habit_weekdays.dart';
 
 /// Helper candidate representation for active goal selection.
 class _GoalCandidate {
@@ -78,12 +79,8 @@ class ActiveGoalCard extends StatefulWidget {
     switch (habit.frequencyType) {
       case 'weekly':
       case 'specificWeekdays':
-        if (habit.selectedWeekdays == null || habit.selectedWeekdays!.isEmpty) {
-          return true;
-        }
-        final int weekdayIndex = date.weekday - 1; // 0=Mon, 6=Sun
-        return habit.selectedWeekdays!.contains(weekdayIndex) ||
-            habit.selectedWeekdays!.contains(date.weekday);
+      case 'FrequencyType.specificWeekdays':
+        return isDueOnWeekday(habit.selectedWeekdays, date);
       case 'monthly':
       case 'specificMonthDays':
         if (habit.selectedMonthDays == null ||

@@ -17,6 +17,7 @@ class PremiumManager {
   static const String _premiumStatusKey = 'premium_status';
   static const String _premiumExpiryKey = 'premium_expiry_timestamp';
   static const String _promoCodeUsedKey = 'promo_code_used';
+  static const String _fromStoreKey = 'premium_from_store';
 
   // Valid promo codes for unlimited premium access
   static const List<String> _validPromoCodes = [];
@@ -27,6 +28,10 @@ class PremiumManager {
   /// Whether the user currently has premium.
   bool _isPremium = false;
   bool get isPremium => _debugForcePremium || _checkPremiumValidity();
+
+  /// Whether the current premium was bought in the app store. Premium granted by
+  /// an admin follows the Firebase claim instead; see [syncAdminPremium].
+  bool _fromStore = false;
 
   /// Expiry timestamp (milliseconds since epoch)
   int? _expiryTimestamp;
@@ -87,9 +92,15 @@ class PremiumManager {
   /// Saves to SharedPreferences and notifies listeners.
   /// [value] - premium status
   /// [expiryDate] - optional expiry date for the subscription
-  Future<void> setPremium(bool value, {DateTime? expiryDate}) async {
+  /// [fromStore] - true when the app store confirmed a purchase
+  Future<void> setPremium(
+    bool value, {
+    DateTime? expiryDate,
+    bool fromStore = false,
+  }) async {
     final wasValid = _checkPremiumValidity();
     _isPremium = value;
+    _fromStore = value && fromStore;
 
     if (expiryDate != null) {
       _expiryTimestamp = expiryDate.millisecondsSinceEpoch;
@@ -118,11 +129,22 @@ class PremiumManager {
     }
   }
 
+  /// Applies the admin-granted premium claim of the signed-in Firebase user.
+  /// Premium bought in the store has no claim, so it is never removed here.
+  Future<void> syncAdminPremium(bool granted) async {
+    if (granted && !isPremium) {
+      await setPremium(true);
+    } else if (!granted && isPremium && !_fromStore) {
+      await setPremium(false);
+    }
+  }
+
   /// Save premium status to SharedPreferences.
   Future<void> _savePremiumStatus() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_premiumStatusKey, _isPremium);
+      await prefs.setBool(_fromStoreKey, _fromStore);
       if (_expiryTimestamp != null) {
         await prefs.setInt(_premiumExpiryKey, _expiryTimestamp!);
       } else {
@@ -144,6 +166,7 @@ class PremiumManager {
     try {
       final prefs = await SharedPreferences.getInstance();
       _isPremium = prefs.getBool(_premiumStatusKey) ?? false;
+      _fromStore = prefs.getBool(_fromStoreKey) ?? false;
       _expiryTimestamp = prefs.getInt(_premiumExpiryKey);
       _usedPromoCode = prefs.getString(_promoCodeUsedKey);
       debugPrint(

@@ -120,7 +120,6 @@ Future<void> showPremiumDialog(
             Bullet(AppLocalizations.of(context).featurePremiumThemes),
             Bullet(AppLocalizations.of(context).featureBackup),
             Bullet(AppLocalizations.of(context).featureAiBioClock),
-            Bullet(AppLocalizations.of(context).featureAiWeeklyReport),
           ],
         ),
         actions: [

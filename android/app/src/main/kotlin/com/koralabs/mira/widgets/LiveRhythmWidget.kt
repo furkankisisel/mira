@@ -1,188 +1,156 @@
 package com.koralabs.mira.widgets
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.*
-import androidx.glance.unit.ColorProvider
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.layout.*
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import com.koralabs.mira.MainActivity
+import com.koralabs.mira.R
+import java.time.LocalTime
+import kotlin.math.min
+import org.json.JSONArray
 
-/**
- * Live Rhythm Widget
- * Shows current rhythm window, focus habit, and AI message
- */
+private class RhythmRange(val name: String, val start: Int, val end: Int) {
+    fun contains(minute: Int) =
+        if (start > end) minute >= start || minute < end else minute in start until end
+}
+
+/** The current rhythm window, what comes next, and the focus or next open habit. */
 class LiveRhythmWidget : GlanceAppWidget() {
-    
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        
-        provideContent {
-            LiveRhythmContent(prefs)
-        }
+        provideContent { widgetScope().Content() }
     }
-    
+
+    private fun WidgetScope.schedule(): List<RhythmRange> = try {
+        val json = JSONArray(stored("widget_rhythm_schedule"))
+        List(json.length()) {
+            val range = json.getJSONObject(it)
+            RhythmRange(range.getString("window"), range.getInt("start"), range.getInt("end"))
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    private fun emojiOf(window: String) = when (window) {
+        "focus" -> "🧠"
+        "energy" -> "⚡"
+        "light" -> "🌤️"
+        else -> "🌙"
+    }
+
+    private fun nameOf(window: String) = when (window) {
+        "focus" -> R.string.widget_rhythm_focus
+        "energy" -> R.string.widget_rhythm_energy
+        "light" -> R.string.widget_rhythm_light
+        else -> R.string.widget_rhythm_default_window
+    }
+
     @Composable
-    private fun LiveRhythmContent(prefs: SharedPreferences) {
-        val isDark = prefs.getString("flutter.theme_is_dark", "false") == "true"
-        val primaryColor = prefs.getString("flutter.theme_primary_color", "#5B6B4F") ?: "#5B6B4F"
-        
-        val rhythmWindow = prefs.getString("flutter.rhythm_window", "reflection") ?: "reflection"
-        val rhythmEmoji = prefs.getString("flutter.rhythm_emoji", "🌙") ?: "🌙"
-        val rhythmWindowName = prefs.getString("flutter.rhythm_window_name", "Yansıma Zamanı") ?: "Yansıma Zamanı"
-        val focusHabitName = prefs.getString("flutter.focus_habit_name", "") ?: ""
-        val focusHabitEmoji = prefs.getString("flutter.focus_habit_emoji", "📌") ?: "📌"
-        val focusProgress = prefs.getString("flutter.focus_habit_progress", "0")?.toIntOrNull() ?: 0
-        val focusTarget = prefs.getString("flutter.focus_habit_target", "1")?.toIntOrNull() ?: 1
-        val aiMessage = prefs.getString("flutter.focus_habit_ai_message", "") ?: ""
-        
-        val backgroundColor = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
-        val textColor = if (isDark) Color(0xFFE0E0E0) else Color(0xFF1A1A1A)
-        val secondaryTextColor = if (isDark) Color(0xFF9E9E9E) else Color(0xFF666666)
-        val accentColor = parseColor(primaryColor)
-        
-        val progressPercent = if (focusTarget > 0) (focusProgress * 100 / focusTarget) else 0
-        
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(backgroundColor)
-                .cornerRadius(16.dp)
-                .padding(16.dp)
-                .clickable(actionStartActivity<MainActivity>())
-        ) {
-            Column(
-                modifier = GlanceModifier.fillMaxSize()
-            ) {
-                // Header: Rhythm Window
+    private fun WidgetScope.Content() {
+        val schedule = schedule()
+        val now = LocalTime.now().let { it.hour * 60 + it.minute }
+        // Same choice as RhythmProfile.getCurrentWindow() in the app
+        val current = schedule.firstOrNull { it.contains(now) }?.name ?: "reflection"
+        val next = schedule
+            .filter { it.name != current && it.start != it.end }
+            .minByOrNull { Math.floorMod(it.start - now, 24 * 60) }
+        // Without a focus for today, whatever is still open
+        val due = habits.dueToday
+        val habit = due.find { it.isFocus } ?: due.find { !it.isDone }
+        val sky = SkyTone.at(hour)
+        val ink = Color(sky.ink)
+        val height = LocalSize.current.height.value
+        WidgetSurface(Color(sky.hillFront), padding = 0.dp) {
+            Picture(height, null) {
+                val ground = min(66f, h * .45f)
+                sky(hour, ground)
+                hillPlants(world, ground)
+            }
+            Column(modifier = GlanceModifier.fillMaxSize().padding(12.dp)) {
                 Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.Horizontal.Start,
-                    verticalAlignment = Alignment.Vertical.CenterVertically
+                    modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = rhythmEmoji,
-                        style = TextStyle(fontSize = 24.sp)
-                    )
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Text(
-                        text = rhythmWindowName,
-                        style = TextStyle(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ColorProvider(textColor)
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        Label(
+                            "${emojiOf(current)} ${string(nameOf(current))}",
+                            18.sp,
+                            ink,
+                            weight = FontWeight.Bold,
                         )
-                    )
-                }
-                
-                Spacer(modifier = GlanceModifier.height(12.dp))
-                
-                // Focus Habit Section
-                if (focusHabitName.isNotEmpty()) {
-                    Row(
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Vertical.CenterVertically
-                    ) {
-                        Text(
-                            text = focusHabitEmoji,
-                            style = TextStyle(fontSize = 18.sp)
-                        )
-                        Spacer(modifier = GlanceModifier.width(8.dp))
-                        Text(
-                            text = focusHabitName,
-                            style = TextStyle(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = ColorProvider(textColor)
+                        if (next != null) {
+                            val time = LocalTime.of(next.start / 60 % 24, next.start % 60)
+                            Label(
+                                string(R.string.widget_rhythm_next, time, string(nameOf(next.name))),
+                                13.sp,
+                                ink,
                             )
-                        )
+                        }
                     }
-                    
-                    Spacer(modifier = GlanceModifier.height(8.dp))
-                    
-                    // Progress Bar
-                    Box(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .background(Color(0xFFE0E0E0))
-                            .cornerRadius(4.dp)
-                    ) {
-                        Box(
-                            modifier = GlanceModifier
-                                .fillMaxHeight()
-                                .width((progressPercent * 2).dp) // Approximate width
-                                .background(accentColor)
-                                .cornerRadius(4.dp)
-                        ) {}
-                    }
-                    
-                    Spacer(modifier = GlanceModifier.height(4.dp))
-                    
-                    Text(
-                        text = "$progressPercent%",
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            color = ColorProvider(secondaryTextColor)
-                        )
-                    )
-                    
-                    // AI Message
-                    if (aiMessage.isNotEmpty()) {
-                        Spacer(modifier = GlanceModifier.height(8.dp))
-                        Text(
-                            text = aiMessage,
-                            style = TextStyle(
-                                fontSize = 11.sp,
-                                color = ColorProvider(secondaryTextColor)
-                            ),
-                            maxLines = 2
-                        )
-                    }
+                }
+                Spacer(GlanceModifier.defaultWeight())
+                val message = stored("focus_habit_ai_message")
+                if (habit != null && habit.isFocus && message.isNotEmpty() && height >= 190) {
+                    Card { Label(message, 12.sp, colors.text, maxLines = 2) }
+                    Spacer(GlanceModifier.height(6.dp))
+                }
+                if (habit != null) {
+                    HabitPill(habit)
                 } else {
-                    // No focus habit
-                    Text(
-                        text = "Odak alışkanlığı yok",
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            color = ColorProvider(secondaryTextColor)
+                    Card {
+                        val free = due.isEmpty()
+                        Label(
+                            string(
+                                if (free) R.string.widget_rhythm_no_focus else R.string.widget_all_done
+                            ),
+                            14.sp,
+                            colors.text,
+                            weight = FontWeight.Medium,
                         )
-                    )
-                    Spacer(modifier = GlanceModifier.height(4.dp))
-                    Text(
-                        text = "Bir alışkanlığı odak olarak ayarlayın",
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            color = ColorProvider(secondaryTextColor)
-                        )
-                    )
+                        if (free) {
+                            Label(
+                                string(R.string.widget_rhythm_no_focus_hint),
+                                12.sp,
+                                colors.subtext,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-    
-    private fun parseColor(hex: String): Color {
-        return try {
-            val colorInt = android.graphics.Color.parseColor(hex)
-            Color(colorInt)
-        } catch (e: Exception) {
-            Color(0xFF5B6B4F)
-        }
+}
+
+/** A surface that keeps text readable on the landscape. */
+@Composable
+private fun WidgetScope.Card(content: @Composable () -> Unit) {
+    Column(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .rounded(colors.surface, 18.dp)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+    ) {
+        content()
     }
 }
 
-class LiveRhythmWidgetReceiver : GlanceAppWidgetReceiver() {
+class LiveRhythmWidgetReceiver : MiraWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = LiveRhythmWidget()
 }

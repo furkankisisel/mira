@@ -28,10 +28,11 @@ void main() {
       // Initial frame
       await tester.pump();
       // Allow async initializations to complete
-      await tester.pumpAndSettle(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
 
-      expect(find.textContaining('Finans Analizi'), findsWidgets);
-      expect(find.text('Tasarruf / Bütçe Planı'), findsOneWidget);
+      expect(find.textContaining('Finansal Analiz'), findsWidgets);
+      expect(find.text('Gün gün para akışı'), findsOneWidget);
     });
   });
 }

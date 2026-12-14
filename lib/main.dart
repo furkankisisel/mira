@@ -123,10 +123,6 @@ class _MiraAppState extends State<MiraApp> {
     // ignore: discarded_futures
     PrivacyService.instance.initialize();
 
-    // Auto Backup initialization
-    // ignore: discarded_futures
-    AutoBackupService.instance.initialize();
-
     // Initialize Home Widget Service
     // ignore: discarded_futures
     HomeWidgetService.instance.initialize();
@@ -197,43 +193,20 @@ class _MiraAppState extends State<MiraApp> {
       debugPrint('❌ Error initializing subscription system: $e');
       // Continue app launch even if subscription init fails
     }
+    // Backups are a premium feature, so start once premium status is known.
+    await AutoBackupService.instance.initialize();
   }
 
-  /// Sync Firebase Custom Claims with local PremiumManager.
-  /// If user has premium: true in their Firebase token, enable locally.
-  /// If user does NOT have premium claim, clear local premium status.
+  /// Sync Firebase Custom Claims with local PremiumManager, so premium granted or
+  /// taken back by an admin takes effect. Store purchases are not affected.
   Future<void> _syncFirebasePremiumClaims() async {
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        debugPrint('[Premium] No user signed in, clearing local premium');
-        // No user = no premium entitlement from Firebase
-        if (PremiumManager.instance.isPremium) {
-          await PremiumManager.instance.setPremium(false);
-        }
-        return;
-      }
-
       // Force refresh to get latest custom claims
-      final tokenResult = await user.getIdTokenResult(true);
-      final claims = tokenResult.claims;
-      final firebasePremium = claims?['premium'] == true;
-
-      debugPrint(
-        '[Premium] Firebase claims check: premium=$firebasePremium, local=${PremiumManager.instance.isPremium}',
-      );
-
-      if (firebasePremium && !PremiumManager.instance.isPremium) {
-        // Firebase says premium but local doesn't know - sync it
-        debugPrint('[Premium] Syncing Firebase premium=true to local storage');
-        await PremiumManager.instance.setPremium(true);
-      } else if (!firebasePremium && PremiumManager.instance.isPremium) {
-        // Firebase says NOT premium but local thinks it is - clear it
-        debugPrint(
-          '[Premium] Firebase says NOT premium, clearing local premium',
-        );
-        await PremiumManager.instance.setPremium(false);
-      }
+      final tokenResult = await user?.getIdTokenResult(true);
+      final granted = tokenResult?.claims?['premium'] == true;
+      debugPrint('[Premium] Firebase claims check: premium=$granted');
+      await PremiumManager.instance.syncAdminPremium(granted);
     } catch (e) {
       debugPrint('[Premium] Error syncing Firebase claims: $e');
     }
@@ -297,14 +270,20 @@ class _MiraAppState extends State<MiraApp> {
     });
     _persistTheme();
     // Update widgets with new theme
-    HomeWidgetService.instance.updateThemeData(isDark: _mode == ThemeMode.dark);
+    HomeWidgetService.instance.updateThemeData(
+      isDark: _mode == ThemeMode.dark,
+      variant: _variant,
+    );
   }
 
   void _changeThemeVariant(ThemeVariant variant) {
     setState(() => _variant = variant);
     _persistTheme();
     // Update widgets with new theme
-    HomeWidgetService.instance.updateThemeData(isDark: _mode == ThemeMode.dark);
+    HomeWidgetService.instance.updateThemeData(
+      isDark: _mode == ThemeMode.dark,
+      variant: _variant,
+    );
   }
 
   @override
@@ -1009,50 +988,6 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
                     ? _buildSocialTitlePill(context, l10n, cs, isDark, theme)
                     : _buildFinanceTitlePill(context, l10n, cs, isDark, theme),
         actions: [
-          // Mood button for Habits screen (only in today mode)
-          if (_currentIndex == 0 &&
-              !(_habitKey.currentState?.isWeeklyView ?? false))
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark
-                      ? cs.surfaceContainerHigh
-                      : Colors.white,
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.white.withValues(alpha: 0.95),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.25 : 0.05,
-                      ),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                    if (!isDark)
-                      BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        blurRadius: 2,
-                        offset: const Offset(0, -1),
-                      ),
-                  ],
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 20,
-                  tooltip: l10n.mood,
-                  icon: const Icon(Icons.mood_outlined),
-                  onPressed: () => _habitKey.currentState?.openMoodScreen(),
-                ),
-              ),
-            ),
           // 3-dots popup menu on Habits screen (Filter, Lists, Settings/Profile)
           if (_currentIndex == 0)
             Padding(
@@ -1249,7 +1184,9 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Tooltip(
-                message: 'Masa Saati / Yatay Mod',
+                message: l10n.localeName.startsWith('tr')
+                    ? 'Masa Saati / Yatay Mod'
+                    : 'Desk Clock / Landscape Mode',
                 child: Container(
                   width: 38,
                   height: 38,
@@ -1394,50 +1331,6 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark ? cs.surfaceContainerHigh : Colors.white,
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.white.withValues(alpha: 0.95),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.25 : 0.05,
-                      ),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                    if (!isDark)
-                      BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        blurRadius: 2,
-                        offset: const Offset(0, -1),
-                      ),
-                  ],
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 19,
-                  tooltip: l10n.localeName.startsWith('tr')
-                      ? 'AI Belge / Fiş Tara'
-                      : 'AI Statement Import',
-                  icon: const Icon(Icons.document_scanner_outlined),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    _financeKey.currentState?.pickAndAnalyzeStatement();
-                  },
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Container(

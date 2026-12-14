@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
-import '../../../l10n/app_localizations.dart';
-import '../domain/rhythm_questions.dart';
-import '../domain/rhythm_question.dart';
-import '../domain/rhythm_analyzer_service.dart';
-import '../domain/live_rhythm_repository.dart';
-import 'rhythm_results_screen.dart';
+import 'package:flutter/services.dart';
 
-/// Rhythm onboarding screen with 11 biological clock questions
-/// Only shown to premium users
+import '../../../l10n/app_localizations.dart';
+import '../../onboarding/presentation/onboarding_story_widgets.dart';
+import '../domain/live_rhythm_repository.dart';
+import '../domain/rhythm_analyzer_service.dart';
+import '../domain/rhythm_question.dart';
+import '../domain/rhythm_questions.dart';
+import 'rhythm_results_screen.dart';
+import 'widgets/rhythm_sky.dart';
+
+/// The rhythm test: five questions under a sky that follows the answers.
 class RhythmOnboardingScreen extends StatefulWidget {
   const RhythmOnboardingScreen({super.key});
 
@@ -16,306 +19,361 @@ class RhythmOnboardingScreen extends StatefulWidget {
 }
 
 class _RhythmOnboardingScreenState extends State<RhythmOnboardingScreen> {
-  int _currentQuestionIndex = 0;
+  int _index = 0;
   final Map<String, int> _answers = {};
-  bool _isAnalyzing = false;
+  bool _saving = false;
 
   List<RhythmQuestion> get _questions => RhythmQuestions.questions;
+  RhythmQuestion get _question => _questions[_index];
 
-  RhythmQuestion get _currentQuestion => _questions[_currentQuestionIndex];
+  /// The hour each question is about, and the hour each answer stands for.
+  static const _hours = <String, (double, List<double>)>{
+    'rmeq_wake_time': (7.2, [5.75, 7.1, 8.75, 10.4, 11.5]),
+    'rmeq_morning_tiredness': (8, []),
+    'rmeq_sleep_time': (21.5, [20.5, 21.6, 23.4, 1.1, 2.4]),
+    'rmeq_peak_time': (13, [7, 11.5, 15.5, 19, 1]),
+    'rmeq_subjective_type': (17, [7, 10, 18.5, 22]),
+  };
 
-  double get _progress => (_currentQuestionIndex + 1) / _questions.length;
-
-  void _selectAnswer(int answerIndex) {
-    setState(() {
-      _answers[_currentQuestion.id] = answerIndex;
-    });
-
-    // Auto-advance after selection with small delay
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) {
-        _nextQuestion();
-      }
-    });
+  double get _hour {
+    final (base, hours) = _hours[_question.id] ?? (12.0, const <double>[]);
+    final answer = _answers[_question.id];
+    return answer != null && answer < hours.length ? hours[answer] : base;
   }
 
-  void _nextQuestion() {
-    if (_currentQuestionIndex < _questions.length - 1) {
-      setState(() {
-        _currentQuestionIndex++;
-      });
+  String _topic(bool isTr) => switch (_question.id) {
+        'rmeq_wake_time' => isTr ? 'Uyanış' : 'Waking up',
+        'rmeq_morning_tiredness' => isTr ? 'Sabah' : 'Morning',
+        'rmeq_sleep_time' => isTr ? 'Uyku' : 'Sleep',
+        'rmeq_peak_time' => isTr ? 'Enerji' : 'Energy',
+        _ => isTr ? 'Sen' : 'You',
+      };
+
+  void _select(int answer) {
+    if (_saving) return;
+    HapticFeedback.selectionClick();
+    setState(() => _answers[_question.id] = answer);
+  }
+
+  void _back() {
+    if (_saving) return;
+    if (_index > 0) {
+      setState(() => _index--);
     } else {
-      _finishOnboarding();
+      Navigator.of(context).maybePop();
     }
   }
 
-  void _previousQuestion() {
-    if (_currentQuestionIndex > 0) {
-      setState(() {
-        _currentQuestionIndex--;
-      });
+  void _next() {
+    if (_saving || _answers[_question.id] == null) return;
+    if (_index < _questions.length - 1) {
+      setState(() => _index++);
+    } else {
+      _finish();
     }
   }
 
-  Future<void> _finishOnboarding() async {
-    setState(() => _isAnalyzing = true);
-
+  Future<void> _finish() async {
+    setState(() => _saving = true);
     try {
-      // Analyze answers and create rhythm profile
-      final analyzer = RhythmAnalyzerService();
-      final profile = analyzer.analyze(_answers);
-
-      // Save profile
+      final profile = RhythmAnalyzerService().analyze(_answers);
       await LiveRhythmRepository.instance.saveProfile(profile);
-
-      if (mounted) {
-        // Navigate to results screen
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (_) => RhythmResultsScreen(profile: profile),
-          ),
-          (route) => false,
-        );
-      }
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+            builder: (_) => RhythmResultsScreen(profile: profile)),
+        (route) => false,
+      );
     } catch (e) {
-      if (mounted) {
-        setState(() => _isAnalyzing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e')),
-        );
-      }
+      debugPrint('[RhythmTest] Could not save the profile: $e');
+      if (!mounted) return;
+      setState(() => _saving = false);
+      final isTr = Localizations.localeOf(context).languageCode == 'tr';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(isTr
+            ? 'Sonucun kaydedilemedi. Yanıtların burada; tekrar deneyebilirsin.'
+            : 'Your result could not be saved. Your answers are still here; please try again.'),
+      ));
     }
   }
 
-  String _getQuestionText(BuildContext context, RhythmQuestion question) {
-    final l10n = AppLocalizations.of(context);
-    switch (question.id) {
-      case 'rmeq_wake_time':
-        return l10n.rhythmQ1;
-      case 'rmeq_morning_tiredness':
-        return l10n.rhythmQ2;
-      case 'rmeq_sleep_time':
-        return l10n.rhythmQ3;
-      case 'rmeq_peak_time':
-        return l10n.rhythmQ4;
-      case 'rmeq_subjective_type':
-        return l10n.rhythmQ5;
-      default:
-        return question.questionKey;
-    }
-  }
+  String _questionText(AppLocalizations l10n) => switch (_question.id) {
+        'rmeq_wake_time' => l10n.rhythmQ1,
+        'rmeq_morning_tiredness' => l10n.rhythmQ2,
+        'rmeq_sleep_time' => l10n.rhythmQ3,
+        'rmeq_peak_time' => l10n.rhythmQ4,
+        'rmeq_subjective_type' => l10n.rhythmQ5,
+        _ => _question.questionKey,
+      };
 
-  List<String> _getAnswerTexts(BuildContext context, RhythmQuestion question) {
-    final l10n = AppLocalizations.of(context);
-    switch (question.id) {
-      case 'rmeq_wake_time':
-        return [
-          l10n.rhythmA1_1,
-          l10n.rhythmA1_2,
-          l10n.rhythmA1_3,
-          l10n.rhythmA1_4,
-          l10n.rhythmA1_5,
-        ];
-      case 'rmeq_morning_tiredness':
-        return [
-          l10n.rhythmA2_1,
-          l10n.rhythmA2_2,
-          l10n.rhythmA2_3,
-          l10n.rhythmA2_4,
-        ];
-      case 'rmeq_sleep_time':
-        return [
-          l10n.rhythmA3_1,
-          l10n.rhythmA3_2,
-          l10n.rhythmA3_3,
-          l10n.rhythmA3_4,
-          l10n.rhythmA3_5,
-        ];
-      case 'rmeq_peak_time':
-        return [
-          l10n.rhythmA4_1,
-          l10n.rhythmA4_2,
-          l10n.rhythmA4_3,
-          l10n.rhythmA4_4,
-          l10n.rhythmA4_5,
-        ];
-      case 'rmeq_subjective_type':
-        return [
-          l10n.rhythmA5_1,
-          l10n.rhythmA5_2,
-          l10n.rhythmA5_3,
-          l10n.rhythmA5_4,
-        ];
-      default:
-        return question.answerKeys;
-    }
-  }
+  List<String> _answerTexts(AppLocalizations l10n) => switch (_question.id) {
+        'rmeq_wake_time' => [
+            l10n.rhythmA1_1,
+            l10n.rhythmA1_2,
+            l10n.rhythmA1_3,
+            l10n.rhythmA1_4,
+            l10n.rhythmA1_5,
+          ],
+        'rmeq_morning_tiredness' => [
+            l10n.rhythmA2_1,
+            l10n.rhythmA2_2,
+            l10n.rhythmA2_3,
+            l10n.rhythmA2_4,
+          ],
+        'rmeq_sleep_time' => [
+            l10n.rhythmA3_1,
+            l10n.rhythmA3_2,
+            l10n.rhythmA3_3,
+            l10n.rhythmA3_4,
+            l10n.rhythmA3_5,
+          ],
+        'rmeq_peak_time' => [
+            l10n.rhythmA4_1,
+            l10n.rhythmA4_2,
+            l10n.rhythmA4_3,
+            l10n.rhythmA4_4,
+            l10n.rhythmA4_5,
+          ],
+        'rmeq_subjective_type' => [
+            l10n.rhythmA5_1,
+            l10n.rhythmA5_2,
+            l10n.rhythmA5_3,
+            l10n.rhythmA5_4,
+          ],
+        _ => _question.answerKeys,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final palette = OnboardingPalette(context);
     final l10n = AppLocalizations.of(context);
-    final colorScheme = theme.colorScheme;
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    final still = MediaQuery.disableAnimationsOf(context);
+    final media = MediaQuery.of(context);
+    final answers = _answerTexts(l10n);
+    final selected = _answers[_question.id];
+    final last = _index == _questions.length - 1;
+    final showBack = _index > 0 || Navigator.of(context).canPop();
 
-    if (_isAnalyzing) {
-      return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: 24),
-              Text(
-                l10n.rhythmAnalyzing,
-                style: theme.textTheme.titleMedium,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final answerTexts = _getAnswerTexts(context, _currentQuestion);
-    final selectedAnswer = _answers[_currentQuestion.id];
-
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: _currentQuestionIndex > 0
-            ? IconButton(
-                onPressed: _previousQuestion,
-                icon: const Icon(Icons.arrow_back_rounded),
-              )
-            : null,
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context)
-                  .pushNamedAndRemoveUntil('/', (route) => false);
-            },
-            child: Text(l10n.rhythmTeaserSkip),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Progress indicator
-              LinearProgressIndicator(
-                value: _progress,
-                backgroundColor: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(4),
-              ),
-
-              const SizedBox(height: 8),
-
-              // Question counter
-              Text(
-                '${_currentQuestionIndex + 1} / ${_questions.length}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurface.withOpacity(0.6),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Disclaimer on first question
-              if (_currentQuestionIndex == 0)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 20,
-                        color: colorScheme.primary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          l10n.rhythmDisclaimer,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurface.withOpacity(0.8),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              // Question text
-              Text(
-                _getQuestionText(context, _currentQuestion),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  height: 1.3,
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // Answer options
-              Expanded(
-                child: ListView.separated(
-                  itemCount: answerTexts.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final isSelected = selectedAnswer == index;
-                    return InkWell(
-                      onTap: () => _selectAnswer(index),
-                      borderRadius: BorderRadius.circular(16),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.all(18),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? colorScheme.primaryContainer
-                              : colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? colorScheme.primary
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                        child: Row(
+    return PopScope(
+      canPop: _index == 0 && !_saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: Column(
+          children: [
+            RhythmSky(
+              hour: _hour,
+              height: media.padding.top +
+                  (media.size.height * .25).clamp(140.0, 230.0),
+              builder: (context, ink) => AnnotatedRegion<SystemUiOverlayStyle>(
+                value: ink.computeLuminance() > .5
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Expanded(
-                              child: Text(
-                                answerTexts[index],
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  color: isSelected
-                                      ? colorScheme.onPrimaryContainer
-                                      : colorScheme.onSurface,
-                                ),
+                            if (showBack)
+                              IconButton(
+                                onPressed: _back,
+                                tooltip: MaterialLocalizations.of(context)
+                                    .backButtonTooltip,
+                                color: ink,
+                                icon: const Icon(Icons.arrow_back_rounded),
                               ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => Navigator.of(context)
+                                      .pushNamedAndRemoveUntil(
+                                          '/', (route) => false),
+                              style: TextButton.styleFrom(foregroundColor: ink),
+                              child: Text(l10n.rhythmTeaserSkip),
                             ),
-                            if (isSelected)
-                              Icon(
-                                Icons.check_circle_rounded,
-                                color: colorScheme.primary,
-                                size: 24,
-                              ),
                           ],
                         ),
-                      ),
-                    );
-                  },
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 110, 4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topLeft,
+                              child: Text(
+                                _topic(isTr),
+                                style: TextStyle(
+                                    color: ink,
+                                    fontSize: 30,
+                                    height: 1.15,
+                                    letterSpacing: -.8,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
+            ),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
+                          child: Semantics(
+                            label: '${_index + 1} / ${_questions.length}',
+                            child: Row(
+                              children: [
+                                for (var i = 0; i < _questions.length; i++)
+                                  Expanded(
+                                    child: AnimatedContainer(
+                                      duration: Duration(
+                                          milliseconds: still ? 0 : 250),
+                                      height: 4,
+                                      margin: EdgeInsets.only(
+                                          right: i == _questions.length - 1
+                                              ? 0
+                                              : 6),
+                                      decoration: BoxDecoration(
+                                        color: i <= _index
+                                            ? palette.accent
+                                            : palette.line,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: Duration(milliseconds: still ? 0 : 260),
+                            child: ListView(
+                              key: ValueKey(_index),
+                              padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
+                              children: [
+                                Text(
+                                  _questionText(l10n),
+                                  style: TextStyle(
+                                      fontSize: 21,
+                                      height: 1.32,
+                                      letterSpacing: -.3,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.ink),
+                                ),
+                                const SizedBox(height: 18),
+                                for (final (i, text) in answers.indexed)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: _Answer(
+                                      key: ValueKey(
+                                          'rhythm_${_question.id}_$i'),
+                                      text: text,
+                                      selected: selected == i,
+                                      onTap: () => _select(i),
+                                    ),
+                                  ),
+                                if (_index == 0) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    l10n.rhythmDisclaimer,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.45,
+                                        color: palette.muted),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                          child: OnboardingAction(
+                            busy: _saving,
+                            label: last
+                                ? (isTr ? 'Ritmimi göster' : 'Show my rhythm')
+                                : (isTr ? 'Devam et' : 'Continue'),
+                            onPressed: selected == null ? null : _next,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Answer extends StatelessWidget {
+  const _Answer({
+    super.key,
+    required this.text,
+    required this.selected,
+    required this.onTap,
+  });
+  final String text;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OnboardingPalette(context);
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: still ? 0 : 180),
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? palette.selected : palette.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: selected ? palette.accent : palette.line, width: 1.4),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.3,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: palette.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check_rounded, size: 20, color: palette.accent),
             ],
           ),
         ),

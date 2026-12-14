@@ -95,12 +95,18 @@ class RoomRepository {
   // ─── Room Streams ───────────────────────────────────────
 
   /// Stream of rooms where the user is a member.
+  ///
+  /// A room being created or joined is left out until the server has saved it:
+  /// before that, the security rules refuse reads of the room's habits and posts.
   Stream<List<Room>> streamMyRooms(String uid) {
     return _roomsRef
         .where('memberIds', arrayContains: uid)
-        .snapshots()
+        .snapshots(includeMetadataChanges: true)
         .map((snap) {
-      final rooms = snap.docs.map(Room.fromFirestore).toList();
+      final rooms = snap.docs
+          .where((doc) => !doc.metadata.hasPendingWrites)
+          .map(Room.fromFirestore)
+          .toList();
       rooms.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return rooms;
     });

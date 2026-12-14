@@ -10,7 +10,11 @@ import '../../habit/domain/habit_repository.dart';
 import '../../habit/domain/habit_types.dart';
 
 import 'package:flutter/services.dart';
+import 'widgets/event_sheet.dart';
 import 'widgets/week_picker_sheet.dart';
+import '../../../design_system/nature/nature.dart';
+import '../../../design_system/nature/nature_sheet.dart';
+import '../../rhythm/presentation/widgets/sky_painter.dart';
 
 /// Weekly timetable view that displays habits and custom events in a
 /// university-style schedule grid (hours × days of week).
@@ -48,7 +52,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
   static const int _endHour = 24;
   static const double _hourHeight = 74.0;
   static const double _timeColumnWidth = 48.0;
-  static const double _dayWidth = 135.0;
+  static const double _dayWidth = 148.0;
 
   @override
   void initState() {
@@ -162,7 +166,10 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
               children: [
                 // Day headers
                 _buildDayHeaders(l10n, todayDow, colorScheme, dayWidth),
-                const Divider(height: 1),
+                Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: NaturePalette(context).line),
                 // Timetable grid
                 Expanded(
                   child: SingleChildScrollView(
@@ -187,12 +194,16 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
                                   key: _gridKey,
                                   children: [
                                     // Grid lines
-                                    _buildGridLines(theme, dayWidth),
+                                    GestureDetector(
+                                      onTapUp: (details) =>
+                                          _addAt(details.localPosition),
+                                      child: _buildGridLines(theme, dayWidth),
+                                    ),
+                                    // Event blocks
+                                    ..._buildEventBlocks(dayWidth, theme),
                                     // Current time indicator
                                     _buildCurrentTimeIndicator(
                                         now, dayWidth, todayDow),
-                                    // Event blocks
-                                    ..._buildEventBlocks(dayWidth, theme),
                                   ],
                                 ),
                               ),
@@ -227,164 +238,129 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
 
     final now = DateTime.now();
     // Check if the viewed week includes today
-    final isCurrentWeek = now.year == _selectedWeekStart.year &&
-        now.month == _selectedWeekStart.month &&
-        now.day - now.weekday ==
-            _selectedWeekStart.day - _selectedWeekStart.weekday;
+    final isCurrentWeek = _selectedWeekStart ==
+        DateTime(now.year, now.month, now.day - now.weekday + 1);
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = NaturePalette(context);
+    final today = DateTime(now.year, now.month, now.day);
 
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    return SizedBox(
+      // Grows with the text size of the phone.
+      height: 34 + MediaQuery.textScalerOf(context).scale(40),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Week Selector Tactile Button
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: GestureDetector(
-              onTap: () async {
-                HapticFeedback.lightImpact();
-                final pickedWeek = await showWeekPickerSheet(
-                  context: context,
-                  initialWeekStart: _selectedWeekStart,
-                  variant: widget.variant,
-                );
-                if (pickedWeek != null) {
-                  _setWeek(pickedWeek);
-                }
-              },
-              child: Container(
-                width: _timeColumnWidth - 8,
-                decoration: BoxDecoration(
-                  // This must follow the selected theme.  A fixed blue-gray
-                  // surface remained visible in warm and Cotton themes.
-                  color: colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: isDark ? 0.08 : 0.95),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color:
-                          Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1.5),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.calendar_month_rounded,
-                      size: 16,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${_selectedWeekStart.day}/${_selectedWeekStart.month}',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
+            padding: const EdgeInsets.fromLTRB(4, 6, 2, 6),
+            child: Semantics(
+              button: true,
+              child: GestureDetector(
+                onTap: () async {
+                  HapticFeedback.lightImpact();
+                  final pickedWeek = await showWeekPickerSheet(
+                    context: context,
+                    initialWeekStart: _selectedWeekStart,
+                    variant: widget.variant,
+                  );
+                  if (pickedWeek != null) {
+                    _setWeek(pickedWeek);
+                  }
+                },
+                child: Container(
+                  width: _timeColumnWidth - 6,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: natureBox(context, radius: 14),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.calendar_month_rounded,
+                          size: 20, color: p.text(p.leaf)),
+                      const SizedBox(height: 3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${_selectedWeekStart.day}/${_selectedWeekStart.month}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           ...List.generate(7, (i) {
-            final dateForColumn = _selectedWeekStart.add(Duration(days: i));
+            final date = _selectedWeekStart.add(Duration(days: i));
             final isToday = isCurrentWeek && (i + 1) == todayDow;
+            // The plant of a day grows with the habits that are done.
+            final habits =
+                _allEvents.where((e) => e.isHabit && e.dayOfWeek == i + 1);
+            final done = habits.where((e) => e.isCompleted).length;
+            final share = habits.isEmpty ? 0.0 : done / habits.length;
+            final started = !date.isAfter(today) && habits.isNotEmpty;
 
-            return SizedBox(
-              width: dayWidth,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    widget.onDaySelected?.call(dateForColumn);
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: isToday
-                          ? LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                colorScheme.primary.withValues(alpha: 0.18),
-                                colorScheme.primary.withValues(alpha: 0.08),
-                              ],
-                            )
-                          : null,
-                      color: isToday ? null : colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isToday
-                            ? colorScheme.primary.withValues(alpha: 0.6)
-                            : colorScheme.outlineVariant.withValues(
-                                alpha: isDark ? 0.45 : 0.7,
+            return Semantics(
+              button: true,
+              label: habits.isEmpty ? null : '$done / ${habits.length}',
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(3, 6, 3, 6),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Ink(
+                    width: dayWidth - 6,
+                    decoration:
+                        natureBox(context, selected: isToday, radius: 16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onDaySelected?.call(date);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    dayLabels[i],
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      height: 1.15,
+                                      color: isToday ? p.text(p.leaf) : p.muted,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${date.day}',
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                ],
                               ),
-                        width: isToday ? 1.4 : 1,
+                            ),
+                            GrowthMark(
+                              size: 40,
+                              grown: started ? .6 + .4 * share : 0,
+                              color: share == 0
+                                  ? p.leaf.withValues(alpha: .55)
+                                  : p.leaf,
+                              seed: p.ink.withValues(alpha: .25),
+                              bloom: started && share == 1 ? p.clay : null,
+                            ),
+                          ],
+                        ),
                       ),
-                      boxShadow: isToday
-                          ? [
-                              BoxShadow(
-                                color:
-                                    colorScheme.primary.withValues(alpha: 0.25),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                              const BoxShadow(
-                                color: Colors.white24,
-                                blurRadius: 1,
-                                offset: Offset(0, -1),
-                              ),
-                            ]
-                          : [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? 0.15 : 0.02,
-                                ),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                    ),
-                    margin:
-                        const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          dayLabels[i],
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight:
-                                isToday ? FontWeight.bold : FontWeight.w600,
-                            color: isToday
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        Text(
-                          '${dateForColumn.day}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight:
-                                isToday ? FontWeight.bold : FontWeight.w500,
-                            color: isToday
-                                ? colorScheme.primary
-                                : colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ),
@@ -405,15 +381,15 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
         children: List.generate(_endHour - _startHour, (i) {
           final hour = _startHour + i;
           return Positioned(
-            top: i * _hourHeight - 6,
+            top: i == 0 ? 2 : i * _hourHeight - 8,
             left: 0,
-            right: 4,
+            right: 6,
             child: Text(
               '${hour.toString().padLeft(2, '0')}:00',
               textAlign: TextAlign.right,
               style: TextStyle(
-                fontSize: 10,
-                color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                fontSize: 13,
+                color: NaturePalette(context).muted,
               ),
             ),
           );
@@ -425,7 +401,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
   // ─── Grid Lines ───────────────────────────────────────────────────────
 
   Widget _buildGridLines(ThemeData theme, double dayWidth) {
-    final lineColor = theme.dividerColor.withOpacity(0.3);
+    final p = NaturePalette(context);
 
     return CustomPaint(
       size: Size(dayWidth * 7, (_endHour - _startHour) * _hourHeight),
@@ -434,7 +410,10 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
         hourCount: _endHour - _startHour,
         dayWidth: dayWidth,
         dayCount: 7,
-        lineColor: lineColor,
+        startHour: _startHour,
+        lineColor: p.ink.withValues(alpha: p.dark ? .12 : .09),
+        // A breath of colour, so that everything on it can be read.
+        skyStrength: p.dark ? .2 : .24,
       ),
     );
   }
@@ -448,30 +427,46 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
     }
 
     // Check if viewing current week
-    final isCurrentWeek = now.year == _selectedWeekStart.year &&
-        now.month == _selectedWeekStart.month &&
-        now.day - now.weekday ==
-            _selectedWeekStart.day - _selectedWeekStart.weekday;
+    final isCurrentWeek = _selectedWeekStart ==
+        DateTime(now.year, now.month, now.day - now.weekday + 1);
     if (!isCurrentWeek) return const SizedBox.shrink();
 
     final top =
         (now.hour - _startHour) * _hourHeight + (now.minute / 60) * _hourHeight;
     final left = (todayDow - 1) * dayWidth;
 
+    final p = NaturePalette(context);
+    final night = now.hour >= 20 || now.hour < 6;
+    final color = night ? p.water : p.sun;
     return Positioned(
-      top: top,
+      top: top - 9,
       left: left,
       width: dayWidth,
-      child: Container(
-        height: 2,
-        decoration: BoxDecoration(
-          color: Colors.redAccent,
-          borderRadius: BorderRadius.circular(1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.redAccent.withOpacity(0.4),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
+      height: 18,
+      child: IgnorePointer(
+        child: Row(
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color,
+                border: Border.all(color: p.card, width: 2),
+              ),
+              child: night
+                  ? Icon(Icons.nightlight_round, size: 10, color: p.card)
+                  : null,
+            ),
+            Expanded(
+              child: Container(
+                height: 2.5,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .5),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
           ],
         ),
@@ -483,6 +478,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
 
   List<Widget> _buildEventBlocks(double dayWidth, ThemeData theme) {
     final widgets = <Widget>[];
+    final p = NaturePalette(context);
 
     final validEvents = _allEvents.where((e) {
       return e.dayOfWeek >= 1 && e.dayOfWeek <= 7 && e.startHour >= _startHour;
@@ -528,141 +524,128 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
         final bool isHabit = event.isHabit;
         final bool isCompleted = event.isCompleted;
 
-        final blockWidget = ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 1.0, vertical: 1.0),
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-            decoration: BoxDecoration(
-              color: isCompleted
-                  ? event.color.withValues(alpha: 0.78)
-                  : event.color.withValues(alpha: 0.90),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isHabit
-                    ? (isCompleted
-                        ? Colors.greenAccent.withValues(alpha: 0.85)
-                        : Colors.white.withValues(alpha: 0.45))
-                    : Colors.white.withValues(alpha: 0.35),
-                width: isCompleted ? 1.4 : 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: isCompleted
-                      ? Colors.greenAccent.withValues(alpha: 0.25)
-                      : event.color.withValues(alpha: 0.35),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-                const BoxShadow(
-                  color: Colors.white24,
-                  blurRadius: 1,
-                  offset: Offset(0, -0.5),
-                ),
-              ],
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final availH = constraints.maxHeight;
-                final availW = constraints.maxWidth;
-
-                final showTime = availH >= 42;
-                final showLocation =
-                    availH >= 58 && (event.location != null || isCompleted);
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (showTime)
-                      Row(
+        final blockWidget = Container(
+          margin: const EdgeInsets.all(1.5),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(
+                event.color
+                    .withValues(alpha: isCompleted ? .16 : (p.dark ? .4 : .3)),
+                p.card),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final availH = constraints.maxHeight;
+              final availW = constraints.maxWidth;
+              final scale = MediaQuery.textScalerOf(context);
+              // Side by side there is no room for the whole time.
+              final narrow = availW < 100 * scale.scale(1);
+              final emoji =
+                  event.emoji != null && !event.title.startsWith(event.emoji!)
+                      ? event.emoji!
+                      : '';
+              final showTime = availW >= 60 &&
+                  availH >= 10 + scale.scale(13) * 1.25 + scale.scale(14) * 1.2;
+              final lines =
+                  ((availH - 10 - (showTime ? scale.scale(13) * 1.25 : 0)) /
+                          (scale.scale(14) * 1.2))
+                      .floor()
+                      .clamp(1, 3);
+              final mark = isCompleted
+                  ? Icon(Icons.check_circle_rounded,
+                      size: 14, color: p.text(p.leaf))
+                  : Icon(Icons.repeat_rounded,
+                      size: 12, color: p.ink.withValues(alpha: .6));
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The stem that everything of this kind hangs on.
+                  Container(width: 4, color: event.color),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(5, 4, 4, 4),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              event.timeRangeText,
-                              style: const TextStyle(
-                                fontSize: 8.5,
-                                color: Colors.white70,
-                                fontWeight: FontWeight.w500,
-                                letterSpacing: -0.2,
-                              ),
+                          if (showTime)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    narrow
+                                        ? '${event.timeRangeText.split(' ').first} $emoji'
+                                        : event.timeRangeText,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.clip,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      height: 1.25,
+                                      letterSpacing: -.2,
+                                      color: p.ink.withValues(alpha: .75),
+                                    ),
+                                  ),
+                                ),
+                                if (isHabit && !narrow) mark,
+                              ],
+                            ),
+                          Flexible(
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    [
+                                      if (emoji.isNotEmpty &&
+                                          !(narrow && showTime))
+                                        emoji,
+                                      event.title,
+                                    ].join(' '),
+                                    // A word that does not fit is cut, not broken.
+                                    maxLines: narrow &&
+                                            !event.title.trim().contains(' ')
+                                        ? 1
+                                        : lines,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: narrow ? -.4 : -.1,
+                                      color: p.ink.withValues(
+                                          alpha: isCompleted ? .72 : 1),
+                                      decoration: isCompleted
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      decorationColor:
+                                          p.ink.withValues(alpha: .5),
+                                    ),
+                                  ),
+                                ),
+                                if (!showTime && isHabit) mark,
+                              ],
+                            ),
+                          ),
+                          if (event.location != null &&
+                              event.location!.isNotEmpty &&
+                              availH >= 72 * scale.scale(1))
+                            Text(
+                              event.location!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (isHabit)
-                            Icon(
-                              isCompleted
-                                  ? Icons.check_circle_rounded
-                                  : Icons.repeat_rounded,
-                              size: 10,
-                              color: isCompleted
-                                  ? Colors.greenAccent
-                                  : Colors.white70,
-                            ),
-                        ],
-                      ),
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          if (event.emoji != null) ...[
-                            Text(
-                              event.emoji!,
                               style: TextStyle(
-                                fontSize: availH >= 52 ? 14 : 11.5,
+                                fontSize: 13,
+                                color: p.ink.withValues(alpha: .7),
                               ),
-                            ),
-                            const SizedBox(width: 3),
-                          ],
-                          Expanded(
-                            child: Text(
-                              event.title,
-                              style: TextStyle(
-                                fontSize: availW < 65 ? 9.5 : 11,
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                decoration: isCompleted
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                                decorationColor: Colors.white70,
-                                decorationThickness: 1.5,
-                                height: 1.15,
-                              ),
-                              maxLines: availH >= 68 ? 2 : 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (!showTime && isHabit)
-                            Icon(
-                              isCompleted
-                                  ? Icons.check_circle_rounded
-                                  : Icons.repeat_rounded,
-                              size: 9.5,
-                              color: isCompleted
-                                  ? Colors.greenAccent
-                                  : Colors.white70,
                             ),
                         ],
                       ),
                     ),
-                    if (showLocation)
-                      Text(
-                        event.location ?? (isCompleted ? '✓ Tamamlandı' : ''),
-                        style: TextStyle(
-                          fontSize: 8,
-                          color:
-                              isCompleted ? Colors.greenAccent : Colors.white70,
-                          fontWeight:
-                              isCompleted ? FontWeight.w600 : FontWeight.normal,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                );
-              },
-            ),
+                  ),
+                ],
+              );
+            },
           ),
         );
 
@@ -727,7 +710,7 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
                                 height: 4,
                                 margin: const EdgeInsets.only(bottom: 2),
                                 decoration: BoxDecoration(
-                                  color: Colors.white54,
+                                  color: p.ink.withValues(alpha: .3),
                                   borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
@@ -906,9 +889,11 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
 
     if (isFuture) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gelecek günlerin alışkanlıkları henüz tamamlanamaz.'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(Localizations.localeOf(context).languageCode == 'tr'
+              ? 'Gelecek günlerin alışkanlıkları henüz tamamlanamaz.'
+              : 'Habits for future days cannot be completed yet.'),
+          duration: const Duration(seconds: 2),
         ),
       );
       return;
@@ -948,782 +933,36 @@ class _WeeklyScheduleScreenState extends State<WeeklyScheduleScreen> {
 
   // ─── Event Detail Dialog ──────────────────────────────────────────────
 
-  void _showEventDetailDialog(ScheduleEvent event) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+  void _showEventDetailDialog(ScheduleEvent event) => showEventDetails(
+        context,
+        event: event,
+        date: DateTime(_selectedWeekStart.year, _selectedWeekStart.month,
+            _selectedWeekStart.day + event.dayOfWeek - 1),
+        onToggle: () => _toggleHabitEvent(event),
+        onEdit: () => showEventSheet(context,
+            weekStart: _selectedWeekStart, event: event),
+        onDelete: () => _confirmDeleteEvent(event),
+      );
+
+  Future<void> _confirmDeleteEvent(ScheduleEvent event) async {
     final l10n = AppLocalizations.of(context);
-
-    final dayLabels = [
-      l10n.dayMonShort,
-      l10n.dayTueShort,
-      l10n.dayWedShort,
-      l10n.dayThuShort,
-      l10n.dayFriShort,
-      l10n.daySatShort,
-      l10n.daySunShort,
-    ];
-
-    final isHabit = event.isHabit;
-    final isCompleted = event.isCompleted;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        contentPadding: const EdgeInsets.all(0),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Color header
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: event.color.withOpacity(0.9),
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (event.emoji != null) ...[
-                        Text(event.emoji!,
-                            style: const TextStyle(fontSize: 24)),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: Text(
-                          event.title,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      if (isHabit)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isCompleted
-                                ? Colors.green.withValues(alpha: 0.3)
-                                : Colors.black.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isCompleted
-                                  ? Colors.greenAccent
-                                  : Colors.white38,
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isCompleted
-                                    ? Icons.check_circle_rounded
-                                    : Icons.repeat_rounded,
-                                size: 12,
-                                color: isCompleted
-                                    ? Colors.greenAccent
-                                    : Colors.white70,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                isCompleted ? 'Tamamlandı' : 'Alışkanlık',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: isCompleted
-                                      ? Colors.greenAccent
-                                      : Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.access_time,
-                          size: 14, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      Text(
-                        event.timeRangeText,
-                        style: const TextStyle(
-                            fontSize: 13, color: Colors.white70),
-                      ),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.calendar_today,
-                          size: 14, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      Text(
-                        event.dayOfWeek >= 1 && event.dayOfWeek <= 7
-                            ? dayLabels[event.dayOfWeek - 1]
-                            : '',
-                        style: const TextStyle(
-                            fontSize: 13, color: Colors.white70),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            // Body
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (event.description.isNotEmpty) ...[
-                    Text(
-                      event.description,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (event.location != null && event.location!.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        Icon(
-                          isHabit
-                              ? Icons.flag_outlined
-                              : Icons.location_on_outlined,
-                          size: 16,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            isHabit
-                                ? 'Hedef: ${event.location}'
-                                : event.location!,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                              fontWeight:
-                                  isHabit ? FontWeight.w600 : FontWeight.normal,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  // Action buttons
-                  if (isHabit)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: Text(l10n.cancel),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _toggleHabitEvent(event);
-                          },
-                          icon: Icon(
-                            isCompleted
-                                ? Icons.undo_rounded
-                                : Icons.check_circle_rounded,
-                            size: 18,
-                          ),
-                          label: Text(isCompleted ? 'Geri Al' : 'Tamamla'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: isCompleted
-                                ? colorScheme.error.withValues(alpha: 0.85)
-                                : event.color,
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _showAddEventSheet(context, editEvent: event);
-                          },
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: Text(l10n.edit),
-                        ),
-                        const SizedBox(width: 8),
-                        TextButton.icon(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _confirmDeleteEvent(event);
-                          },
-                          icon: Icon(Icons.delete_outline,
-                              size: 18, color: colorScheme.error),
-                          label: Text(
-                            l10n.delete,
-                            style: TextStyle(color: colorScheme.error),
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    final confirmed = await confirmNature(
+      context,
+      title: l10n.deleteEvent,
+      detail: event.title,
+      action: l10n.delete,
     );
+    if (confirmed) await _repo.removeEvent(event.id);
   }
 
-  void _confirmDeleteEvent(ScheduleEvent event) {
-    final l10n = AppLocalizations.of(context);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.deleteEvent),
-        content: Text('${event.title}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _repo.removeEvent(event.id);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: Text(l10n.delete),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── Add / Edit Event Bottom Sheet ────────────────────────────────────
-
-  void _showAddEventSheet(BuildContext context, {ScheduleEvent? editEvent}) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    final titleCtrl = TextEditingController(text: editEvent?.title ?? '');
-    final descCtrl = TextEditingController(text: editEvent?.description ?? '');
-    final locationCtrl = TextEditingController(text: editEvent?.location ?? '');
-
-    List<int> selectedDays =
-        editEvent != null ? [editEvent.dayOfWeek] : [DateTime.now().weekday];
-    int durationWeeks = 1;
-    TimeOfDay startTime = editEvent != null
-        ? TimeOfDay(hour: editEvent.startHour, minute: editEvent.startMinute)
-        : const TimeOfDay(hour: 9, minute: 0);
-    TimeOfDay endTime = editEvent != null
-        ? TimeOfDay(hour: editEvent.endHour, minute: editEvent.endMinute)
-        : const TimeOfDay(hour: 10, minute: 0);
-
-    final presetColors = [
-      const Color(0xFF5C6BC0), // indigo
-      const Color(0xFF42A5F5), // blue
-      const Color(0xFF26A69A), // teal
-      const Color(0xFF66BB6A), // green
-      const Color(0xFFFFA726), // orange
-      const Color(0xFFEF5350), // red
-      const Color(0xFFAB47BC), // purple
-      const Color(0xFF78909C), // blue-grey
-      const Color(0xFFEC407A), // pink
-      const Color(0xFF8D6E63), // brown
-    ];
-
-    const List<String> quickEmojis = [
-      '🎯',
-      '⭐',
-      '❤️',
-      '🔥',
-      '📚',
-      '💪',
-      '🧘‍♀️',
-      '🏃‍♂️',
-      '🎨',
-      '✈️',
-      '💰',
-      '🎵',
-      '✨',
-      '✅',
-      '🚀',
-      '💡',
-      '⏰',
-      '🥗',
-      '☕',
-      '💤',
-      '🏠',
-      '🌱',
-      '☀️',
-      '🌊',
-      '🌈',
-      '💻',
-      '📱',
-      '✍️',
-      '🎮',
-      '🎬',
-      '🐶',
-      '🍕',
-      '🛒',
-      '🎁',
-      '🔔'
-    ];
-
-    Color selectedColor = editEvent?.color ?? presetColors[0];
-    String? selectedEmoji = editEvent?.emoji;
-
-    final dayLabels = [
-      l10n.dayMonShort,
-      l10n.dayTueShort,
-      l10n.dayWedShort,
-      l10n.dayThuShort,
-      l10n.dayFriShort,
-      l10n.daySatShort,
-      l10n.daySunShort,
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          String? errorMessage; // Declare errorMessage here
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              0,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Title
-                  Text(
-                    editEvent != null ? l10n.editEvent : l10n.addEvent,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Event title
-                  TextField(
-                    controller: titleCtrl,
-                    decoration: InputDecoration(
-                      labelText: l10n.eventTitle,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      prefixIcon: const Icon(Icons.title),
-                    ),
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Description
-                  TextField(
-                    controller: descCtrl,
-                    decoration: InputDecoration(
-                      labelText: l10n.eventDescription,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      prefixIcon: const Icon(Icons.notes),
-                    ),
-                    maxLines: 2,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Location (optional)
-                  TextField(
-                    controller: locationCtrl,
-                    decoration: InputDecoration(
-                      labelText: '${l10n.eventDescription} (${l10n.custom})',
-                      hintText: 'Yer / Salon / Link',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      prefixIcon: const Icon(Icons.location_on_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Emoji picker
-                  Text('İkon / Emoji (İsteğe Bağlı)',
-                      style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        // No emoji option
-                        GestureDetector(
-                          onTap: () =>
-                              setSheetState(() => selectedEmoji = null),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            margin: const EdgeInsets.only(right: 8),
-                            decoration: BoxDecoration(
-                              color: selectedEmoji == null
-                                  ? colorScheme.primary.withOpacity(0.2)
-                                  : colorScheme.surfaceContainerHighest
-                                      .withOpacity(0.5),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selectedEmoji == null
-                                    ? colorScheme.primary
-                                    : Colors.transparent,
-                                width: 2,
-                              ),
-                            ),
-                            child: Icon(Icons.do_not_disturb_alt,
-                                size: 20, color: colorScheme.onSurfaceVariant),
-                          ),
-                        ),
-                        ...quickEmojis.map((emoji) {
-                          final isSelected = emoji == selectedEmoji;
-                          return GestureDetector(
-                            onTap: () =>
-                                setSheetState(() => selectedEmoji = emoji),
-                            child: Container(
-                              width: 40,
-                              height: 40,
-                              margin: const EdgeInsets.only(right: 8),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? colorScheme.primary.withOpacity(0.2)
-                                    : colorScheme.surfaceContainerHighest
-                                        .withOpacity(0.5),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isSelected
-                                      ? colorScheme.primary
-                                      : Colors.transparent,
-                                  width: 2,
-                                ),
-                              ),
-                              child: Text(emoji,
-                                  style: const TextStyle(fontSize: 20)),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Day selector
-                  Text(l10n.selectDay, style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    children: List.generate(7, (i) {
-                      final dow = i + 1;
-                      final isSelected = selectedDays.contains(dow);
-                      if (editEvent != null) {
-                        // Single selection for editing
-                        return ChoiceChip(
-                          label: Text(dayLabels[i]),
-                          selected: isSelected,
-                          selectedColor: colorScheme.primary.withOpacity(0.2),
-                          onSelected: (_) =>
-                              setSheetState(() => selectedDays = [dow]),
-                        );
-                      } else {
-                        // Multiple selection for new events
-                        return FilterChip(
-                          label: Text(dayLabels[i]),
-                          selected: isSelected,
-                          selectedColor: colorScheme.primary.withOpacity(0.2),
-                          onSelected: (selected) {
-                            setSheetState(() {
-                              if (selected) {
-                                if (!selectedDays.contains(dow))
-                                  selectedDays.add(dow);
-                              } else {
-                                if (selectedDays.length > 1) {
-                                  selectedDays.remove(dow);
-                                } else {
-                                  // Prevent deselecting the last day for new events
-                                  errorMessage = l10n.selectAtLeastOneDay;
-                                }
-                              }
-                            });
-                          },
-                        );
-                      }
-                    }),
-                  ),
-                  const SizedBox(height: 16),
-
-                  if (editEvent == null) ...[
-                    // Duration selector (Only for new events)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Süre (Hafta)', style: theme.textTheme.labelLarge),
-                        Text('$durationWeeks Hafta',
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    Slider(
-                      value: durationWeeks.toDouble(),
-                      min: 1,
-                      max: 12,
-                      divisions: 11,
-                      label: durationWeeks.toString(),
-                      onChanged: (val) {
-                        setSheetState(() => durationWeeks = val.round());
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Error message
-                  if (errorMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(
-                        errorMessage!,
-                        style:
-                            TextStyle(color: colorScheme.error, fontSize: 13),
-                      ),
-                    ),
-
-                  // Action buttons
-                  const SizedBox(height: 16),
-
-                  // Time pickers
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _TimeTile(
-                          label: l10n.startTime,
-                          time: startTime,
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: startTime,
-                            );
-                            if (picked != null) {
-                              setSheetState(() => startTime = picked);
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _TimeTile(
-                          label: l10n.endTime,
-                          time: endTime,
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: endTime,
-                            );
-                            if (picked != null) {
-                              setSheetState(() => endTime = picked);
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Color selector
-                  Text(l10n.colorLabel, style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: presetColors.map((c) {
-                      final isSelected = c.value == selectedColor.value;
-                      return GestureDetector(
-                        onTap: () => setSheetState(() => selectedColor = c),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: c,
-                            shape: BoxShape.circle,
-                            border: isSelected
-                                ? Border.all(
-                                    color: colorScheme.onSurface, width: 2.5)
-                                : null,
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: c.withOpacity(0.4),
-                                      blurRadius: 6,
-                                    )
-                                  ]
-                                : null,
-                          ),
-                          child: isSelected
-                              ? const Icon(Icons.check,
-                                  size: 16, color: Colors.white)
-                              : null,
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Action button
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        if (titleCtrl.text.trim().isEmpty) return;
-
-                        if (editEvent != null) {
-                          final event = ScheduleEvent(
-                            id: editEvent.id,
-                            title: titleCtrl.text.trim(),
-                            description: descCtrl.text.trim(),
-                            dayOfWeek: selectedDays.first,
-                            startHour: startTime.hour,
-                            startMinute: startTime.minute,
-                            endHour: endTime.hour,
-                            endMinute: endTime.minute,
-                            color: selectedColor,
-                            location: locationCtrl.text.trim().isEmpty
-                                ? null
-                                : locationCtrl.text.trim(),
-                            emoji: selectedEmoji,
-                            startDate: editEvent.startDate ??
-                                '${_selectedWeekStart.year}-${_selectedWeekStart.month.toString().padLeft(2, '0')}-${_selectedWeekStart.day.toString().padLeft(2, '0')}',
-                          );
-                          _repo.updateEvent(event);
-                        } else {
-                          final List<ScheduleEvent> generatedEvents = [];
-                          final baseId =
-                              DateTime.now().millisecondsSinceEpoch.toString();
-
-                          for (int w = 0; w < durationWeeks; w++) {
-                            // Calculate the start date of the target week (always a Monday)
-                            final targetWeekStart =
-                                _selectedWeekStart.add(Duration(days: w * 7));
-                            final startDateStr =
-                                '${targetWeekStart.year}-${targetWeekStart.month.toString().padLeft(2, '0')}-${targetWeekStart.day.toString().padLeft(2, '0')}';
-
-                            for (final d in selectedDays) {
-                              generatedEvents.add(ScheduleEvent(
-                                id: '${baseId}_w${w}_d$d',
-                                title: titleCtrl.text.trim(),
-                                description: descCtrl.text.trim(),
-                                dayOfWeek: d,
-                                startHour: startTime.hour,
-                                startMinute: startTime.minute,
-                                endHour: endTime.hour,
-                                endMinute: endTime.minute,
-                                color: selectedColor,
-                                location: locationCtrl.text.trim().isEmpty
-                                    ? null
-                                    : locationCtrl.text.trim(),
-                                emoji: selectedEmoji,
-                                startDate: startDateStr,
-                              ));
-                            }
-                          }
-                          _repo.addEvents(generatedEvents);
-                        }
-
-                        Navigator.pop(ctx);
-                      },
-                      icon: Icon(editEvent != null ? Icons.check : Icons.add),
-                      label:
-                          Text(editEvent != null ? l10n.apply : l10n.addEvent),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ─── Helper Widgets ───────────────────────────────────────────────────────
-
-class _TimeTile extends StatelessWidget {
-  const _TimeTile({
-    required this.label,
-    required this.time,
-    required this.onTap,
-  });
-
-  final String label;
-  final TimeOfDay time;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-        decoration: BoxDecoration(
-          border: Border.all(color: theme.dividerColor),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.access_time, size: 18, color: theme.colorScheme.primary),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
-                    style: TextStyle(
-                        fontSize: 10,
-                        color: theme.colorScheme.onSurfaceVariant)),
-                Text(
-                  '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+  /// An empty hour is where a new event starts.
+  void _addAt(Offset at) {
+    HapticFeedback.selectionClick();
+    showEventSheet(
+      context,
+      weekStart: _selectedWeekStart,
+      day: (at.dx / _dayWidth).floor().clamp(0, 6) + 1,
+      hour: _startHour + (at.dy / _hourHeight).floor(),
     );
   }
 }
@@ -1736,9 +975,13 @@ class _GridPainter extends CustomPainter {
     required this.hourCount,
     required this.dayWidth,
     required this.dayCount,
+    required this.startHour,
     required this.lineColor,
+    required this.skyStrength,
   });
 
+  final int startHour;
+  final double skyStrength;
   final double hourHeight;
   final int hourCount;
   final double dayWidth;
@@ -1747,9 +990,25 @@ class _GridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Behind the hours stands the sky they have.
+    canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              for (var i = 0; i <= hourCount; i++)
+                Color.lerp(SkyTone.at(startHour + i.toDouble()).top,
+                        SkyTone.at(startHour + i.toDouble()).bottom, .5)!
+                    .withValues(alpha: skyStrength)
+            ],
+            stops: [for (var i = 0; i <= hourCount; i++) i / hourCount],
+          ).createShader(Offset.zero & size));
+
     final paint = Paint()
       ..color = lineColor
-      ..strokeWidth = 0.5;
+      ..strokeWidth = 1;
 
     // Horizontal hour lines
     for (int i = 0; i <= hourCount; i++) {

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'habit_model.dart';
 import 'habit_types.dart';
+import 'habit_weekdays.dart';
 import '../../../core/icons/icon_mapping.dart';
 import '../../gamification/gamification_repository.dart';
 import '../../notifications/services/notification_service.dart';
@@ -18,22 +19,27 @@ class HabitRepository extends ChangeNotifier {
   static const _kPerHabitStreakKey = 'habits_streak_visibility_v1';
 
   bool _initialized = false;
-  bool _initializing = false;
+  Future<void>? _initializing;
   final List<Habit> _habits = [];
   // cache for per-habit streak visibility; persisted separately
   final Map<String, bool> _perHabitStreakVisibility = {};
 
   List<Habit> get habits => List.unmodifiable(_habits);
 
+  /// Callers that arrive while the habits are loading wait for the same load.
   Future<void> initialize() async {
-    if (_initialized || _initializing) return;
-    _initializing = true;
+    if (_initialized) return;
+    await (_initializing ??= _load().whenComplete(() => _initializing = null));
+  }
+
+  Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     // Start from a clean slate before loading to avoid duplication on re-entry
     _habits.clear();
     final rawV2 = prefs.getString(_storageKeyV2);
     if (rawV2 != null) {
-      _loadFromJson(rawV2);
+      final convertedWeekdays = _loadFromJson(rawV2);
+      if (convertedWeekdays) await _persist();
     } else {
       // Eski v1 verisi varsa dene, yoksa boş başla
       final rawV1 = prefs.getString(_storageKeyV1);
@@ -48,7 +54,6 @@ class HabitRepository extends ChangeNotifier {
     }
     _ensureToday();
     _initialized = true;
-    _initializing = false;
     // Load per-habit streak visibility map from prefs if available
     try {
       final p = await SharedPreferences.getInstance();
@@ -69,6 +74,7 @@ class HabitRepository extends ChangeNotifier {
   Future<void> reload() async {
     _initialized = false;
     await initialize();
+    HomeWidgetService.instance.updateStreakWidgets();
   }
 
   /// Clears all habit data from memory and SharedPreferences.
@@ -84,6 +90,7 @@ class HabitRepository extends ChangeNotifier {
     _habits.clear();
     _perHabitStreakVisibility.clear();
     notifyListeners();
+    HomeWidgetService.instance.updateStreakWidgets();
   }
 
   /// Removes any habits that were cloned from social rooms into the local repository.
@@ -114,13 +121,16 @@ class HabitRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _loadFromJson(String raw) {
+  /// Returns whether weekdays in an old form were converted and need saving.
+  bool _loadFromJson(String raw) {
+    bool convertedWeekdays = false;
     try {
       print('[HabitRepository] Loading habits from JSON...');
       final list = jsonDecode(raw) as List<dynamic>;
       print('[HabitRepository] Found ${list.length} habits in storage');
       for (final e in list) {
         if (e is Map<String, dynamic>) {
+          convertedWeekdays |= hasLegacyWeekdays(e);
           final habit = Habit.fromJson(e);
           print(
             '[HabitRepository] Loaded habit: ${habit.emoji} ${habit.title}, reminderEnabled=${habit.reminderEnabled}, reminderTime=${habit.reminderTime}',
@@ -135,10 +145,12 @@ class HabitRepository extends ChangeNotifier {
         }
       }
       print('[HabitRepository] Total habits loaded: ${_habits.length}');
+      return convertedWeekdays;
     } catch (e) {
       print('[HabitRepository] Error loading habits: $e');
       _habits.clear();
       _seedDefaults();
+      return false;
     }
   }
 
@@ -438,6 +450,42 @@ class HabitRepository extends ChangeNotifier {
     _persistAndNotify();
   }
 
+  /// Brings habits to the state they were given on the home screen widgets.
+  ///
+  /// Each tick names the wanted state instead of a toggle, so applying the
+  /// same one twice changes nothing.
+  Future<void> applyWidgetTicks(
+    List<({String habitId, DateTime date, bool done})> ticks,
+  ) async {
+    await initialize();
+    _ensureToday();
+    final today = _dateStr(DateTime.now());
+    final ordered = [...ticks]..sort((a, b) => a.date.compareTo(b.date));
+    for (final tick in ordered) {
+      final habit = findById(tick.habitId);
+      final day = _dateStr(tick.date);
+      if (habit == null ||
+          day.compareTo(today) > 0 ||
+          (habit.habitType != HabitType.simple &&
+              habit.habitType != HabitType.checkbox)) {
+        continue;
+      }
+      final isDone = day == today
+          ? habit.isCompleted
+          : HabitRepository.evaluateCompletionFromLog(habit, day);
+      if (isDone == tick.done) continue;
+      toggleSimpleForDate(tick.habitId, tick.date);
+      if (day != today && tick.done) {
+        // It was ticked on that very day, only the app was not open.
+        await GamificationRepository.instance.onHabitCompleted(
+          habitId: habit.id,
+          when: tick.date,
+        );
+      }
+    }
+    await _persist();
+  }
+
   /// Geçmiş (veya bugün) belirli bir tarih için simple/checkbox toggle
   void toggleSimpleForDate(String habitId, DateTime date) {
     final habit = findById(habitId);
@@ -611,31 +659,8 @@ class HabitRepository extends ChangeNotifier {
 
   void _ensureToday() {
     final now = DateTime.now();
-    final today = _dateStr(now);
-    final todayIndex = now.weekday - 1;
-    bool needsPersist = false;
-
     for (final h in _habits) {
       h.applyDailyReset(now);
-
-      // Heal habits created from onboarding/recommendations that got restricted to other weekdays:
-      // If a habit has currentStreak == 0 and its selectedWeekdays does not include today,
-      // ensure today's weekday is included so the user sees their habit immediately on day 1!
-      if (h.selectedWeekdays != null &&
-          h.selectedWeekdays!.isNotEmpty &&
-          (h.frequencyType == 'specificWeekdays' || h.frequencyType == 'weekly') &&
-          h.currentStreak == 0) {
-        if (!h.selectedWeekdays!.contains(todayIndex) &&
-            !h.selectedWeekdays!.contains(now.weekday)) {
-          h.selectedWeekdays!.add(todayIndex);
-          h.selectedWeekdays!.sort();
-          needsPersist = true;
-        }
-      }
-    }
-
-    if (needsPersist) {
-      _persist();
     }
   }
 
@@ -734,12 +759,10 @@ class HabitRepository extends ChangeNotifier {
         cursor = cursor.subtract(const Duration(days: 1));
         continue;
       }
-      // If habit has explicit schedule and this day is not scheduled, skip without breaking
-      if (habit.scheduledDates != null && habit.scheduledDates!.isNotEmpty) {
-        if (!habit.scheduledDates!.contains(key)) {
-          cursor = cursor.subtract(const Duration(days: 1));
-          continue;
-        }
+      // A day the habit is not due on neither counts nor breaks the streak
+      if (!habit.isScheduledForDate(cursor)) {
+        cursor = cursor.subtract(const Duration(days: 1));
+        continue;
       }
       final bool isToday = _dateStr(DateTime.now()) == key;
       // consider in-memory completion for today; otherwise only count if there is an explicit log entry

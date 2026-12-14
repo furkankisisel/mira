@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only named from Dart, so the release build would otherwise strip them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/mira_*,@drawable/ic_stat_mira,@drawable/ic_notification_large_v2" />

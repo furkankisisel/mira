@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../mood/data/mood_models.dart';
 import '../../mood/mood_screen.dart';
+import '../../mood/presentation/mood_analytics_screen.dart';
 import '../../schedule/presentation/weekly_schedule_screen.dart';
 import '../../schedule/presentation/widgets/week_picker_sheet.dart';
 import '../../../design_system/theme/theme_variations.dart';
@@ -12,7 +13,7 @@ import 'widgets/daily_task_dialog.dart';
 import 'widgets/list_creation_dialog.dart';
 import 'widgets/habit_card.dart';
 import 'widgets/today_top_dashboard.dart';
-import 'widgets/biological_clock_arc_card.dart';
+import 'widgets/today_widgets.dart';
 import 'widgets/timeline_habit_row.dart';
 import 'widgets/habit_value_dialog.dart';
 import 'simple_habit_screen.dart';
@@ -23,6 +24,7 @@ import 'advanced_habit_screen.dart';
 import 'habit_analysis_screen.dart';
 import 'package:mira/l10n/app_localizations.dart';
 import '../domain/habit_types.dart';
+import '../domain/habit_weekdays.dart';
 import '../domain/habit_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../social/data/room_service.dart';
@@ -379,26 +381,8 @@ class HabitScreenState extends State<HabitScreen>
         return true;
       case 'weekly': // Legacy/Wizard compatibility
       case 'specificWeekdays':
-        if (habit.selectedWeekdays == null || habit.selectedWeekdays!.isEmpty) {
-          return true;
-        }
-        // DateTime.weekday is 1..7 (Mon..Sun)
-        // Ensure habit.selectedWeekdays matches this (1-indexed)
-        // SimpleHabitWizard uses 0..6 (Mon..Sun) ? Let's check.
-        // Wizard uses: weekdays = [l10n.mondayShort...]; index 0 = Mon.
-        // So wizard saves 0 for Mon. DateTime.weekday gives 1 for Mon.
-        // We need to adjust: stored 0 => check 1.
-        // Actually let's assume wizard saves 0-indexed where 0=Monday.
-        // DateTime.weekday: 1=Mon, 7=Sun.
-        // So we check if selectedWeekdays contains (date.weekday - 1).
-
-        // Let's verify what index wizard uses.
-        // SimpleHabitWizard: _weeklyDays.add(index); index 0 is Monday.
-        // Habit model might expect 1-7 or 0-6.
-        // Let's handle 0-indexed (Mon=0) to match wizard.
-        final int weekdayIndex = date.weekday - 1; // 0=Mon, 6=Sun
-        return habit.selectedWeekdays!.contains(weekdayIndex) ||
-            habit.selectedWeekdays!.contains(date.weekday);
+      case 'FrequencyType.specificWeekdays':
+        return isDueOnWeekday(habit.selectedWeekdays, date);
 
       case 'monthly': // Legacy/Wizard compatibility
       case 'specificMonthDays':
@@ -2710,7 +2694,11 @@ class HabitScreenState extends State<HabitScreen>
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Oda alışkanlığı güncellendi')),
+            SnackBar(
+              content: Text(Localizations.localeOf(context).languageCode == 'tr'
+                  ? 'Oda alışkanlığı güncellendi'
+                  : 'Room habit updated'),
+            ),
           );
         }
       }
@@ -2853,6 +2841,9 @@ class HabitScreenState extends State<HabitScreen>
     if (result['frequencyType'] != null) {
       habit.frequencyType = result['frequencyType']?.toString();
     }
+    if (result['selectedWeekdays'] is List) {
+      habit.selectedWeekdays = List<int>.from(result['selectedWeekdays']);
+    }
 
     if (result['targetCount'] is int) {
       habit.targetCount = result['targetCount'] as int;
@@ -2893,12 +2884,13 @@ class HabitScreenState extends State<HabitScreen>
 
   Future<void> _deleteHabit(Habit habit) async {
     if (habit.isRoomHabit) {
+      final isTr = Localizations.localeOf(context).languageCode == 'tr';
       final confirmed = await _confirmDelete(
-        title: 'Oda Alışkanlığını Sil',
-        message:
-            '"${habit.title}" alışkanlığı odadaki tüm üyeler için silinecek. Emin misiniz?',
-        confirmText: 'Herkes İçin Sil',
-        cancelText: 'İptal',
+        title: isTr ? 'Oda Alışkanlığını Sil' : 'Delete Room Habit',
+        message: isTr
+            ? '"${habit.title}" alışkanlığı odadaki tüm üyeler için silinecek. Emin misiniz?'
+            : 'The habit "${habit.title}" will be deleted for everyone in the room. Are you sure?',
+        confirmText: isTr ? 'Herkes İçin Sil' : 'Delete for Everyone',
       );
       if (confirmed && habit.roomId != null) {
         await RoomService.instance.deleteRoomHabit(
@@ -2907,7 +2899,10 @@ class HabitScreenState extends State<HabitScreen>
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Oda alışkanlığı silindi')),
+            SnackBar(
+              content:
+                  Text(isTr ? 'Oda alışkanlığı silindi' : 'Room habit deleted'),
+            ),
           );
         }
       }
@@ -3072,9 +3067,10 @@ class HabitScreenState extends State<HabitScreen>
   Future<bool> _confirmDelete({
     required String title,
     required String message,
-    String confirmText = 'Sil',
-    String cancelText = 'İptal',
+    String? confirmText,
+    String? cancelText,
   }) async {
+    final l10n = AppLocalizations.of(context);
     final res = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -3083,7 +3079,7 @@ class HabitScreenState extends State<HabitScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(cancelText),
+            child: Text(cancelText ?? l10n.cancel),
           ),
           FilledButton.tonal(
             style: FilledButton.styleFrom(
@@ -3091,7 +3087,7 @@ class HabitScreenState extends State<HabitScreen>
               backgroundColor: Theme.of(context).colorScheme.errorContainer,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(confirmText),
+            child: Text(confirmText ?? l10n.delete),
           ),
         ],
       ),
@@ -3556,7 +3552,9 @@ class HabitScreenState extends State<HabitScreen>
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Text(
-                  'Bu bir oda alışkanlığıdır. Sadece oluşturan kişi düzenleyebilir veya silebilir.',
+                  Localizations.localeOf(context).languageCode == 'tr'
+                      ? 'Bu bir oda alışkanlığıdır. Sadece oluşturan kişi düzenleyebilir veya silebilir.'
+                      : 'This is a room habit. Only its creator can edit or delete it.',
                   style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context)
@@ -3982,7 +3980,10 @@ class HabitScreenState extends State<HabitScreen>
                       return ListView(
                         padding: const EdgeInsets.only(top: 4, bottom: 40),
                         children: [
-                          const BiologicalClockArcCard(),
+                          TodayWidgets(
+                                onOpenMood: openMoodScreen,
+                                onOpenMoodAnalysis: openMoodAnalysis,
+                              ),
                           _buildEmptyState(
                             context,
                             AppLocalizations.of(context),
@@ -4002,7 +4003,7 @@ class HabitScreenState extends State<HabitScreen>
                     // If no list is selected, show restored rhythm timeline view
                     if (_selectedListId == null) {
                       // Items in the scrollable timeline:
-                      // 0: BiologicalClockArcCard
+                      // 0: TodayWidgets
                       // Followed by each habit in habits rendered with TimelineHabitRow
                       // Last item (if canShowTopDashboard): TodayTopDashboard (scrolls with habits)
                       const int headerCount = 1;
@@ -4018,7 +4019,10 @@ class HabitScreenState extends State<HabitScreen>
                           itemBuilder: (context, index) {
                             Widget childWidget;
                             if (index == 0) {
-                              childWidget = const BiologicalClockArcCard();
+                              childWidget = TodayWidgets(
+                                onOpenMood: openMoodScreen,
+                                onOpenMoodAnalysis: openMoodAnalysis,
+                              );
                             } else if (canShowTopDashboard &&
                                 index == totalCount - 1) {
                               // Vision & Daily Tasks card scrolling naturally with habits
@@ -4555,9 +4559,11 @@ class HabitScreenState extends State<HabitScreen>
                                               if (mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                  const SnackBar(
+                                                  SnackBar(
                                                     content: Text(
-                                                      'Oda alışkanlığı güncellendi',
+                                                      Localizations.localeOf(context).languageCode == 'tr'
+                                                          ? 'Oda alışkanlığı güncellendi'
+                                                          : 'Room habit updated',
                                                     ),
                                                   ),
                                                 );
@@ -4899,13 +4905,18 @@ class HabitScreenState extends State<HabitScreen>
                                       ? null
                                       : () async {
                                           if (habit.isRoomHabit) {
+                                            final isTr = Localizations.localeOf(context).languageCode == 'tr';
                                             final confirmed =
                                                 await _confirmDelete(
-                                              title: 'Oda Alışkanlığını Sil',
-                                              message:
-                                                  '"${habit.title}" alışkanlığı odadaki tüm üyeler için silinecek. Emin misiniz?',
-                                              confirmText: 'Herkes İçin Sil',
-                                              cancelText: 'İptal',
+                                              title: isTr
+                                                  ? 'Oda Alışkanlığını Sil'
+                                                  : 'Delete Room Habit',
+                                              message: isTr
+                                                  ? '"${habit.title}" alışkanlığı odadaki tüm üyeler için silinecek. Emin misiniz?'
+                                                  : 'The habit "${habit.title}" will be deleted for everyone in the room. Are you sure?',
+                                              confirmText: isTr
+                                                  ? 'Herkes İçin Sil'
+                                                  : 'Delete for Everyone',
                                             );
                                             if (confirmed) {
                                               await RoomService.instance
@@ -4916,9 +4927,11 @@ class HabitScreenState extends State<HabitScreen>
                                               if (mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                  const SnackBar(
+                                                  SnackBar(
                                                     content: Text(
-                                                      'Oda alışkanlığı silindi',
+                                                      isTr
+                                                          ? 'Oda alışkanlığı silindi'
+                                                          : 'Room habit deleted',
                                                     ),
                                                   ),
                                                 );
@@ -4993,7 +5006,14 @@ class HabitScreenState extends State<HabitScreen>
     );
   }
 
-  // Exposed for AppBar action in main.dart
+  void openMoodAnalysis() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MoodAnalyticsScreen(variant: widget.variant),
+      ),
+    );
+  }
+
   void openMoodScreen() async {
     await Navigator.of(context).push(
       MaterialPageRoute(

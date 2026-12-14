@@ -1,0 +1,43 @@
+# App name
+Mira: Habit & Mood Tracker
+
+# Short description
+Your habits, mood, budget and goals together in one calm place.
+
+# Full description
+Mira helps you build your day from small steps instead of big resolutions. It keeps your habits, mood, goals and spending together in one calm app.
+
+TODAY
+See the day's habits in order of time and check them off with a tap. Switch to the weekly view to notice what is working and where you slip.
+
+YOUR RHYTHM
+Answer five short questions to see whether you lean towards mornings or evenings. Mira then suggests times in your day for focus, movement and rest.
+
+ROOMS WITH FRIENDS
+Create a room, invite your friends and set shared tasks. Everyone climbs the mountain as they finish theirs. Nudge whoever falls behind, leave a note on the wall and see where you stand.
+
+MOOD
+Log how you feel in a few seconds and add a reason if you like. Over time the charts show you which days do you good.
+
+VISION BOARD
+Put a dream on your board with a picture, break it into steps and link it to your habits. Its progress fills up as you go.
+
+BUDGET
+Add income and expenses and set a monthly budget. See how much you can spend each day until the end of the month.
+
+FOCUS
+Stopwatch, countdown and Pomodoro. Keep track of the minutes you put into timed habits.
+
+LITTLE EXTRAS
+• Home screen widgets for streaks, mood, rhythm and budget
+• Reminder notifications
+• Light and dark themes
+• Decision eggs for when you cannot decide
+• 14 languages
+
+MIRA PREMIUM
+The app is free to download and contains ads. Creating visions, setting a monthly budget, advanced number and time habits, extra themes and Google Drive backup come with a Premium membership.
+
+The rhythm and personality tests are a starting point for getting to know yourself. They are not a medical assessment or diagnosis.
+
+Start today with one small habit.

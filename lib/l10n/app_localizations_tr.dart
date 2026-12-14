@@ -1383,10 +1383,17 @@ class AppLocalizationsTr extends AppLocalizations {
   String get featureAdvancedFinance => 'Gelişmiş Finans Özellikleri';
 
   @override
+  String get featureAdvancedFinanceDesc => 'Aylık harcama bütçesi belirle';
+
+  @override
   String get featureAdvancedHabits => 'Gelişmiş Alışkanlık Oluşturma';
 
   @override
-  String get featureAiBioClock => 'AI Destekli Biyolojik Saat';
+  String get featureAdvancedHabitsDesc =>
+      'Sayı, süre ve alt görev hedefli alışkanlıklar';
+
+  @override
+  String get featureAiBioClock => 'Biyolojik Saat';
 
   @override
   String get featureAiBioClockDesc =>
@@ -1402,10 +1409,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get featureBackup => 'Yedekleme Özelliği';
 
   @override
+  String get featureBackupDesc =>
+      'Google Drive\'a elle veya otomatik yedekleme';
+
+  @override
   String get featurePremiumThemes => 'Premium Temalar';
 
   @override
+  String get featurePremiumThemesDesc => '4 ek renk teması';
+
+  @override
   String get featureVisionCreation => 'Vizyon Oluşturma';
+
+  @override
+  String get featureVisionCreationDesc => 'Hedeflerini görsel bir panoda topla';
 
   @override
   String get feelingMoreSpecific => 'Bu duyguyu daha ayrıntılı tarif edelim';
@@ -3186,23 +3203,23 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get rhythmQ1 =>
-      'Tamamen kendi isteğinize bırakılsaydı ve ertesi gün zorunlu bir işiniz olmasaydı, saat kaçta kalkardınız?';
+      'Tamamen sana kalsaydı ve ertesi gün zorunlu bir işin olmasaydı, saat kaçta kalkardın?';
 
   @override
   String get rhythmQ2 =>
-      'Sabah uyandıktan sonraki ilk yarım saatte kendinizi genelde ne kadar yorgun hissedersiniz?';
+      'Uyandıktan sonraki ilk yarım saatte kendini genelde ne kadar yorgun hissedersin?';
 
   @override
   String get rhythmQ3 =>
-      'Akşamları tamamen serbestsiniz ve ertesi gün bir zorunluluğunuz yok. Saat kaçta uyurdunuz?';
+      'Akşamın tamamen serbest ve ertesi gün bir zorunluluğun yok. Saat kaçta uyurdun?';
 
   @override
   String get rhythmQ4 =>
-      'Günün hangi saatinde kendinizi en iyi (enerjik) hissedersiniz?';
+      'Günün hangi saatlerinde kendini en iyi ve en enerjik hissedersin?';
 
   @override
   String get rhythmQ5 =>
-      '\"Sabah insanı\" mı yoksa \"Akşam insanı\" mı olduğunuzu düşünüyorsunuz?';
+      'Kendini sabah insanı mı, akşam insanı mı olarak görüyorsun?';
 
   @override
   String get rhythmReflectionHint => 'Günlük, kitap, uykuya hazırlık';

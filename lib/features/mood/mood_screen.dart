@@ -72,7 +72,7 @@ class _MoodScreenState extends State<MoodScreen> {
       journalText: _noteCtrl.text.trim(),
     );
 
-    await _repo.saveMoodEntry(entry);
+    await _repo.saveForDay(entry);
 
     if (!mounted) return;
     Navigator.of(context).pop();
@@ -1079,17 +1079,28 @@ class _MoodScreenState extends State<MoodScreen> {
   }
 
   String _getMoodPoeticNote(MoodLevel m) {
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
     switch (m) {
       case MoodLevel.excellent:
-        return '✨ Enerjin parlıyor, anın tadını çıkar';
+        return isTr
+            ? '✨ Enerjin parlıyor, anın tadını çıkar'
+            : '✨ Your energy is glowing, enjoy the moment';
       case MoodLevel.good:
-        return '🌱 Huzurlu ve dengeli bir akıştasın';
+        return isTr
+            ? '🌱 Huzurlu ve dengeli bir akıştasın'
+            : '🌱 You are in a calm, balanced flow';
       case MoodLevel.neutral:
-        return '☕ Durgun ve sakin bir gün, dinlen';
+        return isTr
+            ? '☕ Durgun ve sakin bir gün, dinlen'
+            : '☕ A quiet, easy day, get some rest';
       case MoodLevel.bad:
-        return '🌧️ Kendine nazik davran, dinlenmeye vakit ayır';
+        return isTr
+            ? '🌧️ Kendine nazik davran, dinlenmeye vakit ayır'
+            : '🌧️ Be gentle with yourself, make time to rest';
       case MoodLevel.terrible:
-        return '⚡ Her fırtına diner, kendine zaman tanı';
+        return isTr
+            ? '⚡ Her fırtına diner, kendine zaman tanı'
+            : '⚡ Every storm passes, give yourself time';
     }
   }
 

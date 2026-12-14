@@ -1,11 +1,10 @@
 /*
   Cloud Function: deleteAccount
-  - Accepts JSON { email: string }
-  - Locates Firebase Auth user by email
+  - Requires a Firebase ID token: "Authorization: Bearer <token>"
+  - Deletes the caller's own account only; the request body is ignored
   - Deletes user from Auth
   - Deletes all Firestore documents for that user under conventional collections
   - Handles CORS and returns structured JSON
-  SECURITY: Consider validating ID tokens for real apps (not included here per requirements)
 */
 
 const functions = require('firebase-functions');
@@ -42,6 +41,20 @@ async function deleteDocumentRecursive(docRef) {
     await docRef.delete();
 }
 
+// Returns the caller's uid from the request's Firebase ID token, or null when
+// the token is missing, invalid, expired or belongs to a deleted/disabled user.
+async function getCallerUid(req) {
+    const match = /^Bearer (\S+)$/i.exec(req.get('Authorization') || '');
+    if (!match) return null;
+    try {
+        const decoded = await admin.auth().verifyIdToken(match[1], true);
+        return decoded.uid;
+    } catch (err) {
+        console.warn('ID token rejected:', err.code);
+        return null;
+    }
+}
+
 exports.deleteAccount = functions.https.onRequest((req, res) => {
     cors(req, res, async () => {
         if (req.method !== 'POST') {
@@ -49,23 +62,10 @@ exports.deleteAccount = functions.https.onRequest((req, res) => {
         }
 
         try {
-            const { email } = req.body || {};
-            if (!email || typeof email !== 'string') {
-                return res.status(400).json({ error: 'Missing or invalid email' });
+            const uid = await getCallerUid(req);
+            if (!uid) {
+                return res.status(401).json({ error: 'Unauthorized' });
             }
-
-            // Lookup user
-            let userRecord;
-            try {
-                userRecord = await admin.auth().getUserByEmail(email);
-            } catch (err) {
-                if (err.code === 'auth/user-not-found') {
-                    return res.status(404).json({ error: 'User not found' });
-                }
-                throw err;
-            }
-
-            const uid = userRecord.uid;
 
             // Firestore cleanup (adjust to your app schema)
             // Example structure:
@@ -134,27 +134,21 @@ exports.sendBugReport = functions.https.onRequest((req, res) => {
     });
 });
 
-exports.setPremium = functions.https.onRequest((req, res) => {
-  cors(req, res, async () => {
-    const { uid } = req.body || {};
-    await admin.auth().setCustomUserClaims(uid, { premium: true });
-    res.json({ ok: true });
-  });
-});
-
-exports.removePremium = functions.https.onRequest((req, res) => {
-  cors(req, res, async () => {
-    const { uid } = req.body || {};
-    await admin.auth().setCustomUserClaims(uid, { premium: false });
-    res.json({ ok: true });
-  });
-});
+/**
+ * Helper: should this user get Turkish texts? The app stores its language code in
+ * users/{uid}.language. Users without one (older app versions) keep Turkish.
+ */
+function prefersTurkish(userData) {
+    const language = userData.language;
+    return typeof language !== 'string' || language === '' || language === 'tr';
+}
 
 /**
  * Helper: send high-priority push notification to a list of user IDs via FCM multicast.
  * Excludes the author so they never receive notifications for their own actions.
+ * buildText(isTr) returns { title, body } in the recipient's language.
  */
-async function sendNotificationToUsers({ uids, excludeUid, title, body, data }) {
+async function sendNotificationToUsers({ uids, excludeUid, buildText, data }) {
     const targetUids = (uids || []).filter((uid) => uid && uid !== excludeUid);
     if (targetUids.length === 0) return;
 
@@ -163,27 +157,60 @@ async function sendNotificationToUsers({ uids, excludeUid, title, body, data }) 
         targetUids.map((uid) => db.collection('users').doc(uid).get())
     );
 
-    const tokens = [];
-    const tokenToUidMap = {};
+    // token -> { uid, isTr, channel, sound }; the map also removes duplicate tokens
+    const recipients = new Map();
 
     userDocs.forEach((doc, idx) => {
         if (doc.exists) {
-            const userTokens = doc.data().fcmTokens || [];
+            const userData = doc.data();
+            const userTokens = userData.fcmTokens || [];
+            const isTr = prefersTurkish(userData);
             userTokens.forEach((t) => {
                 if (typeof t === 'string' && t.trim().length > 0) {
-                    tokens.push(t);
-                    tokenToUidMap[t] = targetUids[idx];
+                    recipients.set(t, Object.assign({ uid: targetUids[idx], isTr: isTr }, pushSoundOf(userData, t)));
                 }
             });
         }
     });
 
-    const uniqueTokens = Array.from(new Set(tokens));
-    if (uniqueTokens.length === 0) return;
+    // A multicast message has one text and one sound, so send one per combination
+    const groups = new Map();
+    for (const [token, { isTr, channel, sound }] of recipients) {
+        const key = JSON.stringify([isTr, channel, sound]);
+        if (!groups.has(key)) groups.set(key, { isTr, channel, sound, tokens: [] });
+        groups.get(key).tokens.push(token);
+    }
+    for (const { isTr, channel, sound, tokens } of groups.values()) {
+        const { title, body } = buildText(isTr);
+        await sendMulticast({
+            tokens: tokens,
+            channel: channel,
+            sound: sound,
+            title: title,
+            body: body,
+            data: data,
+            uidOfToken: (t) => recipients.get(t).uid,
+        });
+    }
+}
 
+/**
+ * Helper: the channel and sound chosen on the phone with this token. Phones
+ * with an app from before notification sounds still have the old channel.
+ */
+function pushSoundOf(userData, token) {
+    const saved = (userData.pushSounds || {})[token] || {};
+    return {
+        channel: typeof saved.channel === 'string' && saved.channel ? saved.channel : 'social_interactions_v2',
+        sound: typeof saved.sound === 'string' ? saved.sound : 'default',
+    };
+}
+
+/** Helper: send one text to the given tokens and remove the tokens FCM rejects. */
+async function sendMulticast({ tokens, channel, sound, title, body, data, uidOfToken }) {
     // FCM Multicast payload with branded Mira styling & notification channels
     const message = {
-        tokens: uniqueTokens,
+        tokens: tokens,
         notification: {
             title: title,
             body: body,
@@ -196,7 +223,7 @@ async function sendNotificationToUsers({ uids, excludeUid, title, body, data }) 
         android: {
             priority: 'high',
             notification: {
-                channelId: 'social_interactions_v2',
+                channelId: channel,
                 icon: 'ic_stat_mira',
                 color: '#2E7D32',
                 defaultSound: true,
@@ -205,10 +232,7 @@ async function sendNotificationToUsers({ uids, excludeUid, title, body, data }) 
         },
         apns: {
             payload: {
-                aps: {
-                    sound: 'default',
-                    badge: 1,
-                },
+                aps: Object.assign({ badge: 1 }, sound ? { sound: sound } : {}),
             },
         },
     };
@@ -227,17 +251,18 @@ async function sendNotificationToUsers({ uids, excludeUid, title, body, data }) 
                         errCode === 'messaging/invalid-registration-token' ||
                         errCode === 'messaging/registration-token-not-registered'
                     ) {
-                        badTokens.push(uniqueTokens[idx]);
+                        badTokens.push(tokens[idx]);
                     }
                 }
             });
 
             for (const t of badTokens) {
-                const targetUid = tokenToUidMap[t];
+                const targetUid = uidOfToken(t);
                 if (targetUid) {
-                    await db.collection('users').doc(targetUid).update({
-                        fcmTokens: admin.firestore.FieldValue.arrayRemove(t),
-                    }).catch(() => {});
+                    await db.collection('users').doc(targetUid).update(
+                        'fcmTokens', admin.firestore.FieldValue.arrayRemove(t),
+                        new admin.firestore.FieldPath('pushSounds', t), admin.firestore.FieldValue.delete()
+                    ).catch(() => {});
                 }
             }
         }
@@ -259,23 +284,23 @@ exports.onRoomPostCreated = functions.firestore
             if (!post) return null;
 
             const authorUid = post.authorUid;
-            const authorName = post.authorName || 'Bir üye';
             const content = post.content || '';
 
             const roomSnap = await db.collection('rooms').doc(roomId).get();
             if (!roomSnap.exists) return null;
             const roomData = roomSnap.data();
-            const roomName = roomData.name || 'Sosyal Oda';
             const memberIds = roomData.memberIds || [];
 
-            const title = `📝 ${authorName} • ${roomName}`;
             const body = content.length > 120 ? content.substring(0, 117) + '...' : content;
 
             await sendNotificationToUsers({
                 uids: memberIds,
                 excludeUid: authorUid,
-                title: title,
-                body: body,
+                buildText: (isTr) => {
+                    const authorName = post.authorName || (isTr ? 'Bir üye' : 'A member');
+                    const roomName = roomData.name || (isTr ? 'Sosyal Oda' : 'Social Room');
+                    return { title: `📝 ${authorName} • ${roomName}`, body: body };
+                },
                 data: {
                     type: 'room_post',
                     roomId: roomId,
@@ -303,22 +328,24 @@ exports.onRoomNudgeCreated = functions.firestore
 
             const fromUid = nudge.fromUid;
             const toUid = nudge.toUid;
-            const fromName = nudge.fromName || 'Bir üye';
-            const message = nudge.message || 'Seni dürttü!';
 
             if (!toUid || toUid === fromUid) return null;
 
             const roomSnap = await db.collection('rooms').doc(roomId).get();
-            const roomName = roomSnap.exists ? (roomSnap.data().name || 'Sosyal Oda') : 'Sosyal Oda';
-
-            const title = `👊 ${fromName} seni dürtüyor!`;
-            const body = `${roomName}: ${message}`;
+            const roomData = roomSnap.exists ? roomSnap.data() : {};
 
             await sendNotificationToUsers({
                 uids: [toUid],
                 excludeUid: fromUid,
-                title: title,
-                body: body,
+                buildText: (isTr) => {
+                    const fromName = nudge.fromName || (isTr ? 'Bir üye' : 'A member');
+                    const roomName = roomData.name || (isTr ? 'Sosyal Oda' : 'Social Room');
+                    const message = nudge.message || (isTr ? 'Seni dürttü!' : 'Nudged you!');
+                    return {
+                        title: isTr ? `👊 ${fromName} seni dürtüyor!` : `👊 ${fromName} is nudging you!`,
+                        body: `${roomName}: ${message}`,
+                    };
+                },
                 data: {
                     type: 'room_nudge',
                     roomId: roomId,
@@ -365,33 +392,41 @@ exports.onRoomHabitProgressWritten = functions.firestore
 
             if (!roomSnap.exists) return null;
             const roomData = roomSnap.data();
-            const roomName = roomData.name || 'Sosyal Oda';
             const memberIds = roomData.memberIds || [];
 
             const habitData = habitSnap.exists ? habitSnap.data() : null;
-            const habitTitle = habitData ? (habitData.title || 'Alışkanlık') : 'Alışkanlık';
             const habitUnit = (habitData && habitData.unit) ? ` ${habitData.unit}` : '';
             const habitTarget = habitData ? (habitData.targetCount || 1) : 1;
 
-            const memberName = after.displayName || 'Bir üye';
+            const diff = nowVal - prevVal;
 
-            let title = '';
-            let body = '';
+            const buildText = (isTr) => {
+                const memberName = after.displayName || (isTr ? 'Bir üye' : 'A member');
+                const roomName = roomData.name || (isTr ? 'Sosyal Oda' : 'Social Room');
+                const habitTitle = (habitData && habitData.title) || (isTr ? 'Alışkanlık' : 'Habit');
 
-            if (isCompletedEvent) {
-                title = `🏆 ${memberName} hedefini tamamladı!`;
-                body = `${roomName} odasında "${habitTitle}" görevini bitirdi! Sıralamayı kaptırma, sen de yap! 🔥`;
-            } else {
-                const diff = nowVal - prevVal;
-                title = `⚡ ${memberName} hız kesmiyor!`;
-                body = `${roomName} odasında "${habitTitle}" için +${diff}${habitUnit} ilerledi (${nowVal}/${habitTarget}). Rekabete katıl! 🚀`;
-            }
+                if (isCompletedEvent) {
+                    return isTr ? {
+                        title: `🏆 ${memberName} hedefini tamamladı!`,
+                        body: `${roomName} odasında "${habitTitle}" görevini bitirdi! Sıralamayı kaptırma, sen de yap! 🔥`,
+                    } : {
+                        title: `🏆 ${memberName} reached the goal!`,
+                        body: `Finished "${habitTitle}" in ${roomName}! Keep your place in the ranking, do yours too! 🔥`,
+                    };
+                }
+                return isTr ? {
+                    title: `⚡ ${memberName} hız kesmiyor!`,
+                    body: `${roomName} odasında "${habitTitle}" için +${diff}${habitUnit} ilerledi (${nowVal}/${habitTarget}). Rekabete katıl! 🚀`,
+                } : {
+                    title: `⚡ ${memberName} is not slowing down!`,
+                    body: `+${diff}${habitUnit} on "${habitTitle}" in ${roomName} (${nowVal}/${habitTarget}). Join the race! 🚀`,
+                };
+            };
 
             await sendNotificationToUsers({
                 uids: memberIds,
                 excludeUid: uid,
-                title: title,
-                body: body,
+                buildText: buildText,
                 data: {
                     type: 'room_progress',
                     roomId: roomId,

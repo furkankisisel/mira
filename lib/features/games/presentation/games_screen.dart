@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
-import 'decision_egg_screen.dart';
 import 'coin_flip_screen.dart';
 import 'wheel_of_fortune_screen.dart';
 
@@ -43,21 +42,6 @@ class GamesScreen extends StatelessWidget {
                   crossAxisSpacing: 16,
                   childAspectRatio: 0.85,
                   children: [
-                    _GameCard(
-                      icon: '🥚',
-                      title: l10n.decisionEggTitle,
-                      description: l10n.decisionEggDescription,
-                      gradient: [
-                        Colors.purple.shade300,
-                        Colors.deepPurple.shade400,
-                      ],
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const DecisionEggScreen(),
-                        ),
-                      ),
-                    ),
                     _GameCard(
                       icon: '🪙',
                       title: l10n.coinFlipTitle,

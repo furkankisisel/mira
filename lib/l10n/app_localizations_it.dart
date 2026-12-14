@@ -9,77 +9,80 @@ class AppLocalizationsIt extends AppLocalizations {
   AppLocalizationsIt([String locale = 'it']) : super(locale);
 
   @override
-  String get onboardingPlanLocal => 'Yanıtlarına göre başlangıç planın';
+  String get onboardingPlanLocal =>
+      'Un piano iniziale basato sulle tue risposte';
 
   @override
-  String get onboardingPlanAi => 'Yanıtlarına göre AI destekli planın';
+  String get onboardingPlanAi =>
+      'Un piano assistito dall\'IA basato sulle tue risposte';
 
   @override
-  String get onboardingPlanAdvice => 'İlk haftan için yol haritası';
+  String get onboardingPlanAdvice => 'La tua guida per la prima settimana';
 
   @override
-  String get onboardingPlanReason => 'Neden sana öneriliyor?';
+  String get onboardingPlanReason => 'Perché te lo suggeriamo?';
 
   @override
   String get onboardingPlanChooseOne =>
-      'İlk hafta birini seçerek başla. Sana uydukça yenilerini ekleyebilirsin.';
+      'Inizia con una sola per la prima settimana. Aggiungine altre man mano che scopri cosa fa per te.';
 
   @override
   String get onboardingPlanSaveError =>
-      'Alışkanlıkların kaydedilemedi. Seçimlerin burada; tekrar deneyebilirsin.';
+      'Non siamo riusciti a salvare le tue abitudini. Le tue selezioni sono ancora qui; riprova.';
 
   @override
   String get onboardingStoryWelcomeTitle =>
-      'İyi gelen bir hayat,\nsana ait bir ritim.';
+      'Un po\' più te.\nUn ritmo tutto tuo.';
 
   @override
   String get onboardingStoryWelcomeBody =>
-      'Seni biraz tanıyalım. Mira ile hedeflerini küçük alışkanlıklara dönüştür, gününü planla ve nasıl hissettiğini takip et.';
+      'Conosciamoci meglio. Con Mira trasforma i tuoi obiettivi in piccole abitudini, pianifica la giornata e presta attenzione a come ti senti.';
 
   @override
-  String get onboardingStoryNote => '12 kısa soru · Kendi hızında';
+  String get onboardingStoryNote => '12 domande brevi · Al tuo ritmo';
 
   @override
-  String get onboardingStoryVisionTitle => 'Hayallerine yer aç.';
+  String get onboardingStoryVisionTitle => 'Fai spazio ai tuoi sogni.';
 
   @override
   String get onboardingStoryVisionBody =>
-      'Vizyon panonla sana ilham veren hedefleri bir araya getir.';
+      'Riunisci gli obiettivi che ti ispirano nella tua Vision Board.';
 
   @override
-  String get onboardingStoryRoutineTitle => 'Küçük adımlar, günlük ilerleme.';
+  String get onboardingStoryRoutineTitle =>
+      'Piccoli passi, progressi ogni giorno.';
 
   @override
   String get onboardingStoryRoutineBody =>
-      'Alışkanlıkların ve haftalık planın, yapmak istediklerine yer açsın.';
+      'Lascia che le tue abitudini e il tuo piano settimanale facciano spazio a ciò che conta per te.';
 
   @override
-  String get onboardingStoryBalanceTitle => 'Kendine kulak ver.';
+  String get onboardingStoryBalanceTitle => 'Ascoltati.';
 
   @override
   String get onboardingStoryBalanceBody =>
-      'Ruh halini takip et; sana iyi gelen anları fark et.';
+      'Monitora il tuo umore e nota i momenti che ti fanno stare bene.';
 
   @override
-  String get onboardingStoryConnectionTitle => 'Birlikte ilerle.';
+  String get onboardingStoryConnectionTitle => 'Crescere insieme.';
 
   @override
   String get onboardingStoryConnectionBody =>
-      'Ortak odalarda hedeflerini paylaş, birbirinizden güç alın.';
+      'Condividi i tuoi obiettivi nelle stanze e incoraggiatevi a vicenda lungo il percorso.';
 
   @override
-  String get onboardingStoryAnswerHint => 'Bu ifade seni ne kadar anlatıyor?';
+  String get onboardingStoryAnswerHint => 'Quanto ti rispecchia?';
 
   @override
-  String get onboardingStoryResult => 'Kendimi keşfet';
+  String get onboardingStoryResult => 'Scopri il mio profilo';
 
   @override
   String get onboardingStoryLoading =>
-      'Yanıtlarından sana özel öneriler hazırlıyoruz…';
+      'Stiamo trasformando le tue risposte in suggerimenti personali…';
 
   @override
   String get onboardingStoryError =>
-      'Önerilerini şu an hazırlayamadık. Yanıtların burada; tekrar deneyebilirsin.';
+      'Al momento non siamo riusciti a preparare i tuoi suggerimenti. Le tue risposte sono ancora qui; riprova.';
 
   @override
   String get about => 'Informazioni';
@@ -126,7 +129,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get addMoodNoteHint =>
-      'Bu hissi veya anı hatırlamanıza\nyardımcı olacak bir not ekleyin';
+      'Aggiungi una nota per ricordare\nquesta sensazione o questo momento';
 
   @override
   String get addNew => 'Aggiungi nuovo';
@@ -307,7 +310,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get annualPlanDesc => 'Accesso ininterrotto per 12 mesi';
 
   @override
-  String get anythingElseToAdd => 'Ekleyecek başka bir şeyiniz var\nmı?';
+  String get anythingElseToAdd => 'Vuoi aggiungere altro?';
 
   @override
   String get appTitle => 'Mira';
@@ -1220,7 +1223,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get emotionDescription =>
-      'Duygu, bir olay veya anlamlı deneyim nedeniyle\noluşan mutluluk, sinir veya mutsuzluk gibi kısa\nsüreli tepkidir.';
+      'Un\'emozione è una reazione di breve durata, come felicità,\nrabbia o tristezza, causata da un evento o un\'esperienza.';
 
   @override
   String get emotionDistracted => 'Distratto';
@@ -1386,10 +1389,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get featureAdvancedFinance => 'Funzioni finanziarie avanzate';
 
   @override
+  String get featureAdvancedFinanceDesc => 'Imposta un budget mensile di spesa';
+
+  @override
   String get featureAdvancedHabits => 'Creazione abitudini avanzate';
 
   @override
-  String get featureAiBioClock => 'Orologio biologico basato su IA';
+  String get featureAdvancedHabitsDesc =>
+      'Abitudini con obiettivi di numero, durata e sottoattività';
+
+  @override
+  String get featureAiBioClock => 'Orologio biologico';
 
   @override
   String get featureAiBioClockDesc =>
@@ -1406,10 +1416,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String get featureBackup => 'Funzione di backup';
 
   @override
+  String get featureBackupDesc => 'Backup manuale o automatico su Google Drive';
+
+  @override
   String get featurePremiumThemes => 'Temi Premium';
 
   @override
+  String get featurePremiumThemesDesc => '4 temi colore aggiuntivi';
+
+  @override
   String get featureVisionCreation => 'Creazione Visioni';
+
+  @override
+  String get featureVisionCreationDesc =>
+      'Raccogli i tuoi obiettivi in una bacheca visiva';
 
   @override
   String get feelingMoreSpecific =>
@@ -1873,7 +1893,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get historyTitle => 'Cronologia';
 
   @override
-  String get historyTooltip => 'Geçmiş';
+  String get historyTooltip => 'Cronologia';
 
   @override
   String get hourShort => 'h';
@@ -2274,7 +2294,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get moodLevelDescription =>
-      'Ruh hali, uzun süreli genel duygu durumudur.';
+      'L\'umore è il tuo stato emotivo generale a lungo termine.';
 
   @override
   String get moodNeutral => 'Neutrale';
@@ -2283,16 +2303,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get moodNeutralDesc => 'Mi sento normale';
 
   @override
-  String get moodNext => 'Sonraki';
+  String get moodNext => 'Avanti';
 
   @override
   String get moodOk => 'Normale';
 
   @override
-  String get moodSave => 'Kaydet';
+  String get moodSave => 'Salva';
 
   @override
-  String get moodScreenTitle => 'Ruh Hali Kaydı';
+  String get moodScreenTitle => 'Diario dell\'umore';
 
   @override
   String get moodSelection => 'Selezione umore';
@@ -3093,73 +3113,73 @@ class AppLocalizationsIt extends AppLocalizations {
   String get retry => 'Riprova';
 
   @override
-  String get rhythmA1_1 => '22:00 – 23:00';
+  String get rhythmA1_1 => '05:00 – 06:30';
 
   @override
-  String get rhythmA1_2 => '23:00 – 00:00';
+  String get rhythmA1_2 => '06:30 – 07:45';
 
   @override
-  String get rhythmA1_3 => '00:00 – 01:00';
+  String get rhythmA1_3 => '07:45 – 09:45';
 
   @override
-  String get rhythmA1_4 => '01:00+';
+  String get rhythmA1_4 => '09:45 – 11:00';
 
   @override
   String get rhythmA1_5 => '11:00 – 12:00';
 
   @override
-  String get rhythmA2_1 => '06:00 – 07:00';
+  String get rhythmA2_1 => 'Molta stanchezza';
 
   @override
-  String get rhythmA2_2 => '07:00 – 08:00';
+  String get rhythmA2_2 => 'Parecchia stanchezza';
 
   @override
-  String get rhythmA2_3 => '08:00 – 09:00';
+  String get rhythmA2_3 => 'Un po\' di stanchezza';
 
   @override
-  String get rhythmA2_4 => '09:00+';
+  String get rhythmA2_4 => 'Nessuna stanchezza';
 
   @override
-  String get rhythmA3_1 => 'Mattina presto';
+  String get rhythmA3_1 => '20:00 – 21:00';
 
   @override
-  String get rhythmA3_2 => 'Metà mattina';
+  String get rhythmA3_2 => '21:00 – 22:15';
 
   @override
-  String get rhythmA3_3 => 'Pomeriggio';
+  String get rhythmA3_3 => '22:15 – 00:30';
 
   @override
-  String get rhythmA3_4 => 'Sera';
+  String get rhythmA3_4 => '00:30 – 01:45';
 
   @override
-  String get rhythmA3_5 => 'Nessuna differenza';
+  String get rhythmA3_5 => '01:45 – 03:00';
 
   @override
-  String get rhythmA4_1 => 'Mattina';
+  String get rhythmA4_1 => '05:00 – 09:00';
 
   @override
-  String get rhythmA4_2 => 'Mezzogiorno';
+  String get rhythmA4_2 => '09:00 – 14:00';
 
   @override
-  String get rhythmA4_3 => 'Sera';
+  String get rhythmA4_3 => '14:00 – 17:00';
 
   @override
-  String get rhythmA4_4 => 'Notte';
+  String get rhythmA4_4 => '17:00 – 21:00';
 
   @override
-  String get rhythmA4_5 => 'Varia';
+  String get rhythmA4_5 => '21:00 – 05:00';
 
   @override
-  String get rhythmA5_1 => 'Mattina';
+  String get rhythmA5_1 => 'Decisamente mattiniero';
 
   @override
-  String get rhythmA5_2 => 'Mezzogiorno';
+  String get rhythmA5_2 => 'Piuttosto mattiniero';
 
   @override
-  String get rhythmA5_3 => 'Sera';
+  String get rhythmA5_3 => 'Piuttosto serale';
 
   @override
-  String get rhythmA5_4 => 'Nessuno';
+  String get rhythmA5_4 => 'Decisamente serale';
 
   @override
   String get rhythmAnalyzing => 'Il Ritmo Vivo sta analizzando...';
@@ -3200,15 +3220,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get rhythmQ1 =>
-      'Se fossi totalmente libero, a che ora ti sveglieresti?';
+      'Se dipendesse solo da te e il giorno dopo non avessi impegni, a che ora ti alzeresti?';
 
   @override
   String get rhythmQ2 =>
-      'Quanto ti senti stanco di solito nella prima mezz\'ora dopo il risveglio?';
+      'Quanta stanchezza senti di solito nella prima mezz\'ora dopo il risveglio?';
 
   @override
   String get rhythmQ3 =>
-      'Se fossi totalmente libero la sera, a che ora andresti a dormire?';
+      'La tua serata è libera e il giorno dopo non hai impegni. A che ora andresti a dormire?';
 
   @override
   String get rhythmQ4 =>
@@ -4582,7 +4602,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get whichEmotionsExpress =>
-      'Hangi duygular hislerinizi\nen iyi şekilde ifade ediyor?';
+      'Quali emozioni esprimono meglio\nciò che provi?';
 
   @override
   String get whichMonthDays => 'Quali giorni del mese';
@@ -4594,7 +4614,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get whichYearDays => 'Quali giorni dell\'anno';
 
   @override
-  String get whyDoYouFeelThisWay => 'Bu şekilde hissetmenizin nedeni\nnedir?';
+  String get whyDoYouFeelThisWay => 'Qual è il motivo per cui\nti senti così?';
 
   @override
   String get wizardFinish => 'Fine';
@@ -4666,85 +4686,85 @@ class AppLocalizationsIt extends AppLocalizations {
   String get yourMoodToday => 'Tuo umore di oggi';
 
   @override
-  String get activeGoal => 'Aktif Hedef';
+  String get activeGoal => 'Obiettivo attivo';
 
   @override
-  String get goals => 'Hedefler';
+  String get goals => 'Obiettivi';
 
   @override
   String todayStepsCount(Object count) {
-    return 'Bugün $count adımın var';
+    return 'Passi per oggi: $count';
   }
 
   @override
   String todayTasksCount(Object count) {
-    return 'Bugün $count görev var';
+    return 'Attività per oggi: $count';
   }
 
   @override
   String percentCompleted(Object percent) {
-    return '%$percent tamamlandı';
+    return '$percent% completato';
   }
 
   @override
-  String get goalSummary => 'Hedef Özeti';
+  String get goalSummary => 'Riepilogo obiettivo';
 
   @override
-  String get goToGoal => 'Hedefe Git';
+  String get goToGoal => 'Vai all\'obiettivo';
 
   @override
-  String get viewAllGoals => 'Tüm Hedefleri Gör';
+  String get viewAllGoals => 'Vedi tutti gli obiettivi';
 
   @override
-  String get todaySteps => 'Bugün için Adımlar';
+  String get todaySteps => 'Passi per oggi';
 
   @override
-  String get todayStepsDone => 'Bugünkü adımlarını tamamladın! 🌟';
+  String get todayStepsDone => 'Hai completato i passi di oggi! 🌟';
 
   @override
-  String get linkedHabits => 'Bağlı Alışkanlıklar';
+  String get linkedHabits => 'Abitudini collegate';
 
   @override
-  String get oneTimeTasks => 'Tek Seferlik Görevler';
+  String get oneTimeTasks => 'Attività una tantum';
 
   @override
-  String get addSmallStep => 'Bu hedef için küçük adım ekle';
+  String get addSmallStep => 'Aggiungi un piccolo passo per questo obiettivo';
 
   @override
   String get addSmallStepSubtitle =>
-      'Hedefe ulaştıran günlük bir eylem belirle';
+      'Stabilisci un\'azione quotidiana che ti avvicini al tuo obiettivo';
 
   @override
-  String get createNewHabit => 'Yeni Alışkanlık Oluştur';
+  String get createNewHabit => 'Crea nuova abitudine';
 
   @override
   String get createNewHabitSubtitle =>
-      'Bu hedefi destekleyen yeni bir rutin kur';
+      'Crea una nuova routine che sostenga questo obiettivo';
 
   @override
-  String get linkExistingHabit => 'Mevcut Alışkanlık Bağla';
+  String get linkExistingHabit => 'Collega abitudine esistente';
 
   @override
   String get linkExistingHabitSubtitle =>
-      'Zaten takip ettiğin bir alışkanlığı hedefe ekle';
+      'Aggiungi a questo obiettivo un\'abitudine che segui già';
 
   @override
-  String get skipForNow => 'Şimdilik Atla';
+  String get skipForNow => 'Salta per ora';
 
   @override
-  String get noLinkedHabits => 'Henüz bağlı bir alışkanlık yok';
+  String get noLinkedHabits => 'Ancora nessuna abitudine collegata';
 
   @override
-  String get addHabitStep => 'Alışkanlık Ekle';
+  String get addHabitStep => 'Aggiungi abitudine';
 
   @override
-  String get selectHabitsToLink => 'Bağlanacak Alışkanlıkları Seç';
+  String get selectHabitsToLink => 'Seleziona le abitudini da collegare';
 
   @override
-  String get setGoal => 'Hedef Belirle';
+  String get setGoal => 'Imposta obiettivo';
 
   @override
-  String get swipeGoalsHint => 'Geçiş için kaydır';
+  String get swipeGoalsHint => 'Scorri per cambiare';
 
   @override
   String get notebookTapToOpen => 'Tocca per aprire';

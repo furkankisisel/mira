@@ -1,21 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Widget names -->
-    <string name="widget_live_rhythm_name">Canlı Ritim</string>
-    <string name="widget_finance_name">Bugünün Finansı</string>
-    <string name="widget_mood_name">Duygu Durumu</string>
-    <string name="widget_single_streak_name">Alışkanlık Streak</string>
-    <string name="widget_all_streaks_name">Tüm Streak\'ler</string>
-    
+    <string name="widget_today_habits_name">Today\'s Habits</string>
+    <string name="widget_live_rhythm_name">Live Rhythm</string>
+    <string name="widget_finance_name">Today\'s Finances</string>
+    <string name="widget_mood_name">Mood</string>
+    <string name="widget_single_streak_name">Habit Streak</string>
+    <string name="widget_all_streaks_name">All Streaks</string>
+    <string name="widget_friends_race_name">Friends Race</string>
+
     <!-- Widget descriptions -->
-    <string name="widget_rhythm_description">Canlı ritminizi ve odak alışkanlığınızı gösterir</string>
-    <string name="widget_finance_description">Bugünkü gelir ve giderlerinizi gösterir</string>
-    <string name="widget_mood_description">Bugünkü duygu durumunuzu gösterir</string>
-    <string name="widget_single_streak_description">Seçilen alışkanlığın streak\'ini gösterir</string>
-    <string name="widget_all_streaks_description">Tüm alışkanlıkların streak\'lerini gösterir</string>
-    
+    <string name="widget_today_habits_description">Shows today\'s habits; tick them without opening the app</string>
+    <string name="widget_rhythm_description">Shows your live rhythm and focus habit</string>
+    <string name="widget_finance_description">Shows today\'s income and expenses</string>
+    <string name="widget_mood_description">Record today\'s mood with one tap</string>
+    <string name="widget_single_streak_description">Shows the streak of your focus habit; tap to tick it</string>
+    <string name="widget_all_streaks_description">Shows the streaks of all your habits</string>
+    <string name="widget_friends_race_description">Climb the mountain with your friends</string>
+
     <!-- Common widget strings -->
-    <string name="widget_loading">Yükleniyor...</string>
-    <string name="widget_no_data">Veri yok</string>
-    <string name="widget_tap_to_open">Açmak için dokun</string>
+    <string name="widget_loading">Loading...</string>
+
+    <!-- Texts drawn inside the widgets -->
+    <string name="widget_today">Today</string>
+    <string name="widget_rhythm_default_window">Reflection Time</string>
+    <string name="widget_rhythm_no_focus">No focus habit</string>
+    <string name="widget_rhythm_no_focus_hint">Set a habit as your focus</string>
+    <string name="widget_tap_to_add">Tap to add</string>
+    <plurals name="widget_streak_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <string name="widget_all_streaks_title">My Streaks</string>
+    <string name="widget_all_streaks_empty">No streaks yet</string>
+    <string name="widget_all_streaks_empty_hint">Complete your habits!</string>
+    <string name="widget_all_done">All done 🎉</string>
+    <string name="widget_no_habits">No habits yet</string>
+    <string name="widget_no_habits_today">No habits for today</string>
+    <string name="widget_tick">Complete: %1$s</string>
+    <string name="widget_untick">Undo: %1$s</string>
+    <string name="widget_done">Completed: %1$s</string>
+    <string name="widget_open">Open in the app: %1$s</string>
+    <string name="widget_subtasks">%1$d / %2$d subtasks</string>
+    <string name="widget_minutes">min</string>
+    <string name="widget_rhythm_focus">Focus Time</string>
+    <string name="widget_rhythm_energy">Energy Time</string>
+    <string name="widget_rhythm_light">Light Time</string>
+    <string name="widget_rhythm_next">Next: %1$s · %2$s</string>
+    <string name="widget_mood_question">How are you today?</string>
+    <string name="widget_mood_1">Terrible</string>
+    <string name="widget_mood_2">Bad</string>
+    <string name="widget_mood_3">Neutral</string>
+    <string name="widget_mood_4">Good</string>
+    <string name="widget_mood_5">Excellent</string>
+    <string name="widget_income">Income</string>
+    <string name="widget_expense">Expense</string>
+    <plurals name="widget_race_left">
+        <item quantity="one">%d task to your summit</item>
+        <item quantity="other">%d tasks to your summit</item>
+    </plurals>
+    <string name="widget_race_empty">No room yet</string>
+    <string name="widget_race_empty_hint">Invite friends and climb together</string>
+    <string name="widget_race_no_tasks">Add a task to open the trail</string>
+    <string name="widget_race_rest_day">Rest day today</string>
+    <string name="widget_race_finished">The team made the summit</string>
+    <string name="widget_race_leading">You lead today</string>
+    <string name="widget_race_level">You are level with the next place</string>
+    <string name="widget_race_behind">%1$d XP to reach place %2$d</string>
+    <string name="widget_race_done">You are done, the team is on its way</string>
+    <string name="widget_race_you">you</string>
+    <string name="widget_race_next_room">Next room</string>
 </resources>

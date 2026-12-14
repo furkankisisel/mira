@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/language_manager.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_types.dart';
+import '../../habit/domain/habit_weekdays.dart';
 import '../../habit/domain/subtask_model.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
 
@@ -113,12 +115,8 @@ class RoomHabit {
         return true;
       case 'weekly':
       case 'specificWeekdays':
-        if (selectedWeekdays == null || selectedWeekdays!.isEmpty) {
-          return true;
-        }
-        final int weekdayIndex = date.weekday - 1; // 0=Mon, 6=Sun
-        return selectedWeekdays!.contains(weekdayIndex) ||
-            selectedWeekdays!.contains(date.weekday);
+      case 'FrequencyType.specificWeekdays':
+        return isDueOnWeekday(selectedWeekdays, date);
       case 'monthly':
       case 'specificMonthDays':
         if (selectedMonthDays == null || selectedMonthDays!.isEmpty) {
@@ -214,7 +212,10 @@ class RoomHabit {
         if (endDate != null) 'endDate': endDate,
         if (frequency != null) 'frequency': frequency,
         if (frequencyType != null) 'frequencyType': frequencyType,
-        if (selectedWeekdays != null) 'selectedWeekdays': selectedWeekdays,
+        if (selectedWeekdays != null) ...{
+          'selectedWeekdays': selectedWeekdays,
+          weekdayBaseKey: weekdayBase,
+        },
         if (selectedMonthDays != null) 'selectedMonthDays': selectedMonthDays,
         if (selectedYearDays != null) 'selectedYearDays': selectedYearDays,
         if (periodicDays != null) 'periodicDays': periodicDays,
@@ -231,6 +232,22 @@ class RoomHabit {
         if (rhythmWindow != null) 'rhythmWindow': rhythmWindow!.name,
       };
 
+  /// Firestore data for saving this edited habit over [existing], which keeps
+  /// its dates and creator.
+  Map<String, dynamic> toUpdateJson(RoomHabit? existing) {
+    final data = toJson();
+    if (existing != null) {
+      data['startDate'] = existing.startDate;
+      data['endDate'] = existing.endDate;
+      data['createdBy'] = existing.createdBy;
+      data['createdAt'] = Timestamp.fromDate(existing.createdAt);
+    } else {
+      data.remove('startDate');
+      data.remove('endDate');
+    }
+    return data;
+  }
+
   static RoomHabit fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data()!;
     final isAdv = d['isAdvanced'] as bool? ?? false;
@@ -246,8 +263,14 @@ class RoomHabit {
       type = HabitType.numerical;
     }
 
-    final createdAt =
-        (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+    // Older versions saved createdAt as text when a habit was edited.
+    final storedCreatedAt = d['createdAt'];
+    final createdAt = switch (storedCreatedAt) {
+          Timestamp() => storedCreatedAt.toDate(),
+          String() => DateTime.tryParse(storedCreatedAt),
+          _ => null,
+        } ??
+        DateTime.now();
     final defaultStartDate =
         '${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}-${createdAt.day.toString().padLeft(2, '0')}';
 
@@ -308,10 +331,7 @@ class RoomHabit {
       endDate: d['endDate'] as String?,
       frequency: d['frequency'] as String?,
       frequencyType: d['frequencyType'] as String?,
-      selectedWeekdays: (d['selectedWeekdays'] as List?)
-          ?.whereType<num>()
-          .map((e) => e.toInt())
-          .toList(),
+      selectedWeekdays: weekdaysFromStored(d),
       selectedMonthDays: (d['selectedMonthDays'] as List?)
           ?.whereType<num>()
           .map((e) => e.toInt())
@@ -417,7 +437,9 @@ class RoomHabit {
       startDate: startDate ?? dateStr,
       endDate: endDate,
       scheduledDates: scheduledDates,
-      categoryName: roomName != null ? '👥 $roomName' : '👥 Oda Alışkanlığı',
+      categoryName: roomName != null
+          ? '👥 $roomName'
+          : (LanguageManager.isTr ? '👥 Oda Alışkanlığı' : '👥 Room Habit'),
       numericalTargetType: numericalTargetType,
       timerTargetType: timerTargetType,
       subtasks: displaySubtasks,

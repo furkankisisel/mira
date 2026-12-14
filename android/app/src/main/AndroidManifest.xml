@@ -50,6 +50,12 @@
             android:name="com.google.firebase.messaging.default_notification_color"
             android:resource="@color/notification_color" />
 
+        <!-- Used when a push names no channel, or one this phone does not have.
+             The default of NotificationKind.social. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="mira_sound_social_wood" />
+
         <!-- AdMob App ID -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
@@ -85,6 +91,32 @@
         
         <!-- Home Screen Widgets -->
         
+        <!-- Today's Habits Widget -->
+        <receiver
+            android:name=".widgets.TodayHabitsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_today_habits_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_habits_info" />
+        </receiver>
+
+        <!-- Friends Race Widget -->
+        <receiver
+            android:name=".widgets.FriendsRaceWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_friends_race_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_friends_race_info" />
+        </receiver>
+
         <!-- Live Rhythm Widget -->
         <receiver
             android:name=".widgets.LiveRhythmWidgetReceiver"

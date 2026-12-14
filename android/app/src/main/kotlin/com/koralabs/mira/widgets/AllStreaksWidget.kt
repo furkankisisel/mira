@@ -1,196 +1,136 @@
 package com.koralabs.mira.widgets
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.*
-import androidx.glance.unit.ColorProvider
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.layout.*
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import com.koralabs.mira.MainActivity
-import org.json.JSONArray
+import androidx.glance.text.TextAlign
+import com.koralabs.mira.R
 
-/**
- * All Streaks Widget
- * Shows a list of all habits with their streaks
- */
+/** Running streaks, longest first, each with its last seven days. */
 class AllStreaksWidget : GlanceAppWidget() {
-    
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        
-        provideContent {
-            AllStreaksContent(prefs)
-        }
+        provideContent { widgetScope().Content() }
     }
-    
+
     @Composable
-    private fun AllStreaksContent(prefs: SharedPreferences) {
-        val isDark = prefs.getString("flutter.theme_is_dark", "false") == "true"
-        val primaryColor = prefs.getString("flutter.theme_primary_color", "#5B6B4F") ?: "#5B6B4F"
-        
-        val streaksJson = prefs.getString("flutter.habit_streaks", "[]") ?: "[]"
-        val streaks = parseStreaks(streaksJson)
-        
-        val backgroundColor = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
-        val textColor = if (isDark) Color(0xFFE0E0E0) else Color(0xFF1A1A1A)
-        val secondaryTextColor = if (isDark) Color(0xFF9E9E9E) else Color(0xFF666666)
-        val accentColor = parseColor(primaryColor)
-        val fireColor = Color(0xFFFF5722)
-        
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(backgroundColor)
-                .cornerRadius(16.dp)
-                .padding(16.dp)
-                .clickable(actionStartActivity<MainActivity>())
-        ) {
-            Column(
-                modifier = GlanceModifier.fillMaxSize()
-            ) {
-                // Header
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Vertical.CenterVertically
-                ) {
-                    Text(
-                        text = "🔥",
-                        style = TextStyle(fontSize = 20.sp)
-                    )
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Text(
-                        text = "Streak'lerim",
-                        style = TextStyle(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ColorProvider(textColor)
-                        )
+    private fun WidgetScope.Content() {
+        val running = habits.own.filter { it.streak > 0 }.sortedByDescending { it.streak }
+        val streaks = running.take(7).map { it.streak }
+        val ink = Color(SkyTone.at(hour).ink)
+        WidgetSurface(colors.surface, padding = 0.dp) {
+            Column(modifier = GlanceModifier.fillMaxSize()) {
+                Box {
+                    val banner = if (LocalSize.current.height < 200.dp) 70f else 92f
+                    Picture(banner, streaks, roundBottom = false) {
+                        val ground = 24f
+                        sky(hour, ground)
+                        garden(world, ground, streaks)
+                    }
+                    Label(
+                        string(R.string.widget_all_streaks_title),
+                        20.sp,
+                        ink,
+                        GlanceModifier.padding(start = 16.dp, top = 10.dp),
+                        FontWeight.Bold,
                     )
                 }
-                
-                Spacer(modifier = GlanceModifier.height(12.dp))
-                
-                if (streaks.isNotEmpty()) {
-                    // Show up to 5 habits
-                    streaks.take(5).forEach { habit ->
-                        Row(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            horizontalAlignment = Alignment.Horizontal.Start,
-                            verticalAlignment = Alignment.Vertical.CenterVertically
-                        ) {
-                            Text(
-                                text = habit.emoji,
-                                style = TextStyle(fontSize = 14.sp)
-                            )
-                            Spacer(modifier = GlanceModifier.width(8.dp))
-                            Text(
-                                text = habit.name,
-                                style = TextStyle(
-                                    fontSize = 13.sp,
-                                    color = ColorProvider(textColor)
-                                ),
-                                modifier = GlanceModifier.defaultWeight()
-                            )
-                            Text(
-                                text = "🔥 ${habit.streak}",
-                                style = TextStyle(
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ColorProvider(fireColor)
-                                )
-                            )
-                        }
-                    }
-                    
-                    if (streaks.size > 5) {
-                        Spacer(modifier = GlanceModifier.height(4.dp))
-                        Text(
-                            text = "+${streaks.size - 5} daha",
-                            style = TextStyle(
-                                fontSize = 11.sp,
-                                color = ColorProvider(secondaryTextColor)
-                            )
+                if (running.isEmpty()) {
+                    Column(
+                        modifier = GlanceModifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Label(
+                            string(R.string.widget_all_streaks_empty),
+                            14.sp,
+                            colors.text,
+                            weight = FontWeight.Medium,
+                        )
+                        Label(
+                            string(R.string.widget_all_streaks_empty_hint),
+                            12.sp,
+                            colors.accent,
                         )
                     }
                 } else {
-                    // No streaks
-                    Column(
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.Horizontal.CenterHorizontally
+                    LazyColumn(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .defaultWeight()
+                            .padding(start = 12.dp, top = 6.dp, end = 14.dp),
                     ) {
-                        Text(
-                            text = "Henüz streak yok",
-                            style = TextStyle(
-                                fontSize = 14.sp,
-                                color = ColorProvider(secondaryTextColor)
-                            )
-                        )
-                        Spacer(modifier = GlanceModifier.height(4.dp))
-                        Text(
-                            text = "Alışkanlıklarınızı tamamlayın!",
-                            style = TextStyle(
-                                fontSize = 12.sp,
-                                color = ColorProvider(accentColor)
-                            )
-                        )
+                        items(running, itemId = { it.id.hashCode().toLong() }) { StreakRow(it) }
                     }
                 }
             }
         }
     }
-    
-    private data class HabitStreak(
-        val id: String,
-        val name: String,
-        val emoji: String,
-        val streak: Int
-    )
-    
-    private fun parseStreaks(json: String): List<HabitStreak> {
-        return try {
-            val array = JSONArray(json)
-            val list = mutableListOf<HabitStreak>()
-            for (i in 0 until array.length()) {
-                val obj = array.getJSONObject(i)
-                list.add(
-                    HabitStreak(
-                        id = obj.optString("id", ""),
-                        name = obj.optString("name", ""),
-                        emoji = obj.optString("emoji", "📌"),
-                        streak = obj.optInt("streak", 0)
-                    )
-                )
+
+    @Composable
+    private fun WidgetScope.StreakRow(habit: WidgetHabit) {
+        val color = Color(habit.color)
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EmojiBadge(habit.emoji, colors.tint(color), 30.dp)
+            Spacer(GlanceModifier.width(10.dp))
+            Label(
+                habit.title,
+                14.sp,
+                colors.text,
+                GlanceModifier.defaultWeight(),
+                FontWeight.Medium,
+            )
+            if (LocalSize.current.width >= 240.dp) {
+                // One row, so the seven dots count as one child of the outer row.
+                Row {
+                    habit.week.forEach { done ->
+                        Box(GlanceModifier.size(13.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                R.drawable.widget_circle,
+                                if (done == null) 4.dp else 9.dp,
+                                if (done == true) color else colors.faint,
+                            )
+                        }
+                    }
+                }
             }
-            list
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
-    
-    private fun parseColor(hex: String): Color {
-        return try {
-            val colorInt = android.graphics.Color.parseColor(hex)
-            Color(colorInt)
-        } catch (e: Exception) {
-            Color(0xFF5B6B4F)
+            Label(
+                habit.streak.toString(),
+                16.sp,
+                colors.text,
+                GlanceModifier.width(38.dp),
+                FontWeight.Bold,
+                TextAlign.End,
+            )
         }
     }
 }
 
-class AllStreaksWidgetReceiver : GlanceAppWidgetReceiver() {
+class AllStreaksWidgetReceiver : MiraWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = AllStreaksWidget()
 }

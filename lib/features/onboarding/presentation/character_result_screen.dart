@@ -5,6 +5,7 @@ import '../domain/character_type.dart';
 import '../domain/habit_recommendation.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_types.dart';
+import '../../habit/domain/habit_weekdays.dart';
 import '../../habit/domain/habit_repository.dart';
 import '../../rhythm/presentation/rhythm_teaser_screen.dart';
 
@@ -250,7 +251,7 @@ class _CharacterResultScreenState extends State<CharacterResultScreen> {
             unit: null,
             frequency: 'daily',
             frequencyType: 'daily',
-            selectedWeekdays: const [0, 1, 2, 3, 4, 5, 6],
+            selectedWeekdays: [...everyWeekday],
             currentStreak: 0,
             isCompleted: false,
             progressDate: _dateStr(DateTime.now()),

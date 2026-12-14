@@ -1,4 +1,3 @@
-import 'dart:io' as io;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -17,17 +16,16 @@ import '../../habit/presentation/advanced_habit_wizard_screen.dart';
 import '../../habit/presentation/simple_habit_screen.dart';
 import '../../habit/presentation/advanced_habit_screen.dart';
 import '../../habit/presentation/widgets/habit_card.dart';
-import '../../profile/profile_repository.dart';
-import 'room_stats_card.dart';
 import 'member_profile_screen.dart';
 import '../../../design_system/components/banner_ad_widget.dart';
 import '../../../l10n/app_localizations.dart';
-import 'dart:async';
-import '../../../design_system/components/pressable_scale.dart';
-import '../domain/room_score_model.dart';
-import 'widgets/room_podium_widget.dart';
-import 'widgets/room_overall_leaderboard.dart';
+import 'widgets/room_arena.dart';
+import 'widgets/room_card.dart';
 import 'widgets/room_date_selector_bar.dart';
+import 'widgets/room_game_ui.dart';
+import 'widgets/room_scene.dart';
+import 'widgets/room_today.dart';
+import 'widgets/room_world.dart';
 import 'package:intl/intl.dart';
 
 /// Detail view for a social room — live dashboard + notes.
@@ -40,465 +38,148 @@ class RoomDetailScreen extends StatelessWidget {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
     final isOwner = currentUid == room.ownerId;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (room.emoji != null) ...[
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Text(room.emoji!, style: const TextStyle(fontSize: 18)),
-              ),
-              const SizedBox(width: 10),
-            ],
-            Flexible(
-              child: Text(
-                room.name,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                    letterSpacing: -0.2),
-              ),
-            ),
-          ],
+        title: Text(
+          [room.emoji, room.name].nonNulls.join('  '),
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -.3),
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colorScheme.surfaceContainerHigh,
-                border: Border.all(
-                  color: colorScheme.outlineVariant
-                      .withValues(alpha: isDark ? 0.45 : 0.7),
-                  width: 1.1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                iconSize: 18,
-                tooltip: l10n.inviteCodeTooltip,
-                icon: const Icon(Icons.share_outlined),
-                onPressed: () => _showInviteCode(context),
-              ),
-            ),
+          IconButton(
+            tooltip: l10n.inviteCodeTooltip,
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            onPressed: () => _showInviteCode(context),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colorScheme.surfaceContainerHigh,
-                border: Border.all(
-                  color: colorScheme.outlineVariant
-                      .withValues(alpha: isDark ? 0.45 : 0.7),
-                  width: 1.1,
+          PopupMenuButton<String>(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            onSelected: (v) => _handleMenu(context, v, isOwner),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'code', child: Text(l10n.copyCodeTitle)),
+              PopupMenuItem(
+                value: isOwner ? 'delete' : 'leave',
+                child: Text(
+                  isOwner ? l10n.deleteRoomTitle : l10n.leaveRoomTitle,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
-              child: PopupMenuButton<String>(
-                padding: EdgeInsets.zero,
-                iconSize: 19,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18)),
-                onSelected: (v) => _handleMenu(context, v, isOwner),
-                itemBuilder: (_) => <PopupMenuEntry<String>>[
-                  PopupMenuItem(
-                    value: 'code',
-                    child: ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.copy_rounded),
-                      title: Text(l10n.copyCodeTitle),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                  if (isOwner)
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.delete_outline_rounded,
-                            color: Colors.red),
-                        title: Text(l10n.deleteRoomTitle,
-                            style: const TextStyle(
-                                color: Colors.red,
-                                fontWeight: FontWeight.w600)),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    )
-                  else
-                    PopupMenuItem(
-                      value: 'leave',
-                      child: ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.exit_to_app_rounded,
-                            color: Colors.red),
-                        title: Text(l10n.leaveRoomTitle,
-                            style: const TextStyle(
-                                color: Colors.red,
-                                fontWeight: FontWeight.w600)),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            ],
           ),
         ],
       ),
-      body: RoomBody(roomId: room.id),
-      floatingActionButton: _buildFloatingActionDock(context),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-    );
-  }
-
-  Widget _buildFloatingActionDock(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final l10n = AppLocalizations.of(context);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.7),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-          if (!isDark)
-            const BoxShadow(
-              color: Colors.white,
-              blurRadius: 2,
-              offset: Offset(0, -1),
-            ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. Add Habit / Task Button
-          _DockActionButton(
-            icon: Icons.add_rounded,
-            label: l10n.addHabit,
-            isPrimary: true,
-            accent: cs.primary,
-            isDark: isDark,
-            onTap: () {
-              HapticFeedback.lightImpact();
-              _showAddMenu(context);
-            },
-          ),
-          const SizedBox(width: 8),
-          // 2. Share Note Button
-          _DockActionButton(
-            icon: Icons.edit_note_rounded,
-            label: l10n.shareNoteTitle,
-            isPrimary: false,
-            accent: const Color(0xFF10B981),
-            isDark: isDark,
-            onTap: () {
-              HapticFeedback.lightImpact();
-              _addNote(context);
-            },
-          ),
-        ],
+      body: RoomBody(
+        room: room,
+        onAddHabit: () => _openRoomHabitCreationFlow(context, room.id),
+        onAddNote: () => _addNote(context),
       ),
     );
   }
-
-  void _showAddMenu(BuildContext context) {
-    _openRoomHabitCreationFlow(context, room.id);
-  }
-
 
   void _addNote(BuildContext context) {
     final ctrl = TextEditingController();
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final isTr = l10n.localeName.startsWith('tr');
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 16,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+    showGameSheet<void>(
+      context,
+      title: l10n.shareNoteTitle,
+      subtitle: isTr
+          ? 'Ekibine birkaç güzel söz bırak'
+          : 'Leave a few kind words for your team',
+      children: (ctx) => [
+        TextField(
+          controller: ctrl,
+          decoration: gameField(ctx, l10n.shareNoteHint),
+          minLines: 3,
+          maxLines: 5,
+          maxLength: 500,
+          textCapitalization: TextCapitalization.sentences,
+          autofocus: true,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : Colors.black12,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+        const SizedBox(height: 16),
+        GameButton(
+          label: l10n.shareButton,
+          onTap: () async {
+            final text = ctrl.text.trim();
+            if (text.isEmpty) return;
+            final messenger = ScaffoldMessenger.of(context);
+            var shared = true;
+            try {
+              await RoomService.instance.shareNote(room.id, text);
+            } catch (e) {
+              debugPrint('Share note error: $e');
+              shared = false;
+            }
+            // Keep the sheet and the text when it could not be sent.
+            if (shared && ctx.mounted) Navigator.pop(ctx);
+            messenger.showSnackBar(
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                content: Text(shared
+                    ? l10n.noteSharedSnackbar
+                    : isTr
+                        ? 'Not gönderilemedi. Bağlantını kontrol et.'
+                        : 'The note could not be sent. Check your connection.'),
               ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              l10n.shareNoteTitle,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-                letterSpacing: -0.2,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              isTr
-                  ? 'Odadaki arkadaşlarına motivasyon verici bir not bırak'
-                  : 'Leave an encouraging note for your room members',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.10)
-                      : Colors.black.withValues(alpha: 0.08),
-                  width: 1.2,
-                ),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: TextField(
-                controller: ctrl,
-                decoration: InputDecoration(
-                  hintText: l10n.shareNoteHint,
-                  hintStyle: TextStyle(
-                    fontSize: 14,
-                    color: isDark ? Colors.white38 : Colors.black38,
-                  ),
-                  border: InputBorder.none,
-                ),
-                maxLines: 4,
-                maxLength: 500,
-                textCapitalization: TextCapitalization.sentences,
-                autofocus: true,
-              ),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () async {
-                final text = ctrl.text.trim();
-                if (text.isEmpty) return;
-                try {
-                  await RoomService.instance.shareNote(room.id, text);
-                } catch (e) {
-                  debugPrint('Share note error: $e');
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n.noteSharedSnackbar),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF10B981),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: Text(
-                l10n.shareButton,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ],
+            );
+          },
         ),
-      ),
+      ],
     );
   }
 
   void _showInviteCode(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : Colors.black12,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  room.emoji ?? '👥',
-                  style: const TextStyle(fontSize: 28),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.inviteCodeTooltip,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.shareInviteCodeMessage,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                ),
-                child: SelectableText(
-                  room.inviteCode,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 8,
-                    color: theme.colorScheme.primary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.copy_rounded, size: 18),
-                label: Text(l10n.copyButton),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 50),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  Clipboard.setData(ClipboardData(text: room.inviteCode));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n.inviteCodeCopiedSnackbar),
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+    showGameSheet<void>(
+      context,
+      title: l10n.inviteCodeTooltip,
+      subtitle: l10n.shareInviteCodeMessage,
+      children: (ctx) {
+        final theme = Theme.of(ctx);
+        return [
+          Semantics(
+            label: room.inviteCode,
+            excludeSemantics: true,
+            child: Row(
+              children: [
+                for (final (i, c) in room.inviteCode.characters.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: GamePanel(
+                      radius: 14,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        c,
+                        textAlign: TextAlign.center,
+                        textScaler: TextScaler.noScaling,
+                        style: theme.textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                  );
-                },
-              ),
-            ],
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
-      ),
+          const SizedBox(height: 20),
+          GameButton(
+            icon: Icons.copy_rounded,
+            label: l10n.copyButton,
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: room.inviteCode));
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text(l10n.inviteCodeCopiedSnackbar),
+                ),
+              );
+            },
+          ),
+        ];
+      },
     );
   }
 
@@ -561,762 +242,141 @@ class RoomDetailScreen extends StatelessWidget {
   }
 }
 
-// ─── Floating Action Dock Button ─────────────────────────
-
-class _DockActionButton extends StatefulWidget {
-  const _DockActionButton({
-    required this.icon,
-    required this.label,
-    required this.isPrimary,
-    required this.accent,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool isPrimary;
-  final Color accent;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  @override
-  State<_DockActionButton> createState() => _DockActionButtonState();
-}
-
-class _DockActionButtonState extends State<_DockActionButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-    );
-    _scale = Tween<double>(begin: 1.0, end: 0.94).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = widget.isPrimary
-        ? widget.accent
-        : (widget.isDark
-            ? Colors.white.withValues(alpha: 0.08)
-            : const Color(0xFFF1F5F9));
-    final fg = widget.isPrimary
-        ? Colors.white
-        : Theme.of(context).colorScheme.onSurface;
-
-    return GestureDetector(
-      onTapDown: (_) => _ctrl.forward(),
-      onTapUp: (_) => _ctrl.reverse(),
-      onTapCancel: () => _ctrl.reverse(),
-      onTap: widget.onTap,
-      child: ScaleTransition(
-        scale: _scale,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: widget.isPrimary
-                ? [
-                    BoxShadow(
-                      color: widget.accent.withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(widget.icon, size: 18, color: fg),
-              const SizedBox(width: 6),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  color: fg,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Add Option Card (Modal Bottom Sheet) ─────────────────
-
-class _AddOptionCard extends StatefulWidget {
-  const _AddOptionCard({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  State<_AddOptionCard> createState() => _AddOptionCardState();
-}
-
-class _AddOptionCardState extends State<_AddOptionCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-    );
-    _scale = Tween<double>(begin: 1.0, end: 0.97).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return GestureDetector(
-      onTapDown: (_) => _ctrl.forward(),
-      onTapUp: (_) => _ctrl.reverse(),
-      onTapCancel: () => _ctrl.reverse(),
-      onTap: widget.onTap,
-      child: ScaleTransition(
-        scale: _scale,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.06),
-              width: 1.2,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color:
-                      widget.iconColor.withValues(alpha: isDark ? 0.20 : 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(widget.icon, color: widget.iconColor, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          widget.title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      widget.subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color:
-                    theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                size: 20,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Room Body (single scrollable) ───────────────────────
+// ─── Room Body ────────────────────────────────────────────
 
 class RoomBody extends StatefulWidget {
-  const RoomBody({super.key, required this.roomId});
-  final String roomId;
+  const RoomBody({
+    super.key,
+    required this.room,
+    required this.onAddHabit,
+    required this.onAddNote,
+  });
+  final Room room;
+  final VoidCallback onAddHabit;
+  final VoidCallback onAddNote;
 
   @override
   State<RoomBody> createState() => _RoomBodyState();
 }
 
 class _RoomBodyState extends State<RoomBody> {
-  int _selectedTab =
-      0; // 0: Sıralama & Podyum, 1: Alışkanlıklar & Görevler, 2: Notlar & Akış
+  /// 0 tasks, 1 ranking, 2 wall.
+  int _tab = 0;
+  late DateTime _date = _today();
 
-  List<RoomMember> _members = [];
-  List<RoomHabit> _habits = [];
-  final Map<String, List<MemberProgress>> _progressMap = {};
-  DateTime _selectedDate = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-    DateTime.now().day,
-  );
+  static DateTime _today() => DateUtils.dateOnly(DateTime.now());
 
-  StreamSubscription? _membersSub;
-  StreamSubscription? _habitsSub;
-  final List<StreamSubscription> _progressSubs = [];
-  late final ScrollController _scrollController;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    _initStreams();
-  }
-
-  void _initStreams() {
-    _membersSub =
-        RoomService.instance.streamMembers(widget.roomId).listen((members) {
-      if (mounted) {
-        final changed = _members.length != members.length ||
-            !_members.every((oldM) => members.any((newM) =>
-                newM.uid == oldM.uid &&
-                newM.displayName == oldM.displayName &&
-                newM.avatarUrl == oldM.avatarUrl));
-        _members = members;
-        if (changed) {
-          setState(() {});
-        }
-      }
-    });
-
-    _habitsSub =
-        RoomService.instance.streamRoomHabits(widget.roomId).listen((habits) {
-      if (mounted) {
-        final changed = _habits.length != habits.length ||
-            !_habits.every((oldH) => habits.any((newH) =>
-                newH.id == oldH.id &&
-                newH.title == oldH.title &&
-                newH.targetCount == oldH.targetCount &&
-                newH.color == oldH.color));
-        _habits = habits;
-        if (changed) {
-          setState(() {});
-          _updateProgressSubs(habits);
-        }
-      }
-    });
-  }
-
-  void _updateProgressSubs(List<RoomHabit> habits) {
-    for (final s in _progressSubs) {
-      s.cancel();
-    }
-    _progressSubs.clear();
-
-    for (final h in habits) {
-      final cached = RoomService.instance
-          .getHabitProgressInMemory(widget.roomId, h.id);
-      if (cached.isNotEmpty) {
-        _progressMap[h.id] = cached;
-      }
-      final sub = RoomService.instance
-          .streamHabitProgress(widget.roomId, h.id)
-          .listen((list) {
-        _progressMap[h.id] = list;
-        // Only trigger setState if currently viewing Leaderboard (tab 1), where scores depend on progressMap!
-        if (mounted && _selectedTab == 1) {
-          setState(() {});
-        }
-      });
-      _progressSubs.add(sub);
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    _membersSub?.cancel();
-    _habitsSub?.cancel();
-    for (final s in _progressSubs) {
-      s.cancel();
-    }
-    _progressSubs.clear();
-    super.dispose();
-  }
+  void _openMember(RoomMember member) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MemberProfileScreen(
+            roomId: widget.room.id,
+            member: member,
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final l10n = AppLocalizations.of(context);
-    final isTr = l10n.localeName.startsWith('tr');
+    return RoomTodayBuilder(
+      roomId: widget.room.id,
+      builder: (context, today) {
+        final isTr = Localizations.localeOf(context).languageCode == 'tr';
+        final myUid = FirebaseAuth.instance.currentUser?.uid;
+        final world = RoomWorld.of(widget.room);
+        final habits =
+            today.allHabits.where((h) => h.isScheduledForDate(_date)).toList();
 
-    final scores = RoomMemberScore.computeScores(
-      members: _members,
-      habits: _habits,
-      habitProgressMap: _progressMap,
-    );
-
-    final habitsForDate = _habits
-        .where((h) => h.isScheduledForDate(_selectedDate))
-        .toList();
-
-    return SingleChildScrollView(
-      controller: _scrollController,
-      padding: const EdgeInsets.only(bottom: 110),
-      physics: const ClampingScrollPhysics(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Nudge banner
-          _NudgeBanner(roomId: widget.roomId),
-
-          // Members bar
-          _MembersBar(roomId: widget.roomId),
-
-          // Segmented Tabs
-          _buildSegmentedTabs(isDark, isTr),
-          const SizedBox(height: 6),
-
-          // Tab Content
-          if (_selectedTab == 0) ...[
-            // ── Tab 0: Alışkanlıklar & İlerleme ──
-            RoomDateSelectorBar(
-              selectedDate: _selectedDate,
-              onDateSelected: (newDate) {
-                setState(() {
-                  _selectedDate = DateTime(
-                    newDate.year,
-                    newDate.month,
-                    newDate.day,
-                  );
-                });
-              },
-            ),
-            RoomStatsCard(roomId: widget.roomId, habits: habitsForDate),
-            const _AdBanner(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-              child: Row(
-                children: [
-                  Text(
-                    isTr ? 'Oda Alışkanlıkları' : 'Room Habits',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color:
-                          theme.colorScheme.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${habitsForDate.length} ${isTr ? "hedef" : "goals"}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _HabitsDashboard(
-              roomId: widget.roomId,
-              roomMembers: _members,
-              habits: habitsForDate,
-              allRoomHabitsCount: _habits.length,
-              selectedDate: _selectedDate,
-              onResetToToday: () {
-                setState(() {
-                  final now = DateTime.now();
-                  _selectedDate = DateTime(now.year, now.month, now.day);
-                });
-              },
-            ),
-          ] else if (_selectedTab == 1) ...[
-            // ── Tab 1: Sıralama & Podyum ──
-            RoomPodiumWidget(
-              scores: scores,
-              roomId: widget.roomId,
-              isDark: isDark,
-              isTr: isTr,
-            ),
-            RoomOverallLeaderboard(
-              scores: scores,
-              roomId: widget.roomId,
-              isDark: isDark,
-              isTr: isTr,
-            ),
-          ] else ...[
-            // ── Tab 2: Notlar & Paylaşımlar ──
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text(
-                l10n.notesSection,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ),
-            _NotesFeed(roomId: widget.roomId),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSegmentedTabs(bool isDark, bool isTr) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-      padding: const EdgeInsets.all(3.5),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : Colors.black.withValues(alpha: 0.04),
-        ),
-      ),
-      child: Row(
-        children: [
-          _buildTabPill(
-            index: 0,
-            icon: Icons.track_changes_rounded,
-            label: l10n.habits,
-            activeColor: const Color(0xFF0284C7),
-            isDark: isDark,
-          ),
-          _buildTabPill(
-            index: 1,
-            icon: Icons.emoji_events_rounded,
-            label: isTr ? 'Sıralama' : 'Leaderboard',
-            activeColor: const Color(0xFFF59E0B),
-            isDark: isDark,
-          ),
-          _buildTabPill(
-            index: 2,
-            icon: Icons.forum_rounded,
-            label: isTr ? 'Notlar' : 'Notes',
-            activeColor: const Color(0xFF10B981),
-            isDark: isDark,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTabPill({
-    required int index,
-    required IconData icon,
-    required String label,
-    required Color activeColor,
-    required bool isDark,
-  }) {
-    final isSelected = _selectedTab == index;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Expanded(
-      child: PressableScale(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _selectedTab = index);
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colorScheme.surfaceContainerHighest
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            border: isSelected
-                ? Border.all(
-                    color: activeColor.withValues(alpha: isDark ? 0.35 : 0.20),
-                    width: 1,
-                  )
-                : null,
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.25 : 0.06,
-                      ),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 15,
-                color: isSelected
-                    ? activeColor
-                    : (isDark ? Colors.white38 : Colors.black38),
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    letterSpacing: -0.2,
-                    color: isSelected
-                        ? colorScheme.onSurface
-                        : (isDark ? Colors.white54 : Colors.black54),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Members Bar ──────────────────────────────────────────
-
-class _MembersBar extends StatelessWidget {
-  const _MembersBar({required this.roomId});
-  final String roomId;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final l10n = AppLocalizations.of(context);
-    final isTr = l10n.localeName.startsWith('tr');
-
-    return StreamBuilder<List<RoomMember>>(
-      stream: RoomService.instance.streamMembers(roomId),
-      builder: (context, snap) {
-        final members = snap.data ?? [];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Stack(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.people_alt_rounded,
-                    size: 15,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n.roomMembersLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurface,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${members.length}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 64,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: members.length,
-                separatorBuilder: (context, _) => const SizedBox(width: 10),
-                itemBuilder: (context, index) {
-                  final m = members[index];
-                  final isMe = m.uid == FirebaseAuth.instance.currentUser?.uid;
-                  return GestureDetector(
-                    onTap: () => _openMemberProfile(context, m),
-                    child: ListenableBuilder(
-                      listenable: ProfileRepository.instance,
-                      builder: (context, _) {
-                        final profile = ProfileRepository.instance;
-                        final name = isMe
-                            ? (profile.name.isNotEmpty
-                                ? profile.name
-                                : m.displayName)
-                            : m.displayName;
-
-                        ImageProvider? avatar;
-                        if (isMe) {
-                          if (profile.avatarPath != null &&
-                              profile.avatarPath!.isNotEmpty) {
-                            avatar = FileImage(io.File(profile.avatarPath!));
-                          } else if (profile.avatarUrl != null &&
-                              profile.avatarUrl!.isNotEmpty) {
-                            avatar = NetworkImage(profile.avatarUrl!);
-                          }
-                        } else if (m.avatarUrl != null) {
-                          avatar = NetworkImage(m.avatarUrl!);
-                        }
-
-                        return SizedBox(
-                          width: 52,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Hero(
-                                tag: 'member_avatar_${m.uid}',
-                                child: Container(
-                                  padding: const EdgeInsets.all(1.5),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: isMe
-                                          ? theme.colorScheme.primary
-                                          : theme.colorScheme.outlineVariant
-                                              .withValues(alpha: 0.35),
-                                      width: isMe ? 1.8 : 1.1,
-                                    ),
-                                  ),
-                                  child: CircleAvatar(
-                                    radius: 17,
-                                    backgroundColor: avatar == null
-                                        ? theme.colorScheme.primaryContainer
-                                        : null,
-                                    backgroundImage: avatar,
-                                    child: avatar == null
-                                        ? Text(
-                                            name.isNotEmpty
-                                                ? name[0].toUpperCase()
-                                                : '?',
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.bold,
-                                              color: theme
-                                                  .colorScheme.onPrimaryContainer,
-                                            ),
-                                          )
-                                        : null,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                isMe ? (isTr ? 'Sen' : 'You') : name,
-                                style: TextStyle(
-                                  fontWeight:
-                                      isMe ? FontWeight.w800 : FontWeight.w600,
-                                  fontSize: 10,
-                                  color: isMe
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.onSurfaceVariant,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
+            ListView(
+              padding: const EdgeInsets.only(bottom: 120),
+              children: [
+                _NudgeBanner(roomId: widget.room.id),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: GamePanel(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 230,
+                          child: RoomScene(
+                            world: world,
+                            today: today,
+                            myUid: myUid,
+                            onMember: _openMember,
                           ),
-                        );
-                      },
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                          child: TeamProgress(
+                            today: today,
+                            color: world.accent,
+                            label: roomStatus(today, myUid, isTr),
+                          ),
+                        ),
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+                GameTabs(
+                  labels: isTr
+                      ? const ['Görevler', 'Sıralama', 'Duvar']
+                      : const ['Tasks', 'Ranking', 'Wall'],
+                  selected: _tab,
+                  onSelected: (i) => setState(() => _tab = i),
+                ),
+                if (_tab == 0) ...[
+                  RoomDateSelectorBar(
+                    selectedDate: _date,
+                    onDateSelected: (d) =>
+                        setState(() => _date = DateUtils.dateOnly(d)),
+                  ),
+                  if (!today.loading)
+                    _HabitsDashboard(
+                      roomId: widget.room.id,
+                      roomMembers: today.members,
+                      habits: habits,
+                      allRoomHabitsCount: today.allHabits.length,
+                      selectedDate: _date,
+                      onResetToToday: () => setState(() => _date = _today()),
+                    ),
+                  const _AdBanner(),
+                ] else if (_tab == 1)
+                  RoomArena(
+                    roomId: widget.room.id,
+                    scores: today.scores,
+                    world: world,
+                    myUid: myUid,
+                    onMember: (uid) => _openMember(
+                        today.members.firstWhere((m) => m.uid == uid)),
+                  )
+                else
+                  _NotesFeed(roomId: widget.room.id),
+              ],
             ),
+            if (_tab == 2 || (_tab == 0 && today.allHabits.isNotEmpty))
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                child: Center(
+                  child: GameButton(
+                    expand: false,
+                    icon: _tab == 0 ? Icons.add_rounded : Icons.edit_rounded,
+                    label: _tab == 0
+                        ? (isTr ? 'Görev ekle' : 'Add task')
+                        : (isTr ? 'Not yaz' : 'Write a note'),
+                    onTap: _tab == 0 ? widget.onAddHabit : widget.onAddNote,
+                  ),
+                ),
+              ),
           ],
         );
       },
     );
   }
-
-  void _openMemberProfile(BuildContext context, RoomMember member) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => MemberProfileScreen(
-          roomId: roomId,
-          member: member,
-        ),
-      ),
-    );
-  }
 }
-
-// ─── Habits Dashboard ─────────────────────────────────────
 
 // ─── Habits Dashboard ─────────────────────────────────────
 
@@ -1339,225 +399,50 @@ class _HabitsDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toString();
+    final isTr = locale.startsWith('tr');
+    if (allRoomHabitsCount == 0) {
+      return GameNotice(
+        title: isTr ? 'Henüz görev yok' : 'No tasks yet',
+        message: isTr
+            ? 'Bir alışkanlık ekle. Herkes onu tamamladıkça zirveye yaklaşır.'
+            : 'Add a habit. Everyone climbs as they complete it.',
+        action: GameButton(
+          icon: Icons.add_rounded,
+          label: isTr ? 'Görev ekle' : 'Add task',
+          onTap: () => _openRoomHabitCreationFlow(context, roomId),
+        ),
+      );
+    }
     if (habits.isEmpty) {
-      if (allRoomHabitsCount == 0) {
-        return _EmptyHabits(roomId: roomId);
-      }
-      return _EmptyHabitsForDate(
-        roomId: roomId,
-        selectedDate: selectedDate,
-        onResetToToday: onResetToToday,
+      final day = DateFormat.MMMMd(locale).format(selectedDate);
+      final isToday = DateUtils.isSameDay(selectedDate, DateTime.now());
+      return GameNotice(
+        title: isTr ? '$day için görev yok' : 'No tasks on $day',
+        message: isTr
+            ? 'Diğer günlere tarih çubuğundan bakabilirsin.'
+            : 'Use the date bar to see other days.',
+        action: isToday
+            ? null
+            : GameButton(
+                quiet: true,
+                label: isTr ? 'Bugüne dön' : 'Back to today',
+                onTap: onResetToToday,
+              ),
       );
     }
     return Column(
-      children: habits
-          .map((h) => _InteractiveRoomHabitCard(
-                key: ValueKey(
-                    'room_habit_${h.id}_${selectedDate.year}_${selectedDate.month}_${selectedDate.day}'),
-                roomId: roomId,
-                habit: h,
-                roomMembers: roomMembers,
-                selectedDate: selectedDate,
-              ))
-          .toList(),
-    );
-  }
-}
-
-class _EmptyHabitsForDate extends StatelessWidget {
-  const _EmptyHabitsForDate({
-    required this.roomId,
-    required this.selectedDate,
-    required this.onResetToToday,
-  });
-
-  final String roomId;
-  final DateTime selectedDate;
-  final VoidCallback onResetToToday;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final targetDay =
-        DateTime(selectedDate.year, selectedDate.month, selectedDate.day);
-    final isFuture = targetDay.isAfter(today);
-
-    final locale = Localizations.localeOf(context).toString();
-    final isTr = locale.startsWith('tr');
-    final dateStr = DateFormat.MMMMd(locale).format(selectedDate);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 26),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.06),
-            width: 1.2,
+      children: [
+        for (final h in habits)
+          _InteractiveRoomHabitCard(
+            key: ValueKey(
+                'room_habit_${h.id}_${selectedDate.year}_${selectedDate.month}_${selectedDate.day}'),
+            roomId: roomId,
+            habit: h,
+            roomMembers: roomMembers,
+            selectedDate: selectedDate,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: isFuture
-                    ? const Color(0xFFF59E0B).withValues(alpha: 0.12)
-                    : theme.colorScheme.primary.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isFuture
-                    ? Icons.event_available_rounded
-                    : Icons.calendar_today_rounded,
-                size: 26,
-                color: isFuture
-                    ? const Color(0xFFF59E0B)
-                    : theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              isTr ? 'Bu Tarihte Hedef Yok' : 'No Habits on this Date',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isTr
-                  ? '$dateStr tarihinde odada planlanmış aktif bir alışkanlık veya görev bulunmuyor.'
-                  : 'No active habits scheduled for $dateStr in this room.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontSize: 12.5,
-                height: 1.4,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: onResetToToday,
-              icon: const Icon(Icons.today_rounded, size: 17),
-              label: Text(isTr ? 'Bugüne Dön' : 'Back to Today'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyHabits extends StatelessWidget {
-  const _EmptyHabits({required this.roomId});
-  final String roomId;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final l10n = AppLocalizations.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.06),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.track_changes_rounded,
-                size: 30,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              l10n.noHabitsInRoom,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.addHabitToRoomPrompt,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontSize: 12.5,
-                height: 1.4,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
-            ElevatedButton.icon(
-              onPressed: () => _openRoomHabitCreationFlow(context, roomId),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(l10n.addHabit),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }
@@ -1862,10 +747,6 @@ class _InteractiveRoomHabitCardState extends State<_InteractiveRoomHabitCard> {
         ? '${isTr ? "Hedef" : "Target"}: ${widget.habit.targetCount} ${widget.habit.unit ?? ""} • $completedCount/$totalMembers ${isTr ? "üye" : "members"}'
         : l10n.membersCompletedStatus(completedCount, totalMembers);
 
-    final completedMembers = widget.roomMembers
-        .where((m) => completedUids.contains(m.uid))
-        .toList();
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1888,7 +769,7 @@ class _InteractiveRoomHabitCardState extends State<_InteractiveRoomHabitCard> {
           numericalTargetType: widget.habit.numericalTargetType,
           timerTargetType: widget.habit.timerTargetType,
           unit: widget.habit.unit,
-          categoryName: isTr ? 'Sosyal Hedef' : 'Social Goal',
+          categoryName: isTr ? 'Oda görevi' : 'Room task',
           readOnly: _isFuture,
           subtasks: widget.habit.subtasks.map((s) {
             final isDone = completedSubtaskIds.contains(s.id);
@@ -1958,14 +839,9 @@ class _InteractiveRoomHabitCardState extends State<_InteractiveRoomHabitCard> {
           onDelete: isCreator ? _confirmDelete : null,
         ),
 
-        // Attached Social Progress & Member breakdown footer
         _buildSocialProgressFooter(
           theme: theme,
-          isDark: isDark,
-          habitColor: habitColor,
-          completedMembers: completedMembers,
           completedUids: completedUids,
-          totalMembers: totalMembers,
           isCreator: isCreator,
           memberValues: memberValues,
         ),
@@ -1973,305 +849,215 @@ class _InteractiveRoomHabitCardState extends State<_InteractiveRoomHabitCard> {
     );
   }
 
+  /// Who is done at a glance; opens into one line per member.
   Widget _buildSocialProgressFooter({
     required ThemeData theme,
-    required bool isDark,
-    required Color habitColor,
-    required List<RoomMember> completedMembers,
     required Set<String> completedUids,
-    required int totalMembers,
     required bool isCreator,
     required Map<String, int> memberValues,
   }) {
     final l10n = AppLocalizations.of(context);
     final isTr = l10n.localeName.startsWith('tr');
-    final completedCount = completedMembers.length;
+    final cs = theme.colorScheme;
+    final myUid = FirebaseAuth.instance.currentUser?.uid;
+    final members = [
+      ...widget.roomMembers.where((m) => completedUids.contains(m.uid)),
+      ...widget.roomMembers.where((m) => !completedUids.contains(m.uid)),
+    ];
+    final doneCount =
+        members.where((m) => completedUids.contains(m.uid)).length;
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.05),
-          width: 1,
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
       child: Column(
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             onTap: () {
               HapticFeedback.selectionClick();
               setState(() => _isExpanded = !_isExpanded);
             },
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.people_alt_rounded,
-                    size: 15,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
+                  for (final m in members.take(5))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Opacity(
+                        opacity: completedUids.contains(m.uid) ? 1 : .35,
+                        child: RoomAvatar(
+                          uid: m.uid,
+                          name: m.displayName,
+                          url: m.avatarUrl,
+                          size: 24,
+                          isMe: m.uid == myUid,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      l10n.membersCompletedStatus(
-                          completedCount, totalMembers),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      l10n.membersCompletedStatus(doneCount, members.length),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.5, color: cs.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  // Avatar stack of completed members
-                  if (completedMembers.isNotEmpty)
-                    SizedBox(
-                      height: 22,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ...completedMembers.take(2).map((m) {
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 3),
-                              child: CircleAvatar(
-                                radius: 10,
-                                backgroundImage: m.avatarUrl != null
-                                    ? NetworkImage(m.avatarUrl!)
-                                    : null,
-                                backgroundColor:
-                                    habitColor.withValues(alpha: 0.3),
-                                child: m.avatarUrl == null
-                                    ? Text(
-                                        m.displayName.isNotEmpty
-                                            ? m.displayName[0].toUpperCase()
-                                            : '?',
-                                        style: const TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold),
-                                      )
-                                    : null,
-                              ),
-                            );
-                          }),
-                          if (completedMembers.length > 2)
-                            Text(
-                              '+${completedMembers.length - 2}',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
+                  if (_isToday)
+                    Text(
+                      '50 XP',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: completedUids.contains(myUid)
+                            ? cs.primary
+                            : cs.onSurfaceVariant,
                       ),
                     ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    _isExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
+                  AnimatedRotation(
+                    turns: _isExpanded ? .5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 20, color: cs.onSurfaceVariant),
                   ),
-                  if (isCreator) ...[
-                    const SizedBox(width: 2),
+                  if (isCreator)
                     PopupMenuButton<String>(
-                      icon: Icon(
-                        Icons.more_vert,
-                        size: 16,
-                        color: theme.colorScheme.onSurfaceVariant
-                            .withValues(alpha: 0.7),
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 28, minHeight: 28),
-                      tooltip:
-                          isTr ? 'Alışkanlık İşlemleri' : 'Habit Actions',
-                      onSelected: (val) {
-                        if (val == 'edit') {
-                          _openEditSheet();
-                        } else if (val == 'delete') {
-                          _confirmDelete();
-                        }
-                      },
+                      icon: Icon(Icons.more_vert_rounded,
+                          size: 20, color: cs.onSurfaceVariant),
+                      tooltip: isTr ? 'Görev işlemleri' : 'Task actions',
+                      onSelected: (val) =>
+                          val == 'edit' ? _openEditSheet() : _confirmDelete(),
                       itemBuilder: (_) => [
                         PopupMenuItem(
-                          value: 'edit',
-                          child: ListTile(
-                            dense: true,
-                            leading:
-                                const Icon(Icons.edit_outlined, size: 18),
-                            title: Text(l10n.editButton),
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                        ),
+                            value: 'edit', child: Text(l10n.editButton)),
                         PopupMenuItem(
                           value: 'delete',
-                          child: ListTile(
-                            dense: true,
-                            leading: const Icon(Icons.delete_outline,
-                                size: 18, color: Colors.red),
-                            title: Text(
-                                isTr ? 'Herkes İçin Sil' : 'Delete for Everyone',
-                                style: const TextStyle(color: Colors.red)),
-                            contentPadding: EdgeInsets.zero,
+                          child: Text(
+                            isTr ? 'Herkes için sil' : 'Delete for everyone',
+                            style: TextStyle(color: cs.error),
                           ),
                         ),
                       ],
-                    ),
-                  ],
+                    )
+                  else
+                    const SizedBox(height: 40, width: 6),
                 ],
               ),
             ),
           ),
-
-          // Expanded Member Breakdown
-          if (_isExpanded)
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: Column(
-                children: widget.roomMembers.map((member) {
-                  final isDone = completedUids.contains(member.uid);
-                  final currentUid =
-                      FirebaseAuth.instance.currentUser?.uid;
-                  final isMe = member.uid == currentUid;
-                  final memberVal = memberValues[member.uid] ?? 0;
-
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !_isExpanded
+                ? const SizedBox(width: double.infinity)
+                : GamePanel(
+                    radius: 18,
+                    padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                    child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 12,
-                          backgroundImage: member.avatarUrl != null
-                              ? NetworkImage(member.avatarUrl!)
-                              : null,
-                          backgroundColor:
-                              habitColor.withValues(alpha: 0.2),
-                          child: member.avatarUrl == null
-                              ? Text(
-                                  member.displayName.isNotEmpty
-                                      ? member.displayName[0].toUpperCase()
-                                      : '?',
-                                  style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold),
-                                )
-                              : null,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            isMe
-                                ? '${member.displayName} (${isTr ? "Sen" : "You"})'
-                                : member.displayName,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isMe
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                            ),
-                            overflow: TextOverflow.ellipsis,
+                        for (final m in members)
+                          _memberLine(
+                            theme,
+                            isTr,
+                            m,
+                            isMe: m.uid == myUid,
+                            isDone: completedUids.contains(m.uid),
+                            value: memberValues[m.uid] ?? 0,
                           ),
-                        ),
-                        if (isDone)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              isTr ? 'Tamamladı ✅' : 'Completed ✅',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF10B981),
-                              ),
-                            ),
-                          )
-                        else ...[
-                          Flexible(
-                            child: Text(
-                              _isFuture
-                                  ? (isTr ? 'Bekliyor' : 'Upcoming')
-                                  : (widget.habit.isNumerical && memberVal > 0
-                                      ? '$memberVal / ${widget.habit.targetCount}'
-                                      : (isTr ? 'Tamamlamadı' : 'Incomplete')),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.7),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (!isMe && !_isFuture) ...[
-                            const SizedBox(width: 6),
-                            PressableScale(
-                              onTap: () async {
-                                HapticFeedback.lightImpact();
-                                await RoomService.instance.sendNudge(
-                                  roomId: widget.roomId,
-                                  toUid: member.uid,
-                                  toName: member.displayName,
-                                );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(isTr
-                                          ? '${member.displayName} dürtüldü! ⚡'
-                                          : '${member.displayName} nudged! ⚡'),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                                }
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFF6B35)
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.bolt_rounded,
-                                        size: 12, color: Color(0xFFFF6B35)),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      isTr ? 'Dürt' : 'Nudge',
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        color: Color(0xFFFF6B35),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
                       ],
                     ),
-                  );
-                }).toList(),
-              ),
-            ),
+                  ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _memberLine(
+    ThemeData theme,
+    bool isTr,
+    RoomMember member, {
+    required bool isMe,
+    required bool isDone,
+    required int value,
+  }) {
+    final cs = theme.colorScheme;
+    final status = isDone
+        ? (isTr ? 'Tamam' : 'Done')
+        : _isFuture
+            ? ''
+            : widget.habit.isNumerical && value > 0
+                ? '$value / ${widget.habit.targetCount}'
+                : !_isToday
+                    ? (isTr ? 'Yapılmadı' : 'Missed')
+                    : (isTr ? 'Yolda' : 'On the way');
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          RoomAvatar(
+            uid: member.uid,
+            name: member.displayName,
+            url: member.avatarUrl,
+            size: 28,
+            isMe: isMe,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              isMe
+                  ? '${member.displayName} (${isTr ? 'sen' : 'you'})'
+                  : member.displayName,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: isMe ? FontWeight.w700 : FontWeight.w500),
+            ),
+          ),
+          if (isDone) ...[
+            Icon(Icons.check_rounded, size: 17, color: cs.primary),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            status,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 13,
+              fontWeight: isDone ? FontWeight.w600 : FontWeight.w400,
+              color: isDone ? cs.primary : cs.onSurfaceVariant,
+            ),
+          ),
+          if (!isMe && !isDone && !_isFuture)
+            TextButton(
+              onPressed: () => _nudge(member, isTr),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: Text(isTr ? 'Dürt' : 'Nudge'),
+            )
+          else
+            const SizedBox(width: 10),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _nudge(RoomMember member, bool isTr) async {
+    HapticFeedback.lightImpact();
+    await RoomService.instance.sendNudge(
+      roomId: widget.roomId,
+      toUid: member.uid,
+      toName: member.displayName,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(isTr
+            ? '${member.displayName} dürtüldü'
+            : '${member.displayName} was nudged'),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -2280,188 +1066,30 @@ class _InteractiveRoomHabitCardState extends State<_InteractiveRoomHabitCard> {
 // ─── Room Habit Creation Flow ─────────────────────────
 
 Future<void> _openRoomHabitCreationFlow(BuildContext context, String roomId) async {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
   final l10n = AppLocalizations.of(context);
-  final isTr = Localizations.localeOf(context).toString().startsWith('tr');
+  final isTr = Localizations.localeOf(context).languageCode == 'tr';
 
-  final habitType = await showModalBottomSheet<String>(
-    context: context,
-    backgroundColor: theme.colorScheme.surfaceContainerHigh,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurfaceVariant
-                      .withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isTr ? 'Oda Alışkanlığı Oluştur' : 'Create Room Habit',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isTr
-                  ? 'Tüm oda üyeleri bu alışkanlığı takip edecek.'
-                  : 'All room members will track this habit.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            // Simple habit option
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => Navigator.pop(ctx, 'simple'),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.black.withValues(alpha: 0.03),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant
-                          .withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1)
-                              .withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check_circle_outline_rounded,
-                          color: Color(0xFF6366F1),
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.simpleHabitTitle,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              l10n.simpleHabitSubtitle,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Advanced habit option
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => Navigator.pop(ctx, 'advanced'),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.05)
-                        : Colors.black.withValues(alpha: 0.03),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant
-                          .withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF8B5CF6)
-                              .withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.auto_graph_rounded,
-                          color: Color(0xFF8B5CF6),
-                          size: 24,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.advancedHabit,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              l10n.advancedHabitSubtitle,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-        ),
+  final habitType = await showGameSheet<String>(
+    context,
+    title: isTr ? 'Ekip görevi ekle' : 'Add a team task',
+    subtitle: isTr
+        ? 'Odadaki herkes bu alışkanlığı takip eder.'
+        : 'Everyone in the room tracks this habit.',
+    children: (ctx) => [
+      GameTile(
+        icon: Icons.check_circle_outline_rounded,
+        title: l10n.simpleHabitTitle,
+        subtitle: l10n.simpleHabitSubtitle,
+        onTap: () => Navigator.pop(ctx, 'simple'),
       ),
-    ),
+      const SizedBox(height: 10),
+      GameTile(
+        icon: Icons.tune_rounded,
+        title: l10n.advancedHabit,
+        subtitle: l10n.advancedHabitSubtitle,
+        onTap: () => Navigator.pop(ctx, 'advanced'),
+      ),
+    ],
   );
 
   if (habitType == null || !context.mounted) return;
@@ -2529,87 +1157,52 @@ class _NudgeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [
-                  const Color(0xFFFF6B35).withOpacity(0.15),
-                  const Color(0xFFFFB800).withOpacity(0.08),
-                ]
-              : [
-                  const Color(0xFFFF6B35).withOpacity(0.08),
-                  const Color(0xFFFFB800).withOpacity(0.04),
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: GamePanel(
+        radius: 18,
+        padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+        child: Row(
+          children: [
+            RoomAvatar(
+              uid: nudge.fromUid,
+              name: nudge.fromName,
+              url: nudge.fromAvatarUrl,
+              size: 34,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isTr
+                        ? '${nudge.fromName} seni dürttü'
+                        : '${nudge.fromName} nudged you',
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    nudge.message,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurfaceVariant),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFFF6B35).withOpacity(0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Avatar
-          if (nudge.fromAvatarUrl != null)
-            CircleAvatar(
-              radius: 16,
-              backgroundImage: NetworkImage(nudge.fromAvatarUrl!),
-            )
-          else
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: const Color(0xFFFF6B35).withOpacity(0.15),
-              child: Text(
-                nudge.fromName.isNotEmpty
-                    ? nudge.fromName[0].toUpperCase()
-                    : '?',
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFFF6B35)),
               ),
             ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppLocalizations.of(context)
-                      .nudgeNotification(nudge.fromName),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFFFF6B35),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  nudge.message,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontSize: 12,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+              icon: Icon(Icons.close_rounded,
+                  size: 20, color: theme.colorScheme.onSurfaceVariant),
+              onPressed: () =>
+                  RoomService.instance.markNudgeRead(roomId, nudge.id),
             ),
-          ),
-          IconButton(
-            icon: Icon(Icons.close,
-                size: 16,
-                color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5)),
-            onPressed: () {
-              RoomService.instance.markNudgeRead(roomId, nudge.id);
-            },
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -2617,29 +1210,37 @@ class _NudgeCard extends StatelessWidget {
 
 // ─── Notes Feed ───────────────────────────────────────────
 
-class _NotesFeed extends StatelessWidget {
+class _NotesFeed extends StatefulWidget {
   const _NotesFeed({required this.roomId});
   final String roomId;
 
   @override
+  State<_NotesFeed> createState() => _NotesFeedState();
+}
+
+class _NotesFeedState extends State<_NotesFeed> {
+  late final _posts = RoomService.instance.streamPosts(widget.roomId);
+
+  @override
   Widget build(BuildContext context) {
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
     return StreamBuilder<List<RoomPost>>(
-      stream: RoomService.instance.streamPosts(roomId),
+      stream: _posts,
       builder: (context, snap) {
-        final posts = snap.data ?? [];
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const SizedBox(height: 120);
+        }
+        final posts = snap.data ?? const <RoomPost>[];
         if (posts.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 8),
-            child: Text(
-              AppLocalizations.of(context).noNotesYet,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
+          return GameNotice(
+            title: isTr ? 'Duvar henüz boş' : 'The wall is empty',
+            message: isTr
+                ? 'İlk notu sen yaz, ekibin burada görsün.'
+                : 'Write the first note for your team.',
           );
         }
         return Column(
-          children: posts.map((p) => _NoteCard(post: p)).toList(),
+          children: [for (final p in posts) _NoteCard(post: p)],
         );
       },
     );
@@ -2653,110 +1254,64 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    final cs = theme.colorScheme;
+    final isMine = post.authorUid == FirebaseAuth.instance.currentUser?.uid;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.05),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-          if (!isDark)
-            const BoxShadow(
-              color: Colors.white,
-              blurRadius: 2,
-              offset: Offset(0, -1),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: GamePanel(
+        radius: 20,
+        padding: EdgeInsets.fromLTRB(14, 14, isMine ? 4 : 14, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            RoomAvatar(
+              uid: post.authorUid,
+              name: post.authorName,
+              url: post.authorAvatarUrl,
+              size: 36,
+              isMe: isMine,
             ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (post.authorAvatarUrl != null)
-            CircleAvatar(
-              radius: 16,
-              backgroundImage: NetworkImage(post.authorAvatarUrl!),
-            )
-          else
-            CircleAvatar(
-              radius: 16,
-              backgroundColor:
-                  theme.colorScheme.primary.withValues(alpha: 0.15),
-              child: Text(
-                post.authorName.isNotEmpty
-                    ? post.authorName[0].toUpperCase()
-                    : '?',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      post.authorName,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          post.authorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      _timeAgo(context, post.createdAt),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 11,
+                      const SizedBox(width: 8),
+                      Text(
+                        _timeAgo(context, post.createdAt),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12.5, color: cs.onSurfaceVariant),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  post.content,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    height: 1.35,
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (post.authorUid == currentUid) ...[
-            const SizedBox(width: 4),
-            IconButton(
-              icon: Icon(
-                Icons.close,
-                size: 15,
-                color:
-                    theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  const SizedBox(height: 4),
+                  Text(post.content,
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.4)),
+                ],
               ),
-              onPressed: () async {
-                await RoomService.instance.deletePost(post.roomId, post.id);
-              },
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
             ),
+            if (isMine)
+              IconButton(
+                tooltip: AppLocalizations.of(context).deleteButton,
+                icon: Icon(Icons.close_rounded,
+                    size: 20, color: cs.onSurfaceVariant),
+                onPressed: () =>
+                    RoomService.instance.deletePost(post.roomId, post.id),
+              ),
           ],
-        ],
+        ),
       ),
     );
   }

@@ -221,37 +221,32 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                     _FeatureTile(
                       icon: Icons.add_task_outlined,
                       title: l10n.featureAdvancedHabits,
-                      description: l10n.detailedCharts,
+                      description: l10n.featureAdvancedHabitsDesc,
                     ),
                     _FeatureTile(
                       icon: Icons.visibility_outlined,
                       title: l10n.featureVisionCreation,
-                      description: l10n.backupToDrive,
+                      description: l10n.featureVisionCreationDesc,
                     ),
                     _FeatureTile(
                       icon: Icons.account_balance_wallet_outlined,
                       title: l10n.featureAdvancedFinance,
-                      description: l10n.uninterruptedUsage,
+                      description: l10n.featureAdvancedFinanceDesc,
                     ),
                     _FeatureTile(
                       icon: Icons.palette_outlined,
                       title: l10n.featurePremiumThemes,
-                      description: l10n.pomodoroAndCustomTimers,
+                      description: l10n.featurePremiumThemesDesc,
                     ),
                     _FeatureTile(
                       icon: Icons.backup_outlined,
                       title: l10n.featureBackup,
-                      description: l10n.aiPoweredRecommendations,
+                      description: l10n.featureBackupDesc,
                     ),
                     _FeatureTile(
                       icon: Icons.access_time_filled,
                       title: l10n.featureAiBioClock,
                       description: l10n.featureAiBioClockDesc,
-                    ),
-                    _FeatureTile(
-                      icon: Icons.analytics_outlined,
-                      title: l10n.featureAiWeeklyReport,
-                      description: l10n.featureAiWeeklyReportDesc,
                     ),
                     const SizedBox(height: 24),
                     SizedBox(

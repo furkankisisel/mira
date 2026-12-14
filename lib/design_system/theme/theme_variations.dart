@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../tokens/typography.dart';
 import '../tokens/radii.dart';
@@ -76,6 +77,9 @@ class ThemeVariations {
       appBarTheme: AppBarTheme(
         backgroundColor: config.lightSurface,
         foregroundColor: scheme.onSurface,
+        // Otherwise a transparent app bar counts as black and gets white icons.
+        systemOverlayStyle: SystemUiOverlayStyle.dark
+            .copyWith(statusBarColor: Colors.transparent),
         elevation: 0,
         scrolledUnderElevation: 0,
         shadowColor: Colors.black.withValues(alpha: 0.05),
@@ -225,6 +229,9 @@ class ThemeVariations {
       appBarTheme: AppBarTheme(
         backgroundColor: config.darkSurface,
         foregroundColor: scheme.onSurface,
+        // Otherwise a transparent app bar counts as black and gets white icons.
+        systemOverlayStyle: SystemUiOverlayStyle.light
+            .copyWith(statusBarColor: Colors.transparent),
         elevation: 0,
         scrolledUnderElevation: 0,
         shadowColor: Colors.black.withValues(alpha: 0.2),

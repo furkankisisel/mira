@@ -1,114 +1,106 @@
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
-struct AllStreaksEntry: TimelineEntry {
-    let date: Date
-    let streaks: [WidgetDataProvider.HabitStreak]
-}
-
-struct AllStreaksProvider: TimelineProvider {
-    func placeholder(in context: Context) -> AllStreaksEntry {
-        AllStreaksEntry(date: Date(), streaks: WidgetDataProvider.getAllStreaks())
-    }
-    
-    func getSnapshot(in context: Context, completion: @escaping (AllStreaksEntry) -> Void) {
-        let entry = AllStreaksEntry(date: Date(), streaks: WidgetDataProvider.getAllStreaks())
-        completion(entry)
-    }
-    
-    func getTimeline(in context: Context, completion: @escaping (Timeline<AllStreaksEntry>) -> Void) {
-        let entry = AllStreaksEntry(date: Date(), streaks: WidgetDataProvider.getAllStreaks())
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: Date())!
-        let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-        completion(timeline)
+extension WidgetScope {
+    /// Habits with a running streak, the longest first.
+    fileprivate var runningStreaks: [WidgetHabit] {
+        ownHabits.filter { $0.streak > 0 }.sorted { $0.streak > $1.streak }
     }
 }
 
+/// Running streaks, longest first, each with its last seven days.
 struct AllStreaksWidgetView: View {
-    var entry: AllStreaksEntry
-    @Environment(\.colorScheme) var colorScheme
-    @Environment(\.widgetFamily) var family
-    
+    let entry: MiraEntry
+
     var body: some View {
-        let streaks = entry.streaks
-        let maxItems = family == .systemLarge ? 10 : 4
-        
-        VStack(alignment: .leading, spacing: 10) {
-            // Header
-            HStack {
-                Text("🔥")
-                    .font(.title3)
-                Text("Streak'lerim")
-                    .font(.headline)
-                    .fontWeight(.bold)
-                    .foregroundColor(.widgetText)
-                Spacer()
+        WidgetFrame(entry) { scope in
+            AllStreaks(scope: scope, running: scope.runningStreaks)
+        } picture: { scope, landscape in
+            let sky = landscape.upper(AllStreaks.banner(scope))
+            let streaks = scope.runningStreaks.prefix(7).map { $0.streak }
+            sky.sky(scope.hour, ground: 24)
+            sky.garden(scope.world, ground: 24, streaks: streaks)
+        }
+    }
+}
+
+private struct AllStreaks: View {
+    let scope: WidgetScope
+    let running: [WidgetHabit]
+
+    static func banner(_ scope: WidgetScope) -> CGFloat { scope.isLarge ? 92 : 56 }
+
+    var body: some View {
+        let banner = AllStreaks.banner(scope)
+        let rowHeight: CGFloat = scope.isLarge ? 38 : 30
+        let rows = max(1, Int((scope.size.height - banner - 10) / rowHeight))
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(scope.texts.streaksTitle).look(scope.isLarge ? 20 : 17, scope.ink, .bold)
+                if running.count > rows {
+                    Text("+\(running.count - rows)").look(14, scope.ink, .medium)
+                }
+                Spacer(minLength: 0)
             }
-            .padding(.bottom, 2)
-            
-            if !streaks.isEmpty {
-                VStack(spacing: 6) {
-                    ForEach(streaks.prefix(maxItems)) { habit in
-                        HStack {
-                            Text(habit.emoji)
-                                .font(.caption)
-                            Text(habit.name)
-                                .font(.caption)
-                                .foregroundColor(.widgetText)
-                                .lineLimit(1)
-                            Spacer()
-                            Text("🔥 \(habit.streak)")
-                                .font(.caption)
-                                .fontWeight(.bold)
-                                .foregroundColor(.widgetFire)
-                        }
-                    }
-                }
-                
-                if streaks.count > maxItems {
-                    Spacer()
-                    Text("+\(streaks.count - maxItems) daha")
-                        .font(.caption2)
-                        .foregroundColor(.widgetSecondaryText)
-                }
+            .padding(.leading, 16)
+            .padding(.top, scope.isLarge ? 14 : 9)
+            .frame(height: banner, alignment: .top)
+            if running.isEmpty {
+                EmptyHint(
+                    scope: scope, title: scope.texts.streaksEmpty,
+                    hint: scope.texts.streaksEmptyHint)
             } else {
-                Spacer()
-                VStack(alignment: .center) {
-                    Text("Henüz streak yok")
-                        .font(.subheadline)
-                        .foregroundColor(.widgetSecondaryText)
-                    Text("Alışkanlıklarınızı tamamlayın!")
-                        .font(.caption)
-                        .foregroundColor(.widgetAccent)
+                ForEach(running.prefix(rows)) { habit in
+                    row(habit).frame(height: rowHeight)
                 }
-                .frame(maxWidth: .infinity)
-                Spacer()
+                .padding(.horizontal, 14)
+                Spacer(minLength: 0)
             }
-            
-            Spacer()
         }
-        .padding()
-        .containerBackground(for: .widget) {
-            Color.widgetBackground
+    }
+
+    private func row(_ habit: WidgetHabit) -> some View {
+        HStack(spacing: 10) {
+            EmojiBadge(
+                emoji: habit.emoji, color: scope.colors.tint(habit.color),
+                size: scope.isLarge ? 30 : 24)
+            Text(habit.title).look(14, scope.colors.text, .medium)
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                ForEach(Array(habit.week.enumerated()), id: \.offset) { _, done in
+                    dot(done, habit)
+                }
+            }
+            .accessibilityHidden(true)
+            Text("\(habit.streak)")
+                .look(16, scope.colors.text, .bold)
+                .frame(width: 34, alignment: .trailing)
         }
+    }
+
+    /// One day: done, missed, or smaller when the habit was not due.
+    private func dot(_ done: Bool?, _ habit: WidgetHabit) -> some View {
+        let full = scope.colors.isFlat ? Tint.white : habit.color
+        let size: CGFloat = done == nil ? 4 : 9
+        return Circle()
+            .fill((done == true ? full : scope.colors.faint).color)
+            .frame(width: size, height: size)
+            .frame(width: 13, height: 13)
     }
 }
 
 struct AllStreaksWidget: Widget {
-    let kind: String = "AllStreaksWidget"
-    
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: AllStreaksProvider()) { entry in
+        let texts = WidgetTexts.current
+        return StaticConfiguration(kind: "AllStreaksWidget", provider: MiraProvider()) { entry in
             AllStreaksWidgetView(entry: entry)
         }
-        .configurationDisplayName("Tüm Streak'ler")
-        .description("Tüm alışkanlıkların streak'lerini gösterir")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .mira(texts.allStreaksName, texts.allStreaksDescription, [.systemMedium, .systemLarge])
     }
 }
 
 #Preview(as: .systemMedium) {
     AllStreaksWidget()
 } timeline: {
-    AllStreaksEntry(date: Date(), streaks: WidgetDataProvider.getAllStreaks())
+    MiraEntry(date: Date())
 }

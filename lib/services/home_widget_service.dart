@@ -1,17 +1,34 @@
+import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
-import 'package:home_widget/home_widget.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:io';
+import 'dart:ui' show ImageByteFormat;
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+
+import '../core/language_manager.dart';
 import '../features/habit/domain/habit_model.dart';
 import '../features/habit/domain/habit_repository.dart';
-import '../features/mood/data/mood_entry.dart';
-import '../features/mood/data/mood_repository.dart';
+import '../features/mood/data/detailed_mood_repository.dart';
+import '../features/mood/data/mood_models.dart';
 import '../features/finance/data/transaction_model.dart';
 import '../features/finance/data/transaction_repository.dart';
 import '../features/rhythm/domain/live_rhythm_model.dart';
 import '../features/rhythm/domain/live_rhythm_repository.dart';
+import '../features/profile/profile_repository.dart';
+import '../features/social/data/room_service.dart';
+import '../features/social/domain/room_member_model.dart';
+import '../features/social/presentation/widgets/room_today.dart';
 import '../design_system/theme/theme_variations.dart';
+import 'habit_widget_data.dart';
+import 'room_race_data.dart';
 
 /// Service for managing home screen widgets data
 /// Communicates with native iOS (WidgetKit) and Android (Glance) widgets
@@ -19,14 +36,16 @@ class HomeWidgetService {
   HomeWidgetService._();
   static final HomeWidgetService instance = HomeWidgetService._();
 
-  // App Group identifier for iOS
-  static const String _iOSAppGroupId = 'group.com.mira.widgets';
-  // Android widget provider class name
-  // ignore: unused_field
-  static const String _androidWidgetProvider = 'MiraWidgetReceiver';
+  // App Group identifier for iOS, the same as in PendingTicks.swift and the
+  // entitlements of both targets
+  static const String _iOSAppGroupId = 'group.com.koralabs.mira.widgets';
 
-  // Storage keys for theme
-  static const String _themeVariantKey = 'selected_theme_variant';
+  /// Reads what was ticked on the widgets (PendingTicks in Kotlin and Swift).
+  static const _channel = MethodChannel('com.koralabs.mira/home_widgets');
+
+  // Where the app keeps the chosen theme (main.dart)
+  static const String _themeModeKey = 'pref_theme_mode_v1';
+  static const String _themeVariantKey = 'pref_theme_variant_v1';
 
   // ============ WIDGET DATA KEYS ============
 
@@ -43,6 +62,7 @@ class HomeWidgetService {
   static const String keyRhythmEmoji = 'rhythm_emoji';
   static const String keyRhythmWindowName = 'rhythm_window_name';
   static const String keyRhythmNextTransition = 'rhythm_next_transition';
+  static const String keyRhythmSchedule = 'widget_rhythm_schedule';
   static const String keyFocusHabitName = 'focus_habit_name';
   static const String keyFocusHabitEmoji = 'focus_habit_emoji';
   static const String keyFocusHabitProgress = 'focus_habit_progress';
@@ -54,6 +74,7 @@ class HomeWidgetService {
   static const String keyFinanceExpense = 'finance_expense';
   static const String keyFinanceBalance = 'finance_balance';
   static const String keyFinanceCurrency = 'finance_currency';
+  static const String keyFinanceDate = 'finance_date';
 
   // Mood widget keys
   static const String keyMoodValue = 'mood_value';
@@ -61,6 +82,15 @@ class HomeWidgetService {
   static const String keyMoodLabel = 'mood_label';
   static const String keyMoodNote = 'mood_note';
   static const String keyMoodHasEntry = 'mood_has_entry';
+  static const String keyMoodDate = 'mood_date';
+
+  // 'tr' or 'en'. Android reads the app's own setting, iOS cannot.
+  static const String keyWidgetLanguage = 'widget_language';
+
+  // Habits with their state, read by the habit widgets
+  static const String keyWidgetHabits = 'widget_habits';
+  static const String keyWidgetRoomHabits = 'widget_room_habits';
+  static const String keyWidgetRace = 'widget_race';
 
   // Streak widget keys
   static const String keyHabitStreaks = 'habit_streaks'; // JSON array
@@ -81,11 +111,110 @@ class HomeWidgetService {
       HomeWidget.widgetClicked.listen(_onWidgetClicked);
 
       debugPrint('[HomeWidget] Service initialized');
+      // Ticks first: they belong in the data the widgets are filled with
+      await applyPendingTicks();
       // Force update all widgets to ensure data is populated
       await updateAllWidgets();
+
+      DetailedMoodRepository.changes.addListener(updateMoodWidget);
+      _lifecycle ??= AppLifecycleListener(onResume: _onResume);
+      RoomService.instance.addListener(_onRoomsChanged);
     } catch (e) {
       debugPrint('[HomeWidget] Error initializing: $e');
     }
+  }
+
+  AppLifecycleListener? _lifecycle;
+  Timer? _roomsTimer;
+
+  Future<void> _onResume() async {
+    await applyPendingTicks();
+    await updateMoodWidget();
+    await updateFinanceWidget();
+    await updateStreakWidgets();
+  }
+
+  /// Room habits load in many small steps; wait until they settle.
+  void _onRoomsChanged() {
+    _roomsTimer?.cancel();
+    _roomsTimer = Timer(const Duration(seconds: 1), () {
+      _updateRoomHabits();
+      _updateRace();
+    });
+  }
+
+  static bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get _hasWidgets =>
+      _isIOS || defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void>? _applying;
+
+  /// Moves what was ticked on the widgets into the app's own data.
+  ///
+  /// The widgets keep showing a tick from their own list until it is confirmed
+  /// here, so nothing written in between can hide it.
+  Future<void> applyPendingTicks() =>
+      _applying ??= _applyPendingTicks().whenComplete(() => _applying = null);
+
+  Future<void> _applyPendingTicks() async {
+    if (!_hasWidgets) return;
+    try {
+      final pending =
+          await _channel.invokeMapMethod<String, int>('getPendingTicks');
+      if (pending == null || pending.isEmpty) return;
+      final habits = <({String habitId, DateTime date, bool done})>[];
+      final moods = <DateTime, MoodLevel>{};
+      pending.forEach((key, value) {
+        // 'habit|2026-12-13|<id>' or 'mood|2026-12-13'
+        final parts = key.split('|');
+        final date = DateTime.tryParse(parts.length > 1 ? parts[1] : '');
+        if (date == null) return;
+        if (parts[0] == 'habit' && parts.length > 2) {
+          habits.add((
+            habitId: parts.sublist(2).join('|'),
+            date: date,
+            done: value == 1,
+          ));
+        } else if (parts[0] == 'mood') {
+          moods[date] = MoodLevel
+              .values[(value - 1).clamp(0, MoodLevel.values.length - 1)];
+        }
+      });
+      if (habits.isNotEmpty) {
+        await HabitRepository.instance.applyWidgetTicks(habits);
+        await updateStreakWidgets();
+      }
+      for (final mood in moods.entries) {
+        await _saveMood(mood.key, mood.value);
+      }
+      if (moods.isNotEmpty) await updateMoodWidget();
+      await _channel.invokeMethod('confirmTicks', pending);
+    } on MissingPluginException {
+      // No activity behind this engine (tests, background work)
+    } catch (e) {
+      debugPrint('[HomeWidget] Error applying widget ticks: $e');
+    }
+  }
+
+  /// Same rules as the mood card on the today page: one entry a day, the note
+  /// stays, the emotions belong to the old mood.
+  Future<void> _saveMood(DateTime date, MoodLevel mood) async {
+    final repo = DetailedMoodRepository();
+    final old = (await repo.getMoodEntriesForDate(date)).firstOrNull;
+    if (old?.mood == mood) return;
+    final now = DateTime.now();
+    await repo.saveForDay(
+      MoodEntry(
+        id: old?.id ?? const Uuid().v4(),
+        timestamp: DateUtils.isSameDay(date, now)
+            ? now
+            : DateTime(date.year, date.month, date.day, 12),
+        mood: mood,
+        subEmotions: const [],
+        reason: old?.reason ?? ReasonCategory.other,
+        journalText: old?.journalText ?? '',
+      ),
+    );
   }
 
   void _onWidgetClicked(Uri? uri) {
@@ -128,26 +257,22 @@ class HomeWidgetService {
 
   // ============ THEME DATA ============
 
-  /// Update theme data for all widgets
-  Future<void> updateThemeData({bool? isDark}) async {
+  /// Update theme data for all widgets. What is not given is read from the
+  /// app's saved settings.
+  Future<void> updateThemeData({bool? isDark, ThemeVariant? variant}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final variantName = prefs.getString(_themeVariantKey);
-
-      ThemeVariant variant = ThemeVariant.cotton;
-      if (variantName != null) {
-        try {
-          variant = ThemeVariant.values.firstWhere(
-            (v) => v.name == variantName,
-            orElse: () => ThemeVariant.cotton,
-          );
-        } catch (_) {}
-      }
+      final storedVariant = prefs.getInt(_themeVariantKey) ?? 0;
+      variant ??= storedVariant >= 0 &&
+              storedVariant < ThemeVariant.values.length
+          ? ThemeVariant.values[storedVariant]
+          : ThemeVariant.cotton;
+      isDark ??= prefs.getInt(_themeModeKey) == ThemeMode.dark.index;
 
       final config = variant.config;
 
       // Store theme colors as hex strings for native side
-      await _saveData(keyThemeIsDark, isDark ?? false);
+      await _saveData(keyThemeIsDark, isDark);
       await _saveData(
         keyThemePrimaryColor,
         _colorToHex(config.primary),
@@ -168,6 +293,10 @@ class HomeWidgetService {
         keyThemeDarkSurface,
         _colorToHex(config.darkSurface),
       );
+
+      for (final name in _widgets) {
+        await _updateWidget(name);
+      }
 
       debugPrint('[HomeWidget] Theme data updated: ${variant.name}');
     } catch (e) {
@@ -222,11 +351,32 @@ class HomeWidgetService {
       );
       await _saveData(
         keyRhythmWindowName,
-        _getWindowNameTr(currentWindow),
+        _getWindowName(currentWindow),
       );
       await _saveData(
         keyRhythmNextTransition,
         nextTransition?.toIso8601String() ?? '',
+      );
+
+      // The widget works out the current window itself, so it stays
+      // right while the app is closed. Same order as getCurrentWindow().
+      await _saveData(
+        keyRhythmSchedule,
+        profile == null
+            ? ''
+            : jsonEncode([
+                for (final (window, range) in [
+                  (RhythmWindow.focus, profile.focusWindow),
+                  (RhythmWindow.energy, profile.energyWindow),
+                  (RhythmWindow.light, profile.lightWindow),
+                  (RhythmWindow.reflection, profile.reflectionWindow),
+                ])
+                  {
+                    'window': window.name,
+                    'start': range.startHour * 60 + range.startMinute,
+                    'end': range.endHour * 60 + range.endMinute,
+                  },
+              ]),
       );
 
       // Save focus habit data
@@ -256,8 +406,7 @@ class HomeWidgetService {
         await _saveData(keyFocusHabitAiMessage, '');
       }
 
-      await _updateAndroidWidget('LiveRhythmWidgetReceiver');
-      await _updateIOSWidget('LiveRhythmWidget');
+      await _updateWidget('LiveRhythmWidget');
 
       debugPrint('[HomeWidget] Rhythm widget updated');
     } catch (e) {
@@ -275,13 +424,14 @@ class HomeWidgetService {
     };
   }
 
-  String _getWindowNameTr(RhythmWindow? window) {
+  String _getWindowName(RhythmWindow? window) {
+    final isTr = LanguageManager.isTr;
     return switch (window) {
-      RhythmWindow.focus => 'Odak Zamanı',
-      RhythmWindow.energy => 'Enerji Zamanı',
-      RhythmWindow.light => 'Hafif Zaman',
-      RhythmWindow.reflection => 'Yansıma Zamanı',
-      null => 'Yansıma Zamanı',
+      RhythmWindow.focus => isTr ? 'Odak Zamanı' : 'Focus Time',
+      RhythmWindow.energy => isTr ? 'Enerji Zamanı' : 'Energy Time',
+      RhythmWindow.light => isTr ? 'Hafif Zaman' : 'Light Time',
+      RhythmWindow.reflection => isTr ? 'Yansıma Zamanı' : 'Reflection Time',
+      null => isTr ? 'Yansıma Zamanı' : 'Reflection Time',
     };
   }
 
@@ -317,10 +467,10 @@ class HomeWidgetService {
       await _saveData(keyFinanceIncome, income);
       await _saveData(keyFinanceExpense, expense);
       await _saveData(keyFinanceBalance, income - expense);
-      await _saveData(keyFinanceCurrency, '₺');
+      await _saveData(keyFinanceDate, habitWidgetDayKey(now));
+      await _saveData(keyFinanceCurrency, await _currencySymbol());
 
-      await _updateAndroidWidget('FinanceWidgetReceiver');
-      await _updateIOSWidget('FinanceWidget');
+      await _updateWidget('FinanceWidget');
 
       debugPrint('[HomeWidget] Finance widget updated: +$income -$expense');
     } catch (e) {
@@ -328,33 +478,55 @@ class HomeWidgetService {
     }
   }
 
+  /// The symbol the finance page shows: it follows the app language.
+  Future<String> _currencySymbol() async =>
+      NumberFormat.simpleCurrency(locale: (await _appLanguage()).code)
+          .currencySymbol;
+
+  /// Read from the settings: LanguageManager may not have loaded them yet.
+  Future<SupportedLanguage> _appLanguage() async {
+    final prefs = await SharedPreferences.getInstance();
+    return SupportedLanguage.fromCode(
+      (prefs.getBool('is_system_language') ?? true)
+          ? PlatformDispatcher.instance.locale.languageCode
+          : prefs.getString('selected_language') ?? '',
+    );
+  }
+
+  /// The widgets have Turkish and English texts only.
+  Future<void> _saveLanguage() async => _saveData(
+        keyWidgetLanguage,
+        await _appLanguage() == SupportedLanguage.turkish ? 'tr' : 'en',
+      );
+
   // ============ MOOD WIDGET ============
 
   /// Update Mood widget data
   Future<void> updateMoodWidget() async {
     try {
-      final repo = MoodRepository();
-      await repo.initialize();
-
       final today = DateTime.now();
-      final entry = repo.getForDate(today);
+      // Newest first
+      final entry = (await DetailedMoodRepository()
+              .getMoodEntriesForDate(today))
+          .firstOrNull;
+      await _saveData(keyMoodDate, habitWidgetDayKey(today));
 
       if (entry != null) {
         await _saveData(keyMoodHasEntry, true);
-        await _saveData(keyMoodValue, entry.mood.score);
+        await _saveData(keyMoodValue, entry.mood.index + 1);
         await _saveData(keyMoodEmoji, _getMoodEmoji(entry.mood));
         await _saveData(keyMoodLabel, _getMoodLabel(entry.mood));
-        await _saveData(keyMoodNote, entry.note ?? '');
+        await _saveData(keyMoodNote, entry.journalText);
       } else {
         await _saveData(keyMoodHasEntry, false);
         await _saveData(keyMoodValue, 0);
         await _saveData(keyMoodEmoji, '❓');
-        await _saveData(keyMoodLabel, 'Henüz kayıt yok');
+        await _saveData(keyMoodLabel,
+            LanguageManager.isTr ? 'Henüz kayıt yok' : 'No entry yet');
         await _saveData(keyMoodNote, '');
       }
 
-      await _updateAndroidWidget('MoodWidgetReceiver');
-      await _updateIOSWidget('MoodWidget');
+      await _updateWidget('MoodWidget');
 
       debugPrint('[HomeWidget] Mood widget updated');
     } catch (e) {
@@ -362,24 +534,192 @@ class HomeWidgetService {
     }
   }
 
-  String _getMoodEmoji(MoodValue mood) {
+  String _getMoodEmoji(MoodLevel mood) {
     return switch (mood) {
-      MoodValue.terrible => '😢',
-      MoodValue.bad => '😞',
-      MoodValue.ok => '😐',
-      MoodValue.good => '😊',
-      MoodValue.great => '🤩',
+      MoodLevel.terrible => '😢',
+      MoodLevel.bad => '😞',
+      MoodLevel.neutral => '😐',
+      MoodLevel.good => '😊',
+      MoodLevel.excellent => '🤩',
     };
   }
 
-  String _getMoodLabel(MoodValue mood) {
+  String _getMoodLabel(MoodLevel mood) {
+    final isTr = LanguageManager.isTr;
     return switch (mood) {
-      MoodValue.terrible => 'Berbat',
-      MoodValue.bad => 'Kötü',
-      MoodValue.ok => 'İdare Eder',
-      MoodValue.good => 'İyi',
-      MoodValue.great => 'Harika',
+      MoodLevel.terrible => isTr ? 'Berbat' : 'Terrible',
+      MoodLevel.bad => isTr ? 'Kötü' : 'Bad',
+      MoodLevel.neutral => isTr ? 'Normal' : 'Neutral',
+      MoodLevel.good => isTr ? 'İyi' : 'Good',
+      MoodLevel.excellent => isTr ? 'Mükemmel' : 'Excellent',
     };
+  }
+
+  // ============ HABIT LIST ============
+
+  static String _habitList(
+    Iterable<Habit> habits,
+    int Function(Habit habit, DateTime yesterday) streakBefore,
+  ) {
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    return jsonEncode({
+      'date': habitWidgetDayKey(now),
+      'habits': [
+        for (final habit in habits)
+          habitWidgetItem(
+            habit,
+            now,
+            streakBefore: streakBefore(habit, yesterday),
+          ),
+      ],
+    });
+  }
+
+  /// Room habits live on the server. The widgets show them, ticking them
+  /// happens in the app.
+  Future<void> _updateRoomHabits() async {
+    try {
+      await _saveData(
+        keyWidgetRoomHabits,
+        _habitList(
+          RoomService.instance.roomHabits,
+          (habit, _) => habit.isCompleted && habit.roomStreak > 0
+              ? habit.roomStreak - 1
+              : habit.roomStreak,
+        ),
+      );
+      await _updateWidget('TodayHabitsWidget');
+    } catch (e) {
+      debugPrint('[HomeWidget] Error updating room habits: $e');
+    }
+  }
+
+  // ============ FRIENDS RACE WIDGET ============
+
+  final _roomMembers = <String, List<RoomMember>>{};
+  final _memberSubs = <String, StreamSubscription<List<RoomMember>>>{};
+
+  /// Who stands where in the rooms, as far as the app knows: the widget itself
+  /// cannot reach the server.
+  Future<void> _updateRace() async {
+    if (!_hasWidgets) return;
+    try {
+      final service = RoomService.instance;
+      final rooms = service.myRooms;
+      final ids = {for (final room in rooms) room.id};
+      for (final gone in _memberSubs.keys.toSet().difference(ids)) {
+        _memberSubs.remove(gone)?.cancel();
+        _roomMembers.remove(gone);
+      }
+      for (final id in ids) {
+        _memberSubs[id] ??= service.streamMembers(id).listen((members) {
+          _roomMembers[id] = members;
+          _onRoomsChanged();
+        }, onError: (_) {});
+      }
+      // Half a list would make the widget jump; the next change comes back here.
+      if (rooms.any((room) =>
+          _roomMembers[room.id] == null ||
+          service.habitsInMemory(room.id) == null)) {
+        return;
+      }
+
+      final now = DateTime.now();
+      final myUid = FirebaseAuth.instance.currentUser?.uid;
+      final avatars = await _avatarFiles(myUid);
+      // Rooms with company first: alone there is no race.
+      final sorted = [
+        ...rooms.where((room) => _roomMembers[room.id]!.length > 1),
+        ...rooms.where((room) => _roomMembers[room.id]!.length <= 1),
+      ];
+      await _saveData(
+        keyWidgetRace,
+        jsonEncode({
+          'date': habitWidgetDayKey(now),
+          'rooms': [
+            for (final room in sorted)
+              roomRaceItem(
+                room,
+                RoomToday.from(
+                  members: _roomMembers[room.id]!,
+                  habits: service.habitsInMemory(room.id)!,
+                  progress: {
+                    for (final habit in service.habitsInMemory(room.id)!)
+                      habit.id:
+                          service.getHabitProgressInMemory(room.id, habit.id),
+                  },
+                  date: now,
+                ),
+                myUid,
+                now,
+                avatars: avatars,
+              ),
+          ],
+        }),
+      );
+      await _updateWidget('FriendsRaceWidget');
+    } catch (e) {
+      debugPrint('[HomeWidget] Error updating race widget: $e');
+    }
+  }
+
+  /// Profile pictures as small files the widget can read, by member.
+  Future<Map<String, String>> _avatarFiles(String? myUid) async {
+    final files = <String, String>{};
+    // An iOS widget can only read files in the App Group's folder.
+    final root = _isIOS
+        ? await _channel.invokeMethod<String>('getSharedFolder')
+        : (await getApplicationSupportDirectory()).path;
+    if (root == null) return files;
+    final dir = Directory('$root/widget_avatars');
+    await dir.create(recursive: true);
+    final members = {
+      for (final list in _roomMembers.values)
+        for (final member in list) member.uid: member,
+    };
+    for (final member in members.values) {
+      final own = ProfileRepository.instance.avatarPath ?? '';
+      final useOwn = member.uid == myUid && own.isNotEmpty;
+      if (useOwn && !_isIOS) {
+        files[member.uid] = own;
+        continue;
+      }
+      final source = useOwn ? own : member.avatarUrl ?? '';
+      if (source.isEmpty) continue;
+      final file = File(
+          '${dir.path}/${const Uuid().v5(Namespace.url.value, source)}.png');
+      if (!await file.exists()) {
+        final bytes = await _smallPicture(
+            useOwn ? FileImage(File(own)) : NetworkImage(source));
+        if (bytes == null) continue;
+        await file.writeAsBytes(bytes, flush: true);
+      }
+      files[member.uid] = file.path;
+    }
+    // Pictures of people who left or changed theirs
+    await for (final old in dir.list()) {
+      if (!files.containsValue(old.path)) await old.delete();
+    }
+    return files;
+  }
+
+  Future<Uint8List?> _smallPicture(ImageProvider picture) async {
+    final done = Completer<Uint8List?>();
+    final stream = ResizeImage(picture, width: 96)
+        .resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener((info, _) async {
+      final data = await info.image.toByteData(format: ImageByteFormat.png);
+      info.dispose();
+      if (!done.isCompleted) done.complete(data?.buffer.asUint8List());
+    }, onError: (_, __) {
+      if (!done.isCompleted) done.complete(null);
+    });
+    stream.addListener(listener);
+    final bytes = await done.future
+        .timeout(const Duration(seconds: 10), onTimeout: () => null);
+    stream.removeListener(listener);
+    return bytes;
   }
 
   // ============ STREAK WIDGETS ============
@@ -389,6 +729,15 @@ class HomeWidgetService {
     try {
       final repo = HabitRepository.instance;
       await repo.initialize();
+
+      await _saveData(
+        keyWidgetHabits,
+        _habitList(
+          repo.habits,
+          (habit, yesterday) =>
+              repo.consecutiveStreakFor(habit, upTo: yesterday),
+        ),
+      );
 
       // Build streak data for all habits
       final streakList = <Map<String, dynamic>>[];
@@ -425,10 +774,9 @@ class HomeWidgetService {
         }
       }
 
-      await _updateAndroidWidget('SingleStreakWidgetReceiver');
-      await _updateAndroidWidget('AllStreaksWidgetReceiver');
-      await _updateIOSWidget('SingleStreakWidget');
-      await _updateIOSWidget('AllStreaksWidget');
+      await _updateWidget('TodayHabitsWidget');
+      await _updateWidget('SingleStreakWidget');
+      await _updateWidget('AllStreaksWidget');
 
       debugPrint(
           '[HomeWidget] Streak widgets updated: ${streakList.length} habits');
@@ -448,6 +796,7 @@ class HomeWidgetService {
 
   /// Update all widgets with latest data
   Future<void> updateAllWidgets({bool? isDark}) async {
+    await _saveLanguage();
     await updateThemeData(isDark: isDark);
     await updateRhythmWidget();
     await updateFinanceWidget();
@@ -456,26 +805,38 @@ class HomeWidgetService {
     debugPrint('[HomeWidget] All widgets updated');
   }
 
-  // ============ PLATFORM-SPECIFIC UPDATES ============
-
-  Future<void> _updateAndroidWidget(String widgetName) async {
-    try {
-      await HomeWidget.updateWidget(
-        androidName: widgetName,
-        qualifiedAndroidName: 'com.koralabs.mira.widgets.$widgetName',
-      );
-    } catch (e) {
-      debugPrint('[HomeWidget] Android widget update error: $e');
-    }
+  /// Redraw the widgets after the app language changed; some of their texts are
+  /// saved by this service in the language of the last update.
+  Future<void> updateLanguage() async {
+    await _saveLanguage();
+    await updateRhythmWidget();
+    await updateFinanceWidget();
+    await updateMoodWidget();
+    await updateStreakWidgets();
+    await _updateWidget('FriendsRaceWidget');
   }
 
-  Future<void> _updateIOSWidget(String widgetName) async {
+  // ============ PLATFORM-SPECIFIC UPDATES ============
+
+  /// The kinds of the iOS widgets; the Android receivers carry the same names.
+  static const _widgets = [
+    'TodayHabitsWidget',
+    'FriendsRaceWidget',
+    'LiveRhythmWidget',
+    'FinanceWidget',
+    'MoodWidget',
+    'SingleStreakWidget',
+    'AllStreaksWidget',
+  ];
+
+  Future<void> _updateWidget(String name) async {
     try {
       await HomeWidget.updateWidget(
-        iOSName: widgetName,
+        iOSName: name,
+        qualifiedAndroidName: 'com.koralabs.mira.widgets.${name}Receiver',
       );
     } catch (e) {
-      debugPrint('[HomeWidget] iOS widget update error: $e');
+      debugPrint('[HomeWidget] Widget update error: $e');
     }
   }
 }

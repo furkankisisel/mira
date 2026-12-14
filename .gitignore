@@ -75,3 +75,7 @@ app.*.map.json
 .env
 .env.*
 *.local
+
+# Secrets
+*firebase-adminsdk*.json
+backend_stub/.env

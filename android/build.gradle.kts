@@ -32,7 +32,6 @@ subprojects {
     // we can add a plugin-aware configuration here without reflection.
 }
 
-
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

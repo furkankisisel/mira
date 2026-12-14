@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'mood_models.dart';
 
@@ -6,6 +7,25 @@ class DetailedMoodRepository {
   static const String _moodEntriesKey = 'detailed_mood_entries_v1';
   static const String _moodStatsKey = 'detailed_mood_stats_v1';
   static const int _maxStoredEntries = 100;
+
+  /// Increases whenever an entry is written, so open widgets can refresh.
+  static final changes = ValueNotifier<int>(0);
+
+  /// Stores [entry] as the one entry of its day.
+  Future<void> saveForDay(MoodEntry entry) async {
+    final prefs = await SharedPreferences.getInstance();
+    bool sameDay(DateTime a, DateTime b) =>
+        a.year == b.year && a.month == b.month && a.day == b.day;
+    final others = (await getAllMoodEntries())
+        .where((e) => !sameDay(e.timestamp, entry.timestamp));
+    final all = [entry, ...others]
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    await prefs.setStringList(_moodEntriesKey, [
+      for (final e in all.take(_maxStoredEntries)) jsonEncode(e.toJson()),
+    ]);
+    await _updateMoodStats(entry);
+    changes.value++;
+  }
 
   /// Save a new mood entry
   Future<void> saveMoodEntry(MoodEntry entry) async {
@@ -157,9 +177,11 @@ class DetailedMoodRepository {
         .reduce((a, b) => a.value > b.value ? a : b)
         .key;
 
-    final mostCommonSubEmotion = subEmotionCounts.entries
-        .reduce((a, b) => a.value > b.value ? a : b)
-        .key;
+    final mostCommonSubEmotion = subEmotionCounts.isEmpty
+        ? null
+        : subEmotionCounts.entries
+            .reduce((a, b) => a.value > b.value ? a : b)
+            .key;
 
     final mostCommonReason = reasonCounts.entries
         .reduce((a, b) => a.value > b.value ? a : b)
@@ -305,7 +327,8 @@ class MoodStatistics {
   final int totalEntries;
   final double averageMoodScore;
   final MoodLevel mostCommonMood;
-  final SubEmotion mostCommonSubEmotion;
+  /// Null when no entry in the period names an emotion.
+  final SubEmotion? mostCommonSubEmotion;
   final ReasonCategory mostCommonReason;
   final Map<MoodLevel, int> moodDistribution;
   final Map<SubEmotion, int> subEmotionDistribution;
@@ -329,7 +352,7 @@ class MoodStatistics {
       totalEntries: 0,
       averageMoodScore: 0.0,
       mostCommonMood: MoodLevel.neutral,
-      mostCommonSubEmotion: SubEmotion.ordinary,
+      mostCommonSubEmotion: null,
       mostCommonReason: ReasonCategory.other,
       moodDistribution: {},
       subEmotionDistribution: {},
@@ -346,7 +369,7 @@ class MoodStatistics {
       'totalEntries': totalEntries,
       'averageMoodScore': averageMoodScore,
       'mostCommonMood': mostCommonMood.name,
-      'mostCommonSubEmotion': mostCommonSubEmotion.name,
+      'mostCommonSubEmotion': mostCommonSubEmotion?.name,
       'mostCommonReason': mostCommonReason.name,
       'moodDistribution': moodDistribution.map((k, v) => MapEntry(k.name, v)),
       'subEmotionDistribution': subEmotionDistribution.map(

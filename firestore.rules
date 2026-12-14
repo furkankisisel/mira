@@ -1,60 +1,126 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // --- SOCIAL ROOM RULES ---
-    
-    match /rooms/{roomId} {
-      // Herhangi bir giriş yapmış kullanıcı eğer üye listesindeyse okuyabilir
-      allow read: if request.auth != null && (request.auth.uid in resource.data.memberIds);
-      
-      // Herhangi bir giriş yapmış kullanıcı oda oluşturabilir
-      allow create: if request.auth != null;
-      
-      // Sadece oda sahibi güncelleyebilir veya silebilir
-      allow update, delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
 
-      // Üye detay verileri (members subcollection)
-      match /members/{memberId} {
-        // Oda üyeleri birbirlerinin ilerlemesini görebilir
-        allow read: if request.auth != null && (request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds);
-        // Sadece kullanıcı kendi verisini güncelleyebilir
-        allow write: if request.auth != null && request.auth.uid == memberId;
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Uygulama yalnızca kendi kullanıcı belgesine bildirim ayarlarını yazar.
+    // Başkasının belgesini okumaz; bildirimleri Cloud Functions gönderir.
+    match /users/{uid} {
+      function ownsDoc() {
+        return signedIn() && request.auth.uid == uid;
+      }
+      function notificationFields() {
+        return ['fcmTokens', 'language', 'lastFcmUpdate', 'pushSounds'];
       }
 
-      // Alışkanlık tanımları (habits subcollection)
-      match /habits/{habitId} {
-        allow read: if request.auth != null && (request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds);
-        allow create: if request.auth != null;
-        allow update, delete: if request.auth != null && (request.auth.uid == get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId);
+      allow get: if ownsDoc();
+      allow create: if ownsDoc()
+        && request.resource.data.keys().hasOnly(notificationFields());
+      allow update: if ownsDoc()
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(notificationFields());
+    }
 
-        // İlerleme Geçmişi (habit subcollection)
+    // --- SOSYAL ODALAR ---
+
+    match /rooms/{roomId} {
+      function room() {
+        return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      }
+      function isMember() {
+        return signedIn() && request.auth.uid in room().memberIds;
+      }
+      function isOwner() {
+        return signedIn() && request.auth.uid == room().ownerId;
+      }
+      function inMemberIds() {
+        return signedIn() && request.auth.uid in resource.data.memberIds;
+      }
+
+      // Bildirimden açılan oda silinmiş olabilir: olmayan belge hata değil "yok" döner.
+      allow get: if signedIn() && (resource == null || inMemberIds());
+
+      // Üyeler kendi odalarını listeler. Davet koduyla arama üye olmadan önce
+      // yapılır ve kurallar aranan kodu göremez; bu yüzden tek sonuçlu sorguya izin var.
+      allow list: if signedIn() && (request.query.limit == 1 || inMemberIds());
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid];
+
+      // Tek güncelleme odaya katılmak veya ayrılmaktır: kişi yalnızca kendini ekler/çıkarır.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+        && (request.resource.data.memberIds == resource.data.memberIds
+          || (!inMemberIds()
+            && request.resource.data.memberIds == resource.data.memberIds.concat([request.auth.uid]))
+          || request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid]));
+
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Üye profilleri
+      match /members/{memberId} {
+        allow read: if isMember();
+        allow create, update: if isMember() && request.auth.uid == memberId;
+        // Ayrılan üye önce memberIds listesinden çıkar; oda silinirken sahibi hepsini siler.
+        allow delete: if signedIn() && (request.auth.uid == memberId || isOwner());
+      }
+
+      // Alışkanlık tanımları: her üye ekler, yalnızca ekleyen düzenler.
+      match /habits/{habitId} {
+        function createdHabit() {
+          return signedIn() && request.auth.uid ==
+            get(/databases/$(database)/documents/rooms/$(roomId)/habits/$(habitId)).data.createdBy;
+        }
+
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.createdBy == request.auth.uid;
+        allow update: if isMember()
+          && resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdBy == request.auth.uid;
+        allow delete: if signedIn()
+          && ((isMember() && resource.data.createdBy == request.auth.uid) || isOwner());
+
+        // Üyelerin güncel ilerlemesi
+        match /progress/{memberId} {
+          allow read: if isMember();
+          allow create, update: if isMember() && request.auth.uid == memberId;
+          // Alışkanlık veya oda silinirken ilerleme kayıtları da silinir.
+          allow delete: if isOwner() || (isMember() && createdHabit());
+        }
+
+        // Günlük geçmiş. Belge kimliği '{tarih}_{uid}'.
         match /progressHistory/{entryId} {
-          allow read: if request.auth != null;
-          // entryId '{uid}_{date}' formatında olmalı
-          allow write: if request.auth != null && entryId.hasPrefix(request.auth.uid);
+          allow read: if isMember();
+          allow create, update: if isMember()
+            && request.resource.data.uid == request.auth.uid
+            && entryId == request.resource.data.date + '_' + request.auth.uid;
         }
       }
 
-      // Nudges (Dürtmeler)
+      // Dürtmeler
       match /nudges/{nudgeId} {
-        // Sadece gönderen veya alan kişi okuyabilir
-        allow read: if request.auth != null && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
-        allow create: if request.auth != null;
-        allow update: if request.auth != null && resource.data.toUid == request.auth.uid;
+        allow read: if signedIn() && resource.data.toUid == request.auth.uid;
+        allow create: if isMember()
+          && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.toUid in room().memberIds;
+        allow update: if signedIn()
+          && resource.data.toUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
       }
-      
-      // Activity Feed (Posts)
+
+      // Notlar
       match /posts/{postId} {
-        allow read: if request.auth != null;
-        allow create: if request.auth != null;
-        allow update, delete: if request.auth != null && request.auth.uid == resource.data.authorUid;
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.authorUid == request.auth.uid;
+        allow delete: if signedIn()
+          && (resource.data.authorUid == request.auth.uid || isOwner());
       }
     }
-    
-    // Default rules for other collections
-    match /{document=**} {
-      allow read, write: if request.auth != null;
-    }
+
+    // Yukarıda geçmeyen her yol kapalıdır (ör. bug_reports yalnızca Cloud Functions'a açık).
   }
 }

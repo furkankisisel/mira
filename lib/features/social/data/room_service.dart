@@ -10,6 +10,7 @@ import '../domain/room_member_model.dart';
 import '../domain/room_habit_model.dart';
 import '../domain/room_progress_models.dart';
 import 'room_repository.dart';
+import '../../../core/language_manager.dart';
 import '../../profile/profile_repository.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_types.dart';
@@ -50,6 +51,11 @@ class RoomService extends ChangeNotifier {
   List<Habit> _cachedHabits = [];
 
   List<Habit> get roomHabits => List.unmodifiable(_cachedHabits);
+
+  List<Room> get myRooms => List.unmodifiable(_myRooms);
+
+  /// The tasks of a room from memory, or null while they are still loading.
+  List<RoomHabit>? habitsInMemory(String roomId) => _roomHabitsMap[roomId];
 
   Habit? findHabitById(String habitId) {
     return _cachedHabits.where((h) => h.id == habitId).firstOrNull;
@@ -101,7 +107,8 @@ class RoomService extends ChangeNotifier {
   String get _displayName {
     final profile = ProfileRepository.instance;
     if (profile.name.isNotEmpty) return profile.name;
-    return FirebaseAuth.instance.currentUser?.displayName ?? 'Kullanıcı';
+    return FirebaseAuth.instance.currentUser?.displayName ??
+        (LanguageManager.isTr ? 'Kullanıcı' : 'User');
   }
 
   String? get _avatarUrl {
@@ -228,7 +235,9 @@ class RoomService extends ChangeNotifier {
                       title: '📝 ${post.authorName} • $currentRoomName',
                       body: post.content,
                       payload: 'room:${room.id}',
-                      subText: 'Mira • $currentRoomName Notu',
+                      subText: LanguageManager.isTr
+                          ? 'Mira • $currentRoomName Notu'
+                          : 'Mira • $currentRoomName note',
                     );
                   }
                 }
@@ -262,10 +271,14 @@ class RoomService extends ChangeNotifier {
                         findRoomById(room.id)?.name ?? room.name;
                     NotificationService.instance.showSocialNotification(
                       id: notifId,
-                      title: '👊 ${nudge.fromName} seni dürtüyor!',
+                      title: LanguageManager.isTr
+                          ? '👊 ${nudge.fromName} seni dürtüyor!'
+                          : '👊 ${nudge.fromName} is nudging you!',
                       body: '$currentRoomName: ${nudge.message}',
                       payload: 'room:${room.id}',
-                      subText: 'Mira • $currentRoomName Dürtme',
+                      subText: LanguageManager.isTr
+                          ? 'Mira • $currentRoomName Dürtme'
+                          : 'Mira • $currentRoomName nudge',
                     );
                   }
                 }
@@ -338,7 +351,7 @@ class RoomService extends ChangeNotifier {
                       final nowVal = p.todayValue;
                       final memberName = p.displayName.isNotEmpty
                           ? p.displayName
-                          : 'Bir üye';
+                          : (LanguageManager.isTr ? 'Bir üye' : 'A member');
                       final currentRoomName =
                           findRoomById(room.id)?.name ?? room.name;
 
@@ -351,11 +364,16 @@ class RoomService extends ChangeNotifier {
                                 2147483647;
                         NotificationService.instance.showSocialNotification(
                           id: notifId,
-                          title: '🏆 $memberName hedefini tamamladı!',
-                          body:
-                              '$currentRoomName odasında "${habit.title}" görevini bitirdi! Sıralamayı kaptırma, sen de yap! 🔥',
+                          title: LanguageManager.isTr
+                              ? '🏆 $memberName hedefini tamamladı!'
+                              : '🏆 $memberName reached the goal!',
+                          body: LanguageManager.isTr
+                              ? '$currentRoomName odasında "${habit.title}" görevini bitirdi! Sıralamayı kaptırma, sen de yap! 🔥'
+                              : 'Finished "${habit.title}" in $currentRoomName! Keep your place in the ranking, do yours too! 🔥',
                           payload: 'room:${room.id}',
-                          subText: 'Mira • $currentRoomName Rekabeti',
+                          subText: LanguageManager.isTr
+                              ? 'Mira • $currentRoomName Rekabeti'
+                              : 'Mira • $currentRoomName ranking',
                         );
                       }
                       // Progress step in numerical/timer habit
@@ -371,11 +389,16 @@ class RoomService extends ChangeNotifier {
                                 2147483647;
                         NotificationService.instance.showSocialNotification(
                           id: notifId,
-                          title: '⚡ $memberName hız kesmiyor!',
-                          body:
-                              '$currentRoomName odasında "${habit.title}" için +$diff$unit ilerledi ($nowVal/${habit.targetCount}). Rekabete katıl! 🚀',
+                          title: LanguageManager.isTr
+                              ? '⚡ $memberName hız kesmiyor!'
+                              : '⚡ $memberName is not slowing down!',
+                          body: LanguageManager.isTr
+                              ? '$currentRoomName odasında "${habit.title}" için +$diff$unit ilerledi ($nowVal/${habit.targetCount}). Rekabete katıl! 🚀'
+                              : '+$diff$unit on "${habit.title}" in $currentRoomName ($nowVal/${habit.targetCount}). Join the race! 🚀',
                           payload: 'room:${room.id}',
-                          subText: 'Mira • $currentRoomName Rekabeti',
+                          subText: LanguageManager.isTr
+                              ? 'Mira • $currentRoomName Rekabeti'
+                              : 'Mira • $currentRoomName ranking',
                         );
                       }
 
@@ -386,13 +409,13 @@ class RoomService extends ChangeNotifier {
 
                   _recomputeCachedHabits();
                   notifyListeners();
-                });
+                }, onError: (_) {});
               }
             }
 
             _recomputeCachedHabits();
             notifyListeners();
-          });
+          }, onError: (_) {});
         }
       }
 
@@ -426,7 +449,7 @@ class RoomService extends ChangeNotifier {
     String? emoji,
   }) async {
     final uid = _currentUid;
-    if (uid == null) throw StateError('Giriş yapılmamış');
+    if (uid == null) throw StateError(LanguageManager.isTr ? 'Giriş yapılmamış' : 'Not signed in');
 
     final code = _generateInviteCode();
     final room = Room(
@@ -446,7 +469,7 @@ class RoomService extends ChangeNotifier {
   /// Join a room by invite code. Returns room name on success, null if not found.
   Future<String?> joinRoom(String inviteCode) async {
     final uid = _currentUid;
-    if (uid == null) throw StateError('Giriş yapılmamış');
+    if (uid == null) throw StateError(LanguageManager.isTr ? 'Giriş yapılmamış' : 'Not signed in');
 
     final room =
         await _repo.findByInviteCode(inviteCode.toUpperCase().trim());
@@ -480,7 +503,7 @@ class RoomService extends ChangeNotifier {
   /// Add a habit to a room from a Habit object with all configurations.
   Future<String> addHabitToRoom(String roomId, Habit habit) async {
     final uid = _currentUid;
-    if (uid == null) throw StateError('Giriş yapılmamış');
+    if (uid == null) throw StateError(LanguageManager.isTr ? 'Giriş yapılmamış' : 'Not signed in');
 
     final roomHabit = RoomHabit.fromHabit(
       habit,
@@ -498,21 +521,10 @@ class RoomService extends ChangeNotifier {
     RoomHabit updatedHabit,
   ) async {
     final existingHabit = await _repo.getRoomHabit(roomId, updatedHabit.id);
-    final habitData = updatedHabit.toJson();
-    if (existingHabit != null) {
-      habitData['startDate'] = existingHabit.startDate;
-      habitData['endDate'] = existingHabit.endDate;
-      habitData['createdBy'] = existingHabit.createdBy;
-      habitData['createdAt'] = existingHabit.createdAt.toIso8601String();
-    } else {
-      habitData.remove('startDate');
-      habitData.remove('endDate');
-    }
-
     await _repo.updateRoomHabit(
       roomId,
       updatedHabit.id,
-      habitData,
+      updatedHabit.toUpdateJson(existingHabit),
     );
   }
 
@@ -889,7 +901,9 @@ class RoomService extends ChangeNotifier {
       toUid: toUid,
       toName: toName,
       message: message.isEmpty
-          ? '💪 $_displayName seni dürtüyor! Alışkanlıklarını tamamla!'
+          ? (LanguageManager.isTr
+              ? '💪 $_displayName seni dürtüyor! Alışkanlıklarını tamamla!'
+              : '💪 $_displayName is nudging you! Complete your habits!')
           : message,
       createdAt: DateTime.now(),
     );

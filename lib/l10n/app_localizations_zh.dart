@@ -9,77 +9,68 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get onboardingPlanLocal => 'Yanıtlarına göre başlangıç planın';
+  String get onboardingPlanLocal => '根据你的回答制定的入门计划';
 
   @override
-  String get onboardingPlanAi => 'Yanıtlarına göre AI destekli planın';
+  String get onboardingPlanAi => '根据你的回答，由 AI 辅助生成的计划';
 
   @override
-  String get onboardingPlanAdvice => 'İlk haftan için yol haritası';
+  String get onboardingPlanAdvice => '你的第一周指南';
 
   @override
-  String get onboardingPlanReason => 'Neden sana öneriliyor?';
+  String get onboardingPlanReason => '为什么向你推荐？';
 
   @override
-  String get onboardingPlanChooseOne =>
-      'İlk hafta birini seçerek başla. Sana uydukça yenilerini ekleyebilirsin.';
+  String get onboardingPlanChooseOne => '第一周先从一个开始。找到适合自己的节奏后，再逐步添加。';
 
   @override
-  String get onboardingPlanSaveError =>
-      'Alışkanlıkların kaydedilemedi. Seçimlerin burada; tekrar deneyebilirsin.';
+  String get onboardingPlanSaveError => '无法保存你的习惯。你的选择仍然保留，请重试。';
 
   @override
-  String get onboardingStoryWelcomeTitle =>
-      'İyi gelen bir hayat,\nsana ait bir ritim.';
+  String get onboardingStoryWelcomeTitle => '多一点自我。\n属于你的节奏。';
 
   @override
   String get onboardingStoryWelcomeBody =>
-      'Seni biraz tanıyalım. Mira ile hedeflerini küçük alışkanlıklara dönüştür, gününü planla ve nasıl hissettiğini takip et.';
+      '让我们先认识一下你。用 Mira 将目标化为小习惯，规划每一天，并关注自己的感受。';
 
   @override
-  String get onboardingStoryNote => '12 kısa soru · Kendi hızında';
+  String get onboardingStoryNote => '12 个简短问题 · 按自己的节奏来';
 
   @override
-  String get onboardingStoryVisionTitle => 'Hayallerine yer aç.';
+  String get onboardingStoryVisionTitle => '为梦想留出空间。';
 
   @override
-  String get onboardingStoryVisionBody =>
-      'Vizyon panonla sana ilham veren hedefleri bir araya getir.';
+  String get onboardingStoryVisionBody => '把激励你的目标汇集到愿景板上。';
 
   @override
-  String get onboardingStoryRoutineTitle => 'Küçük adımlar, günlük ilerleme.';
+  String get onboardingStoryRoutineTitle => '小小步伐，日日进步。';
 
   @override
-  String get onboardingStoryRoutineBody =>
-      'Alışkanlıkların ve haftalık planın, yapmak istediklerine yer açsın.';
+  String get onboardingStoryRoutineBody => '让习惯和每周计划为你在意的事情留出空间。';
 
   @override
-  String get onboardingStoryBalanceTitle => 'Kendine kulak ver.';
+  String get onboardingStoryBalanceTitle => '倾听自己。';
 
   @override
-  String get onboardingStoryBalanceBody =>
-      'Ruh halini takip et; sana iyi gelen anları fark et.';
+  String get onboardingStoryBalanceBody => '追踪你的情绪，留意那些让你感觉良好的时刻。';
 
   @override
-  String get onboardingStoryConnectionTitle => 'Birlikte ilerle.';
+  String get onboardingStoryConnectionTitle => '共同成长。';
 
   @override
-  String get onboardingStoryConnectionBody =>
-      'Ortak odalarda hedeflerini paylaş, birbirinizden güç alın.';
+  String get onboardingStoryConnectionBody => '在房间里分享你的目标，一路互相鼓励。';
 
   @override
-  String get onboardingStoryAnswerHint => 'Bu ifade seni ne kadar anlatıyor?';
+  String get onboardingStoryAnswerHint => '这句话有多符合你？';
 
   @override
-  String get onboardingStoryResult => 'Kendimi keşfet';
+  String get onboardingStoryResult => '探索我的个性';
 
   @override
-  String get onboardingStoryLoading =>
-      'Yanıtlarından sana özel öneriler hazırlıyoruz…';
+  String get onboardingStoryLoading => '正在将你的回答转化为个性化建议…';
 
   @override
-  String get onboardingStoryError =>
-      'Önerilerini şu an hazırlayamadık. Yanıtların burada; tekrar deneyebilirsin.';
+  String get onboardingStoryError => '暂时无法准备你的建议。你的回答仍然保留，请重试。';
 
   @override
   String get about => '关于';
@@ -124,8 +115,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addImage => '添加图片';
 
   @override
-  String get addMoodNoteHint =>
-      'Bu hissi veya anı hatırlamanıza\nyardımcı olacak bir not ekleyin';
+  String get addMoodNoteHint => '添加备注，帮助你记住\n这种感受或这个时刻';
 
   @override
   String get addNew => '新增';
@@ -297,7 +287,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get annualPlanDesc => '12 个月连续访问';
 
   @override
-  String get anythingElseToAdd => 'Ekleyecek başka bir şeyiniz var\nmı?';
+  String get anythingElseToAdd => '还有什么要补充的吗？';
 
   @override
   String get appTitle => 'Mira';
@@ -1186,8 +1176,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emotionConfused => '困惑';
 
   @override
-  String get emotionDescription =>
-      'Duygu, bir olay veya anlamlı deneyim nedeniyle\noluşan mutluluk, sinir veya mutsuzluk gibi kısa\nsüreli tepkidir.';
+  String get emotionDescription => '情绪是由某个事件或经历引起的短期反应，\n例如快乐、愤怒或悲伤。';
 
   @override
   String get emotionDistracted => '分心';
@@ -1350,10 +1339,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get featureAdvancedFinance => '高级财务功能';
 
   @override
+  String get featureAdvancedFinanceDesc => '设置每月支出预算';
+
+  @override
   String get featureAdvancedHabits => '高级习惯创建';
 
   @override
-  String get featureAiBioClock => 'AI 动力生物钟';
+  String get featureAdvancedHabitsDesc => '带有数量、时长和子任务目标的习惯';
+
+  @override
+  String get featureAiBioClock => '生物钟';
 
   @override
   String get featureAiBioClockDesc => '基于生物节律的最佳时机';
@@ -1368,10 +1363,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get featureBackup => '备份功能';
 
   @override
+  String get featureBackupDesc => '手动或自动备份到 Google 云端硬盘';
+
+  @override
   String get featurePremiumThemes => '高级主题';
 
   @override
+  String get featurePremiumThemesDesc => '4 款额外配色主题';
+
+  @override
   String get featureVisionCreation => '愿景创建';
+
+  @override
+  String get featureVisionCreationDesc => '将目标汇集到可视化看板';
 
   @override
   String get feelingMoreSpecific => '让我们更具体地描述这种感觉';
@@ -1806,7 +1810,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyTitle => '历史记录';
 
   @override
-  String get historyTooltip => 'Geçmiş';
+  String get historyTooltip => '历史记录';
 
   @override
   String get hourShort => '小时';
@@ -2200,8 +2204,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moodImproving => '您的情绪正在好转！';
 
   @override
-  String get moodLevelDescription =>
-      'Ruh hali, uzun süreli genel duygu durumudur.';
+  String get moodLevelDescription => '心境是你长期的整体情感状态。';
 
   @override
   String get moodNeutral => '一般';
@@ -2210,16 +2213,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moodNeutralDesc => '我感觉一般';
 
   @override
-  String get moodNext => 'Sonraki';
+  String get moodNext => '下一步';
 
   @override
   String get moodOk => '一般';
 
   @override
-  String get moodSave => 'Kaydet';
+  String get moodSave => '保存';
 
   @override
-  String get moodScreenTitle => 'Ruh Hali Kaydı';
+  String get moodScreenTitle => '情绪日记';
 
   @override
   String get moodSelection => '情绪选择';
@@ -2980,73 +2983,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get retry => '重试';
 
   @override
-  String get rhythmA1_1 => '22:00 – 23:00';
+  String get rhythmA1_1 => '05:00 – 06:30';
 
   @override
-  String get rhythmA1_2 => '23:00 – 00:00';
+  String get rhythmA1_2 => '06:30 – 07:45';
 
   @override
-  String get rhythmA1_3 => '00:00 – 01:00';
+  String get rhythmA1_3 => '07:45 – 09:45';
 
   @override
-  String get rhythmA1_4 => '01:00 之后';
+  String get rhythmA1_4 => '09:45 – 11:00';
 
   @override
   String get rhythmA1_5 => '11:00 – 12:00';
 
   @override
-  String get rhythmA2_1 => '06:00 – 07:00';
+  String get rhythmA2_1 => '非常疲倦';
 
   @override
-  String get rhythmA2_2 => '07:00 – 08:00';
+  String get rhythmA2_2 => '相当疲倦';
 
   @override
-  String get rhythmA2_3 => '08:00 – 09:00';
+  String get rhythmA2_3 => '有点疲倦';
 
   @override
-  String get rhythmA2_4 => '09:00 之后';
+  String get rhythmA2_4 => '完全不疲倦';
 
   @override
-  String get rhythmA3_1 => '清晨';
+  String get rhythmA3_1 => '20:00 – 21:00';
 
   @override
-  String get rhythmA3_2 => '上午中段';
+  String get rhythmA3_2 => '21:00 – 22:15';
 
   @override
-  String get rhythmA3_3 => '下午';
+  String get rhythmA3_3 => '22:15 – 00:30';
 
   @override
-  String get rhythmA3_4 => '晚上';
+  String get rhythmA3_4 => '00:30 – 01:45';
 
   @override
-  String get rhythmA3_5 => '没区别';
+  String get rhythmA3_5 => '01:45 – 03:00';
 
   @override
-  String get rhythmA4_1 => '早晨';
+  String get rhythmA4_1 => '05:00 – 09:00';
 
   @override
-  String get rhythmA4_2 => '中午';
+  String get rhythmA4_2 => '09:00 – 14:00';
 
   @override
-  String get rhythmA4_3 => '晚上';
+  String get rhythmA4_3 => '14:00 – 17:00';
 
   @override
-  String get rhythmA4_4 => '深夜';
+  String get rhythmA4_4 => '17:00 – 21:00';
 
   @override
-  String get rhythmA4_5 => '因天而异';
+  String get rhythmA4_5 => '21:00 – 05:00';
 
   @override
-  String get rhythmA5_1 => '早起型';
+  String get rhythmA5_1 => '肯定是早晨型';
 
   @override
-  String get rhythmA5_2 => '较偏向早起型';
+  String get rhythmA5_2 => '偏早晨型';
 
   @override
-  String get rhythmA5_3 => '较偏向晚睡型';
+  String get rhythmA5_3 => '偏夜晚型';
 
   @override
-  String get rhythmA5_4 => '晚睡型';
+  String get rhythmA5_4 => '肯定是夜晚型';
 
   @override
   String get rhythmAnalyzing => 'Live Rhythm 正在分析...';
@@ -3085,13 +3088,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rhythmLightHint => '邮件、社交媒体、琐事';
 
   @override
-  String get rhythmQ1 => '你通常几点睡觉？';
+  String get rhythmQ1 => '如果完全由你决定，而且第二天没有安排，你会几点起床？';
 
   @override
-  String get rhythmQ2 => '你通常几点起床？';
+  String get rhythmQ2 => '醒来后的头半个小时里，你通常感到有多疲倦？';
 
   @override
-  String get rhythmQ3 => '什么时候处理困难任务你觉得最舒服？';
+  String get rhythmQ3 => '今晚你有空，第二天也没有安排。你会几点睡觉？';
 
   @override
   String get rhythmQ4 => '一天中什么时候你感觉状态最好（精力最充沛）？';
@@ -4421,8 +4424,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whichDaysActive => '哪些天应该活跃？';
 
   @override
-  String get whichEmotionsExpress =>
-      'Hangi duygular hislerinizi\nen iyi şekilde ifade ediyor?';
+  String get whichEmotionsExpress => '哪些情绪最能表达\n你的感受？';
 
   @override
   String get whichMonthDays => '月份中的哪几天？';
@@ -4434,7 +4436,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whichYearDays => '年份中的哪几天？';
 
   @override
-  String get whyDoYouFeelThisWay => 'Bu şekilde hissetmenizin nedeni\nnedir?';
+  String get whyDoYouFeelThisWay => '你有这种感受的原因\n是什么？';
 
   @override
   String get wizardFinish => '完成';
@@ -4506,85 +4508,82 @@ class AppLocalizationsZh extends AppLocalizations {
   String get yourMoodToday => '你今天的情绪';
 
   @override
-  String get activeGoal => 'Aktif Hedef';
+  String get activeGoal => '当前目标';
 
   @override
-  String get goals => 'Hedefler';
+  String get goals => '目标';
 
   @override
   String todayStepsCount(Object count) {
-    return 'Bugün $count adımın var';
+    return '今日步骤：$count 个';
   }
 
   @override
   String todayTasksCount(Object count) {
-    return 'Bugün $count görev var';
+    return '今日任务：$count 个';
   }
 
   @override
   String percentCompleted(Object percent) {
-    return '%$percent tamamlandı';
+    return '已完成 $percent%';
   }
 
   @override
-  String get goalSummary => 'Hedef Özeti';
+  String get goalSummary => '目标概览';
 
   @override
-  String get goToGoal => 'Hedefe Git';
+  String get goToGoal => '前往目标';
 
   @override
-  String get viewAllGoals => 'Tüm Hedefleri Gör';
+  String get viewAllGoals => '查看所有目标';
 
   @override
-  String get todaySteps => 'Bugün için Adımlar';
+  String get todaySteps => '今日步骤';
 
   @override
-  String get todayStepsDone => 'Bugünkü adımlarını tamamladın! 🌟';
+  String get todayStepsDone => '你已完成今天的步骤！🌟';
 
   @override
-  String get linkedHabits => 'Bağlı Alışkanlıklar';
+  String get linkedHabits => '已关联的习惯';
 
   @override
-  String get oneTimeTasks => 'Tek Seferlik Görevler';
+  String get oneTimeTasks => '一次性任务';
 
   @override
-  String get addSmallStep => 'Bu hedef için küçük adım ekle';
+  String get addSmallStep => '为这个目标添加一小步';
 
   @override
-  String get addSmallStepSubtitle =>
-      'Hedefe ulaştıran günlük bir eylem belirle';
+  String get addSmallStepSubtitle => '设定一个让你更接近目标的每日行动';
 
   @override
-  String get createNewHabit => 'Yeni Alışkanlık Oluştur';
+  String get createNewHabit => '创建新习惯';
 
   @override
-  String get createNewHabitSubtitle =>
-      'Bu hedefi destekleyen yeni bir rutin kur';
+  String get createNewHabitSubtitle => '建立一个支持此目标的新日常';
 
   @override
-  String get linkExistingHabit => 'Mevcut Alışkanlık Bağla';
+  String get linkExistingHabit => '关联已有习惯';
 
   @override
-  String get linkExistingHabitSubtitle =>
-      'Zaten takip ettiğin bir alışkanlığı hedefe ekle';
+  String get linkExistingHabitSubtitle => '将你已在追踪的习惯添加到此目标';
 
   @override
-  String get skipForNow => 'Şimdilik Atla';
+  String get skipForNow => '暂时跳过';
 
   @override
-  String get noLinkedHabits => 'Henüz bağlı bir alışkanlık yok';
+  String get noLinkedHabits => '暂无已关联的习惯';
 
   @override
-  String get addHabitStep => 'Alışkanlık Ekle';
+  String get addHabitStep => '添加习惯';
 
   @override
-  String get selectHabitsToLink => 'Bağlanacak Alışkanlıkları Seç';
+  String get selectHabitsToLink => '选择要关联的习惯';
 
   @override
-  String get setGoal => 'Hedef Belirle';
+  String get setGoal => '设定目标';
 
   @override
-  String get swipeGoalsHint => 'Geçiş için kaydır';
+  String get swipeGoalsHint => '滑动切换';
 
   @override
   String get notebookTapToOpen => '点击打开';

@@ -2,6 +2,7 @@ package com.koralabs.mira
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.koralabs.mira.widgets.PendingTicks
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -27,6 +28,34 @@ class MainActivity : FlutterFragmentActivity() {
         
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         
+        // Ticks made on the home screen widgets, collected by HomeWidgetService
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.koralabs.mira/home_widgets"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getPendingTicks" -> result.success(PendingTicks.all(applicationContext))
+                "confirmTicks" -> {
+                    val ticks = call.arguments<Map<String, Int>>() ?: emptyMap()
+                    PendingTicks.confirm(applicationContext, ticks)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.koralabs.mira/sound_preview"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "play" -> SoundPreview.play(applicationContext, call.arguments<String>())
+                "stop" -> SoundPreview.stop()
+                else -> return@setMethodCallHandler result.notImplemented()
+            }
+            result.success(null)
+        }
+
         // Check for pending actions when app starts
         checkPendingActions()
     }

@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -48,6 +50,24 @@ enum SupportedLanguage {
 class LanguageManager extends ChangeNotifier {
   static const String _languageKey = 'selected_language';
   static const String _isSystemLanguageKey = 'is_system_language';
+
+  static final ValueNotifier<SupportedLanguage?> _active = ValueNotifier(null);
+
+  /// Uygulama dili değişince haber verir (BuildContext olmayan yerler için).
+  static Listenable get activeChanges => _active;
+
+  /// Uygulamanın şu anki dili. Tercihler yüklenene kadar sistem dili.
+  static SupportedLanguage get active {
+    final locales = PlatformDispatcher.instance.locales;
+    return _active.value ??
+        (locales.isEmpty
+            ? SupportedLanguage.defaultLanguage
+            : SupportedLanguage.fromLocale(locales.first));
+  }
+
+  /// Uygulama Türkçe mi? Bildirim ve widget metinleri gibi BuildContext
+  /// olmayan yerler için.
+  static bool get isTr => active == SupportedLanguage.turkish;
 
   SupportedLanguage _currentLanguage = SupportedLanguage.defaultLanguage;
   bool _isSystemLanguage = true;
@@ -109,6 +129,7 @@ class LanguageManager extends ChangeNotifier {
 
   /// Sistem dilini kontrol et ve uygun dili seç
   void detectSystemLanguage() {
+    _active.value = _currentLanguage;
     final systemLocales = WidgetsBinding.instance.platformDispatcher.locales;
     if (systemLocales.isNotEmpty) {
       final detectedLanguage = SupportedLanguage.fromLocale(
@@ -117,6 +138,7 @@ class LanguageManager extends ChangeNotifier {
 
       if (_isSystemLanguage) {
         _currentLanguage = detectedLanguage;
+        _active.value = detectedLanguage;
         notifyListeners();
       }
     }
@@ -126,6 +148,7 @@ class LanguageManager extends ChangeNotifier {
   Future<void> changeLanguage(SupportedLanguage language) async {
     if (_currentLanguage != language || _isSystemLanguage) {
       _currentLanguage = language;
+      _active.value = language;
       _isSystemLanguage = false;
       await _saveLanguagePreferences();
       notifyListeners();

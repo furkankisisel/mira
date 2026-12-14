@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/media/media_store.dart';
+
 class ProfileRepository extends ChangeNotifier {
   ProfileRepository._();
   static final ProfileRepository instance = ProfileRepository._();
@@ -28,7 +30,11 @@ class ProfileRepository extends ChangeNotifier {
     _prefs ??= await SharedPreferences.getInstance();
     _name = _prefs?.getString(_kName) ?? '';
     _bio = _prefs?.getString(_kBio) ?? '';
-    _avatarPath = _prefs?.getString(_kAvatarPath);
+    final storedAvatar = _prefs?.getString(_kAvatarPath);
+    _avatarPath = await MediaStore.instance.keep(storedAvatar);
+    if (_avatarPath != null && _avatarPath != storedAvatar) {
+      await _prefs?.setString(_kAvatarPath, _avatarPath!);
+    }
     _avatarUrl = _prefs?.getString(_kAvatarUrl);
     notifyListeners();
   }
@@ -47,7 +53,8 @@ class ProfileRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setAvatarPath(String? path) async {
+  Future<void> setAvatarPath(String? picked) async {
+    final path = await MediaStore.instance.keep(picked);
     _avatarPath = path;
     final p = _prefs ?? await SharedPreferences.getInstance();
     if (path == null || path.isEmpty) {

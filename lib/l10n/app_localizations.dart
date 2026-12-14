@@ -2666,16 +2666,28 @@ abstract class AppLocalizations {
   /// **'Gelişmiş Finans Özellikleri'**
   String get featureAdvancedFinance;
 
+  /// No description provided for @featureAdvancedFinanceDesc.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aylık harcama bütçesi belirle'**
+  String get featureAdvancedFinanceDesc;
+
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
   /// **'Gelişmiş Alışkanlık Oluşturma'**
   String get featureAdvancedHabits;
 
+  /// No description provided for @featureAdvancedHabitsDesc.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sayı, süre ve alt görev hedefli alışkanlıklar'**
+  String get featureAdvancedHabitsDesc;
+
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
-  /// **'AI Destekli Biyolojik Saat'**
+  /// **'Biyolojik Saat'**
   String get featureAiBioClock;
 
   /// Auto-generated metadata
@@ -2702,17 +2714,35 @@ abstract class AppLocalizations {
   /// **'Yedekleme Özelliği'**
   String get featureBackup;
 
+  /// No description provided for @featureBackupDesc.
+  ///
+  /// In tr, this message translates to:
+  /// **'Google Drive\'a elle veya otomatik yedekleme'**
+  String get featureBackupDesc;
+
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
   /// **'Premium Temalar'**
   String get featurePremiumThemes;
 
+  /// No description provided for @featurePremiumThemesDesc.
+  ///
+  /// In tr, this message translates to:
+  /// **'4 ek renk teması'**
+  String get featurePremiumThemesDesc;
+
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
   /// **'Vizyon Oluşturma'**
   String get featureVisionCreation;
+
+  /// No description provided for @featureVisionCreationDesc.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hedeflerini görsel bir panoda topla'**
+  String get featureVisionCreationDesc;
 
   /// Auto-generated metadata
   ///
@@ -6005,31 +6035,31 @@ abstract class AppLocalizations {
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
-  /// **'Tamamen kendi isteğinize bırakılsaydı ve ertesi gün zorunlu bir işiniz olmasaydı, saat kaçta kalkardınız?'**
+  /// **'Tamamen sana kalsaydı ve ertesi gün zorunlu bir işin olmasaydı, saat kaçta kalkardın?'**
   String get rhythmQ1;
 
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
-  /// **'Sabah uyandıktan sonraki ilk yarım saatte kendinizi genelde ne kadar yorgun hissedersiniz?'**
+  /// **'Uyandıktan sonraki ilk yarım saatte kendini genelde ne kadar yorgun hissedersin?'**
   String get rhythmQ2;
 
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
-  /// **'Akşamları tamamen serbestsiniz ve ertesi gün bir zorunluluğunuz yok. Saat kaçta uyurdunuz?'**
+  /// **'Akşamın tamamen serbest ve ertesi gün bir zorunluluğun yok. Saat kaçta uyurdun?'**
   String get rhythmQ3;
 
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
-  /// **'Günün hangi saatinde kendinizi en iyi (enerjik) hissedersiniz?'**
+  /// **'Günün hangi saatlerinde kendini en iyi ve en enerjik hissedersin?'**
   String get rhythmQ4;
 
   /// Auto-generated metadata
   ///
   /// In tr, this message translates to:
-  /// **'\"Sabah insanı\" mı yoksa \"Akşam insanı\" mı olduğunuzu düşünüyorsunuz?'**
+  /// **'Kendini sabah insanı mı, akşam insanı mı olarak görüyorsun?'**
   String get rhythmQ5;
 
   /// Auto-generated metadata

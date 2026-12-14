@@ -245,6 +245,7 @@ class _TimelineHabitRowState extends State<TimelineHabitRow>
   }
 
   String? _resolveMetricProgress() {
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final habit = widget.habit;
     final isDone = widget.isCompleted ?? habit.isCompleted;
 
@@ -252,9 +253,9 @@ class _TimelineHabitRowState extends State<TimelineHabitRow>
         habit.habitType == HabitType.timer) {
       final unitStr = habit.unit?.isNotEmpty == true
           ? ' ${habit.unit}'
-          : (habit.habitType == HabitType.timer ? ' dk' : '');
+          : (habit.habitType == HabitType.timer ? (isTr ? ' dk' : ' min') : '');
       if (isDone) {
-        return 'Tamamlandı (${habit.targetCount}$unitStr)';
+        return '${isTr ? 'Tamamlandı' : 'Completed'} (${habit.targetCount}$unitStr)';
       }
       return '${widget.currentProgress} / ${habit.targetCount}$unitStr';
     }
@@ -263,13 +264,15 @@ class _TimelineHabitRowState extends State<TimelineHabitRow>
       if (subtasks.isNotEmpty) {
         final done = subtasks.where((s) => s.isCompleted).length;
         if (isDone) {
-          return 'Tüm alt görevler yapıldı (${subtasks.length}/${subtasks.length})';
+          return '${isTr ? 'Tüm alt görevler yapıldı' : 'All subtasks done'} (${subtasks.length}/${subtasks.length})';
         }
-        return '$done / ${subtasks.length} alt görev tamamlandı';
+        return isTr
+            ? '$done / ${subtasks.length} alt görev tamamlandı'
+            : '$done / ${subtasks.length} subtasks done';
       }
     }
     if (habit.targetCount > 0 && habit.unit != null && habit.unit!.isNotEmpty) {
-      return 'Hedef: ${habit.targetCount} ${habit.unit}';
+      return '${isTr ? 'Hedef' : 'Target'}: ${habit.targetCount} ${habit.unit}';
     }
     return null;
   }

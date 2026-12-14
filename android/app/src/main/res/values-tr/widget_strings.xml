@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget names -->
+    <string name="widget_today_habits_name">Bugünün Alışkanlıkları</string>
+    <string name="widget_live_rhythm_name">Canlı Ritim</string>
+    <string name="widget_finance_name">Bugünün Finansı</string>
+    <string name="widget_mood_name">Duygu Durumu</string>
+    <string name="widget_single_streak_name">Alışkanlık Streak</string>
+    <string name="widget_all_streaks_name">Tüm Streak\'ler</string>
+    <string name="widget_friends_race_name">Arkadaş Yarışı</string>
+
+    <!-- Widget descriptions -->
+    <string name="widget_today_habits_description">Bugünkü alışkanlıklarınızı gösterir; uygulamayı açmadan işaretleyin</string>
+    <string name="widget_rhythm_description">Canlı ritminizi ve odak alışkanlığınızı gösterir</string>
+    <string name="widget_finance_description">Bugünkü gelir ve giderlerinizi gösterir</string>
+    <string name="widget_mood_description">Bugünkü duygu durumunuzu tek dokunuşla kaydedin</string>
+    <string name="widget_single_streak_description">Odak alışkanlığınızın streak\'ini gösterir; dokunup işaretleyin</string>
+    <string name="widget_all_streaks_description">Tüm alışkanlıkların streak\'lerini gösterir</string>
+    <string name="widget_friends_race_description">Arkadaşlarınla zirveye tırman</string>
+
+    <!-- Common widget strings -->
+    <string name="widget_loading">Yükleniyor...</string>
+
+    <!-- Texts drawn inside the widgets -->
+    <string name="widget_today">Bugün</string>
+    <string name="widget_rhythm_default_window">Yansıma Zamanı</string>
+    <string name="widget_rhythm_no_focus">Odak alışkanlığı yok</string>
+    <string name="widget_rhythm_no_focus_hint">Bir alışkanlığı odak olarak ayarlayın</string>
+    <string name="widget_tap_to_add">Eklemek için dokun</string>
+    <plurals name="widget_streak_days">
+        <item quantity="one">gün</item>
+        <item quantity="other">gün</item>
+    </plurals>
+    <string name="widget_all_streaks_title">Streak\'lerim</string>
+    <string name="widget_all_streaks_empty">Henüz streak yok</string>
+    <string name="widget_all_streaks_empty_hint">Alışkanlıklarınızı tamamlayın!</string>
+    <string name="widget_all_done">Hepsi tamam 🎉</string>
+    <string name="widget_no_habits">Henüz alışkanlık yok</string>
+    <string name="widget_no_habits_today">Bugün için alışkanlık yok</string>
+    <string name="widget_tick">Tamamla: %1$s</string>
+    <string name="widget_untick">Geri al: %1$s</string>
+    <string name="widget_done">Tamamlandı: %1$s</string>
+    <string name="widget_open">Uygulamada aç: %1$s</string>
+    <string name="widget_subtasks">%1$d / %2$d alt görev</string>
+    <string name="widget_minutes">dk</string>
+    <string name="widget_rhythm_focus">Odak Zamanı</string>
+    <string name="widget_rhythm_energy">Enerji Zamanı</string>
+    <string name="widget_rhythm_light">Hafif Zaman</string>
+    <string name="widget_rhythm_next">Sırada: %1$s · %2$s</string>
+    <string name="widget_mood_question">Bugün nasılsın?</string>
+    <string name="widget_mood_1">Berbat</string>
+    <string name="widget_mood_2">Kötü</string>
+    <string name="widget_mood_3">Normal</string>
+    <string name="widget_mood_4">İyi</string>
+    <string name="widget_mood_5">Mükemmel</string>
+    <string name="widget_income">Gelir</string>
+    <string name="widget_expense">Gider</string>
+    <plurals name="widget_race_left">
+        <item quantity="one">Zirveye %d görevin kaldı</item>
+        <item quantity="other">Zirveye %d görevin kaldı</item>
+    </plurals>
+    <string name="widget_race_empty">Henüz odan yok</string>
+    <string name="widget_race_empty_hint">Arkadaşlarını davet et, birlikte tırmanın</string>
+    <string name="widget_race_no_tasks">İlk görev eklenince yol açılır</string>
+    <string name="widget_race_rest_day">Bugün dinlenme günü</string>
+    <string name="widget_race_finished">Ekip zirvede, bayrak dikildi</string>
+    <string name="widget_race_leading">Bugün zirvede sen varsın</string>
+    <string name="widget_race_level">Bir üst sırayla berabersin</string>
+    <string name="widget_race_behind">%2$d. sıraya %1$d XP kaldı</string>
+    <string name="widget_race_done">Sen bitirdin, ekip yolda</string>
+    <string name="widget_race_you">sen</string>
+    <string name="widget_race_next_room">Sonraki oda</string>
+</resources>

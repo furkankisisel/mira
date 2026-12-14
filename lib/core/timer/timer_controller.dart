@@ -8,6 +8,7 @@ import '../../features/habit/domain/habit_repository.dart';
 import '../../features/habit/domain/habit_types.dart';
 import '../../features/social/data/room_service.dart';
 import '../../features/notifications/services/notification_service.dart';
+import '../language_manager.dart';
 import 'package:vibration/vibration.dart';
 
 /// Zamanlayıcı modları
@@ -117,6 +118,9 @@ class TimerController extends ChangeNotifier with WidgetsBindingObserver {
       }
     });
   }
+
+  /// Re-reads the sessions after a backup was restored.
+  Future<void> reloadSessions() => _loadSessions();
 
   /// Session'ları SharedPreferences'tan yükle ve eski olanları temizle
   Future<void> _loadSessions() async {
@@ -315,6 +319,13 @@ class TimerController extends ChangeNotifier with WidgetsBindingObserver {
   Duration get pomodoroShortBreakDuration => _pomodoroShortBreak;
   Duration get pomodoroLongBreakDuration => _pomodoroLongBreak;
   int get pomodoroLongBreakInterval => _pomodoroLongBreakInterval;
+
+  /// How long the phase that is on now lasts as a whole.
+  Duration get pomodoroPhaseDuration => _pomodoroWorkPhase
+      ? _pomodoroWorkDuration
+      : _pomodoroCompletedWorkSessions % _pomodoroLongBreakInterval == 0
+          ? _pomodoroLongBreak
+          : _pomodoroShortBreak;
 
   bool get hasCountdown => _countdownTotal > Duration.zero;
 
@@ -548,14 +559,16 @@ class TimerController extends ChangeNotifier with WidgetsBindingObserver {
                       RoomService.instance.findHabitById(_activeTimerHabitId!))
                   : null;
               final habitName = habit?.title;
-              final displayTitle = habitName != null
-                  ? '⏰ $habitName: Süre Doldu!'
-                  : '⏰ Geri Sayım: Süre Doldu!';
+              final isTr = LanguageManager.isTr;
+              final displayTitle = isTr
+                  ? '⏰ ${habitName ?? 'Geri Sayım'}: Süre Doldu!'
+                  : '⏰ ${habitName ?? 'Countdown'}: Time is up!';
 
               NotificationService.instance.showTimerCompletedNotification(
                 title: displayTitle,
-                body:
-                    'Hedeflenen odaklanma süresi tamamlandı. Harika bir seans!',
+                body: isTr
+                    ? 'Hedeflenen odaklanma süresi tamamlandı. Harika bir seans!'
+                    : 'You reached your focus time. Great session!',
               );
               Vibration.vibrate(pattern: [0, 500, 200, 500]);
             }
@@ -571,11 +584,18 @@ class TimerController extends ChangeNotifier with WidgetsBindingObserver {
               Vibration.vibrate(pattern: [0, 500, 200, 500]);
               final wasWork = _pomodoroWorkPhase;
               _advancePomodoroPhase();
+              final isTr = LanguageManager.isTr;
               NotificationService.instance.showTimerCompletedNotification(
-                title: wasWork ? '☕ Mola Vakti Geldi!' : '💪 Çalışma Zamanı!',
+                title: wasWork
+                    ? (isTr ? '☕ Mola Vakti Geldi!' : '☕ Time for a break!')
+                    : (isTr ? '💪 Çalışma Zamanı!' : '💪 Time to work!'),
                 body: wasWork
-                    ? 'Pomodoro çalışma oturumu bitti. Şimdi dinlenme zamanı!'
-                    : 'Mola bitti! Yeni çalışma seansı başlıyor.',
+                    ? (isTr
+                        ? 'Pomodoro çalışma oturumu bitti. Şimdi dinlenme zamanı!'
+                        : 'Your Pomodoro work session is over. Time to rest!')
+                    : (isTr
+                        ? 'Mola bitti! Yeni çalışma seansı başlıyor.'
+                        : 'Break is over! A new work session is starting.'),
               );
               _updateNotification();
             }
@@ -624,18 +644,22 @@ class TimerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _updateNotification() {
+    final isTr = LanguageManager.isTr;
     final String modeLabel = switch (_activeMode) {
-      TimerMode.stopwatch => 'Kronometre',
-      TimerMode.countdown => 'Geri Sayım',
-      TimerMode.pomodoro =>
-        _pomodoroWorkPhase ? 'Pomodoro · Çalışma' : 'Pomodoro · Mola',
+      TimerMode.stopwatch => isTr ? 'Kronometre' : 'Stopwatch',
+      TimerMode.countdown => isTr ? 'Geri Sayım' : 'Countdown',
+      TimerMode.pomodoro => _pomodoroWorkPhase
+          ? (isTr ? 'Pomodoro · Çalışma' : 'Pomodoro · Work')
+          : (isTr ? 'Pomodoro · Mola' : 'Pomodoro · Break'),
     };
 
     // If waiting/paused, just show static time
     if (!isRunning) {
       NotificationService.instance.showTimerNotification(
-        title: '$modeLabel · Duraklatıldı',
-        body: '$formattedTime · Devam etmek için bildirimi kullan',
+        title: isTr ? '$modeLabel · Duraklatıldı' : '$modeLabel · Paused',
+        body: isTr
+            ? '$formattedTime · Devam etmek için bildirimi kullan'
+            : '$formattedTime · Use this notification to resume',
         isRunning: false,
         usesChronometer: false,
       );
@@ -668,8 +692,12 @@ class TimerController extends ChangeNotifier with WidgetsBindingObserver {
     NotificationService.instance.showTimerNotification(
       title: modeLabel,
       body: _activeMode == TimerMode.stopwatch
-          ? 'Süre: $formattedTime • Odaklanma zamanı'
-          : 'Kalan süre: $formattedTime',
+          ? (isTr
+              ? 'Süre: $formattedTime • Odaklanma zamanı'
+              : 'Time: $formattedTime • Focus time')
+          : (isTr
+              ? 'Kalan süre: $formattedTime'
+              : 'Time left: $formattedTime'),
       isRunning: true,
       when: when,
       usesChronometer: usesChronometer,

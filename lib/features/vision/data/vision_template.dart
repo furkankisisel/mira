@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/language_manager.dart';
 
 class VisionHabitTemplate {
   final String title;
@@ -87,7 +88,8 @@ class VisionHabitTemplate {
 
   static VisionHabitTemplate fromJson(Map<String, dynamic> m) =>
       VisionHabitTemplate(
-        title: m['title']?.toString() ?? 'Alışkanlık',
+        title: m['title']?.toString() ??
+            (LanguageManager.isTr ? 'Alışkanlık' : 'Habit'),
         description: m['description']?.toString(),
         type: (m['type']?.toString() ?? 'simple'),
         target: (m['target'] as num?)?.toInt(),

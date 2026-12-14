@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/room_service.dart';
 import '../../../l10n/app_localizations.dart';
+import 'widgets/room_game_ui.dart';
 
 /// Modern, tactile dialog for joining a room via a 6-character invite code.
 class JoinRoomDialog extends StatefulWidget {
@@ -86,285 +87,161 @@ class _JoinRoomDialogState extends State<JoinRoomDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final l10n = AppLocalizations.of(context);
-    final accent = const Color(0xFFF59E0B); // Warm amber for invite/key
-
-    final dialogBg = cs.surfaceContainerHigh;
-    final inputBg = cs.surfaceContainerLow;
-    final inputBorder =
-        cs.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.7);
 
     return Dialog(
-      backgroundColor: dialogBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-        side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.45 : 0.7),
-          width: 1.2,
-        ),
-      ),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
       child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: isDark ? 0.20 : 0.12),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: accent.withValues(alpha: isDark ? 0.40 : 0.28),
-                        width: 1.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.20),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(Icons.vpn_key_rounded,
-                        color: Color(0xFFF59E0B), size: 24),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.joinRoomTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                            fontSize: 18,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          l10n.joinRoomSubtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              Text(
-                l10n.joinRoomCodeMessage,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: isDark ? Colors.white70 : const Color(0xFF475569),
-                  fontSize: 13,
-                  height: 1.35,
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.joinRoomTitle,
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -.3),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.joinRoomCodeMessage,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 20),
+            _CodeField(
+              controller: _codeCtrl,
+              hasError: _error != null,
+              onChanged: () => setState(() => _error = null),
+              onSubmitted: _join,
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _error!,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: cs.error),
                 ),
               ),
-
-              const SizedBox(height: 14),
-
-              // Code Input with paste helper
-              Container(
-                decoration: BoxDecoration(
-                  color: inputBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: _error != null
-                        ? Colors.red.withValues(alpha: 0.6)
-                        : inputBorder,
-                    width: 1.2,
-                  ),
-                ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _codeCtrl,
-                        decoration: InputDecoration(
-                          hintText: '6 HANELİ KOD',
-                          hintStyle: TextStyle(
-                            color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-                            fontSize: 15,
-                            letterSpacing: 3,
-                          ),
-                          border: InputBorder.none,
-                          counterText: '',
-                        ),
-                        textCapitalization: TextCapitalization.characters,
-                        maxLength: 6,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                              RegExp(r'[A-Za-z0-9]')),
-                          UpperCaseTextFormatter(),
-                        ],
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 6,
-                          fontFamily: 'monospace',
-                          color:
-                              Theme.of(context).colorScheme.onSurface,
-                        ),
-                        onChanged: (_) {
-                          if (_error != null) setState(() => _error = null);
-                        },
-                        onSubmitted: (_) => _join(),
-                      ),
-                    ),
-                    // Paste action button
-                    GestureDetector(
-                      onTap: _pasteFromClipboard,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: isDark ? 0.20 : 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color:
-                                accent.withValues(alpha: isDark ? 0.35 : 0.25),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.content_paste_rounded,
-                                size: 14, color: accent),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Yapıştır',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: accent,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _pasteFromClipboard,
+                icon: const Icon(Icons.content_paste_rounded, size: 18),
+                label: Text(isTr ? 'Kodu yapıştır' : 'Paste code'),
               ),
-
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Text(
-                    _error!,
-                    style: const TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: _loading ? null : () => Navigator.pop(context),
+                  child: Text(l10n.cancelButton),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: GameButton(
+                    label: l10n.joinButton,
+                    busy: _loading,
+                    onTap: _codeCtrl.text.length == 6 ? _join : null,
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-              const SizedBox(height: 24),
+/// Six boxes drawn over one invisible text field.
+class _CodeField extends StatelessWidget {
+  const _CodeField({
+    required this.controller,
+    required this.hasError,
+    required this.onChanged,
+    required this.onSubmitted,
+  });
+  final TextEditingController controller;
+  final bool hasError;
+  final VoidCallback onChanged;
+  final VoidCallback onSubmitted;
 
-              // Action buttons
-              Row(
-                children: [
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final text = controller.text;
+    return SizedBox(
+      height: 56,
+      child: Stack(
+        children: [
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < 6; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
                   Expanded(
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: cs.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: hasError
+                              ? cs.error
+                              : i == text.length
+                                  ? cs.primary
+                                  : cs.onSurface.withValues(alpha: .12),
+                          width: i == text.length ? 2 : 1,
                         ),
                       ),
-                      onPressed: _loading ? null : () => Navigator.pop(context),
                       child: Text(
-                        l10n.cancelButton,
-                        style: TextStyle(
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: GestureDetector(
-                      onTap: _loading ? null : _join,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          gradient: LinearGradient(
-                            colors: [
-                              accent,
-                              const Color(0xFFD97706),
-                            ],
-                          ),
-                          border: Border.all(
-                            color: Colors.white
-                                .withValues(alpha: isDark ? 0.25 : 0.50),
-                            width: 1.2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(
-                                  alpha: isDark ? 0.35 : 0.25),
-                              blurRadius: 14,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: _loading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.login_rounded,
-                                      color: Colors.white, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.joinButton,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                        i < text.length ? text[i] : '',
+                        textScaler: TextScaler.noScaling,
+                        style: theme.textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          Positioned.fill(
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              showCursor: false,
+              maxLength: 6,
+              expands: true,
+              maxLines: null,
+              minLines: null,
+              keyboardType: TextInputType.visiblePassword,
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.characters,
+              style: const TextStyle(color: Colors.transparent),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                counterText: '',
+              ),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+                UpperCaseTextFormatter(),
+              ],
+              onChanged: (_) => onChanged(),
+              onSubmitted: (_) => onSubmitted(),
+            ),
+          ),
+        ],
       ),
     );
   }

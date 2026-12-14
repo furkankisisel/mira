@@ -1,86 +1,124 @@
-import WidgetKit
+import AppIntents
 import SwiftUI
+import WidgetKit
 
-struct MoodEntry: TimelineEntry {
-    let date: Date
-    let data: WidgetDataProvider.MoodData
-}
-
-struct MoodProvider: TimelineProvider {
-    func placeholder(in context: Context) -> MoodEntry {
-        MoodEntry(date: Date(), data: WidgetDataProvider.getMoodData())
-    }
-    
-    func getSnapshot(in context: Context, completion: @escaping (MoodEntry) -> Void) {
-        let entry = MoodEntry(date: Date(), data: WidgetDataProvider.getMoodData())
-        completion(entry)
-    }
-    
-    func getTimeline(in context: Context, completion: @escaping (Timeline<MoodEntry>) -> Void) {
-        let entry = MoodEntry(date: Date(), data: WidgetDataProvider.getMoodData())
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: Date())!
-        let timeline = Timeline(entries: [entry], policy: .after(nextUpdate))
-        completion(timeline)
+extension WidgetScope {
+    /// 1 to 5, or nil while today has no entry.
+    fileprivate var todaysMood: Int? {
+        if let tick = PendingTicks.all()[PendingTicks.moodKey(day: today.key)] { return tick }
+        guard string("mood_date") == today.key, flag("mood_has_entry") else { return nil }
+        let mood = Int(number("mood_value"))
+        return (1...5).contains(mood) ? mood : nil
     }
 }
 
+/// Today's mood; one tap on a face records it.
 struct MoodWidgetView: View {
-    var entry: MoodEntry
-    @Environment(\.colorScheme) var colorScheme
-    
+    let entry: MiraEntry
+
     var body: some View {
-        let data = entry.data
-        
+        WidgetFrame(entry) { scope in
+            MoodContent(scope: scope, mood: scope.todaysMood)
+        } picture: { scope, landscape in
+            landscape.weather(scope.todaysMood, scope.world, dark: scope.colors.isDark)
+        }
+    }
+}
+
+private struct MoodContent: View {
+    let scope: WidgetScope
+    let mood: Int?
+
+    var body: some View {
+        let texts = scope.texts
+        let colors = scope.colors
         VStack(spacing: 8) {
-            // Large Emoji
-            Text(data.emoji)
-                .font(.system(size: 40))
-            
-            // Mood Label
-            Text(data.label)
-                .font(.subheadline)
-                .fontWeight(.bold)
-                .foregroundColor(.widgetText)
-            
-            Text("Bugün")
-                .font(.caption2)
-                .foregroundColor(.widgetSecondaryText)
-            
-            if data.hasEntry && !data.note.isEmpty {
-                Text(data.note)
-                    .font(.caption2)
-                    .foregroundColor(.widgetSecondaryText)
-                    .lineLimit(1)
+            if let mood, !scope.isWide {
+                MoodFace(score: mood, size: 64, isFlat: colors.isFlat)
+                VStack(spacing: 0) {
+                    Text(texts.mood(mood)).look(17, colors.text, .bold)
+                    Text(texts.today).look(12, colors.text)
+                }
+            } else {
+                Text(mood.map { "\(texts.today): \(texts.mood($0))" } ?? texts.moodQuestion)
+                    .look(scope.isWide ? 17 : 15, colors.text, .bold, lines: 2)
                     .multilineTextAlignment(.center)
-            } else if !data.hasEntry {
-                Text("Eklemek için dokun")
-                    .font(.caption2)
-                    .foregroundColor(.widgetAccent)
+                if scope.isWide {
+                    faces(1...5, size: 42)
+                } else {
+                    VStack(spacing: 0) {
+                        faces(1...3, size: 34)
+                        faces(4...5, size: 34)
+                    }
+                }
             }
         }
+        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
-        .containerBackground(for: .widget) {
-            Color.widgetBackground
+    }
+
+    private func faces(_ scores: ClosedRange<Int>, size: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(scores), id: \.self) { score in
+                Button(intent: TickIntent(mood: score, day: scope.today)) {
+                    MoodFace(
+                        score: score,
+                        size: mood == nil || mood == score ? size : size * 0.7,
+                        isFlat: scope.colors.isFlat
+                    )
+                    .frame(width: size + 10, height: size + 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(scope.texts.mood(score))
+            }
+        }
+    }
+}
+
+extension Landscape {
+    /// The mood as weather over the hills: rain, clouds, sun, and a rainbow on top.
+    fileprivate func weather(_ mood: Int?, _ world: World, dark: Bool) {
+        let white = Tint.white.opacity(dark ? 0.15 : 0.7)
+        switch mood {
+        case 1: themeSky(Tint(0xFF9AA8B4), Tint(0xFFCFD7DA), dark: dark)
+        case 2: themeSky(Tint(0xFFB0BEC7), Tint(0xFFDDE2E1), dark: dark)
+        default: themeSky(world.palette.skyTop, world.palette.skyBottom, dark: dark)
+        }
+        if mood == 5 { rainbow(w * 0.5, h * 0.95, min(w * 0.46, h * 0.85)) }
+        if (mood ?? 3) >= 3 { light(w * 0.87, h * 0.12, mood == 3 ? 9 : 11) }
+        switch mood {
+        case 1, 2:
+            cloud(w * 0.16, h * 0.14, 1.3, white)
+            cloud(w * 0.84, h * 0.12, 1.5, white)
+            cloud(w * 0.52, h * 0.07, 1, white)
+        case 3:
+            cloud(w * 0.8, h * 0.13, 0.9, white)
+            cloud(w * 0.16, h * 0.08, 0.8, white)
+        default:
+            cloud(w * 0.18, h * 0.09, 0.8, white)
+        }
+        if mood == 1 { rain(from: h * 0.2, to: h * 0.8) }
+        ridges(world, 0.82)
+        let plants: [(CGFloat, CGFloat)] = [(0.07, 0.2), (0.14, 0.14), (0.93, 0.22)]
+        for (x, size) in plants {
+            plant(world.plant, w * x, groundAt(w * x, 0.82) + 3, h * size)
         }
     }
 }
 
 struct MoodWidget: Widget {
-    let kind: String = "MoodWidget"
-    
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: MoodProvider()) { entry in
+        let texts = WidgetTexts.current
+        return StaticConfiguration(kind: "MoodWidget", provider: MiraProvider()) { entry in
             MoodWidgetView(entry: entry)
         }
-        .configurationDisplayName("Duygu Durumu")
-        .description("Bugünkü duygu durumunuzu gösterir")
-        .supportedFamilies([.systemSmall])
+        .mira(texts.moodName, texts.moodDescription, [.systemSmall, .systemMedium])
     }
 }
 
 #Preview(as: .systemSmall) {
     MoodWidget()
 } timeline: {
-    MoodEntry(date: Date(), data: WidgetDataProvider.getMoodData())
+    MiraEntry(date: Date())
 }

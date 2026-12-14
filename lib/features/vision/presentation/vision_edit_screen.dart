@@ -102,7 +102,12 @@ class _VisionEditScreenState extends State<VisionEditScreen> {
   Future<void> _pickImage() async {
     try {
       final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 88,
+      );
       if (image != null) {
         setState(() => _imagePath = image.path);
       }

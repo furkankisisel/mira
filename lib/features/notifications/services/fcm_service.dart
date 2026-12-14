@@ -3,6 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import '../../../core/language_manager.dart';
+import '../data/notification_settings_repository.dart';
+import '../data/notification_sound.dart';
 import 'notification_service.dart';
 
 /// Top-level background message handler required by `firebase_messaging`.
@@ -35,6 +38,10 @@ class FcmService {
     if (_initialized) return;
     _initialized = true;
 
+    // Push texts are built on the server, so it must know the app language.
+    LanguageManager.activeChanges.addListener(_saveLanguageToFirestore);
+    NotificationService.instance.onSoundsChanged = _savePushSound;
+
     try {
       // 1. Request notification permissions
       final settings = await _messaging.requestPermission(
@@ -62,7 +69,8 @@ class FcmService {
           print('🔔 FCM Foreground Message: ${message.data}');
         }
         final notification = message.notification;
-        final title = notification?.title ?? message.data['title'] ?? 'Mira Sosyal Oda';
+        final title = notification?.title ?? message.data['title'] ??
+            (LanguageManager.isTr ? 'Mira Sosyal Oda' : 'Mira Social Room');
         final body = notification?.body ?? message.data['body'] ?? '';
         final roomId = message.data['roomId'] as String?;
 
@@ -72,7 +80,9 @@ class FcmService {
           title: title,
           body: body,
           payload: roomId != null ? 'room:$roomId' : null,
-          subText: 'Mira • Sosyal Bildirim',
+          subText: LanguageManager.isTr
+              ? 'Mira • Sosyal Bildirim'
+              : 'Mira • Social',
         );
       });
 
@@ -139,6 +149,7 @@ class FcmService {
       final userRef = _db.collection('users').doc(uid);
       await userRef.set({
         'fcmTokens': FieldValue.arrayUnion([token]),
+        'language': LanguageManager.active.code,
         'lastFcmUpdate': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
@@ -148,6 +159,49 @@ class FcmService {
     } catch (e) {
       if (kDebugMode) {
         print('⚠️ Error saving FCM token to Firestore: $e');
+      }
+    }
+    await _savePushSound();
+  }
+
+  /// Pushes are shown by the phone itself while the app is closed, so the
+  /// server has to name this phone's channel and sound.
+  Future<void> _savePushSound() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final token = _lastToken;
+    if (uid == null || token == null) return;
+    final settings = NotificationSettingsRepository.instance;
+    final file = settings.soundOf(NotificationKind.social).file;
+    try {
+      await _db.collection('users').doc(uid).set({
+        'pushSounds': {
+          token: {
+            'channel': settings.channelIdOf(NotificationKind.social),
+            'sound': !settings.sound
+                ? ''
+                : file == null
+                    ? 'default'
+                    : '$file.wav',
+          },
+        },
+      }, SetOptions(merge: true));
+    } catch (e) {
+      if (kDebugMode) {
+        print('⚠️ Error saving push sound to Firestore: $e');
+      }
+    }
+  }
+
+  Future<void> _saveLanguageToFirestore() async {
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) return;
+      await _db.collection('users').doc(uid).set({
+        'language': LanguageManager.active.code,
+      }, SetOptions(merge: true));
+    } catch (e) {
+      if (kDebugMode) {
+        print('⚠️ Error saving language to Firestore: $e');
       }
     }
   }
@@ -161,12 +215,17 @@ class FcmService {
         await userRef.update({
           'fcmTokens': FieldValue.arrayRemove([token]),
         });
+        await userRef.update({
+          FieldPath(['pushSounds', token]): FieldValue.delete(),
+        });
       } catch (_) {}
     }
     _lastToken = null;
   }
 
   void dispose() {
+    LanguageManager.activeChanges.removeListener(_saveLanguageToFirestore);
+    NotificationService.instance.onSoundsChanged = null;
     _authSub?.cancel();
     _tokenRefreshSub?.cancel();
     _foregroundMsgSub?.cancel();

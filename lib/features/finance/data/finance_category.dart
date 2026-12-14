@@ -20,6 +20,31 @@ class FinanceCategory {
   });
 
   IconData get icon => materialIconFromCodePoint(iconCodePoint);
+  static const _turkish = {
+    'Food': 'Yemek',
+    'Transport': 'Ulaşım',
+    'Coffee': 'Kahve',
+    'Shopping': 'Alışveriş',
+    'Groceries': 'Market',
+    'Bills': 'Faturalar',
+    'Health': 'Sağlık',
+    'Fun': 'Eğlence',
+    'Education': 'Eğitim',
+    'Salary': 'Maaş',
+    'Freelance': 'Serbest iş',
+    'Scholarship': 'Burs',
+    'Gifts': 'Hediye',
+    'Investments': 'Yatırım',
+  };
+
+  /// The name to show. Built-in categories are stored in English.
+  String label(BuildContext context) {
+    final builtIn = id.startsWith('exp_') || id.startsWith('inc_');
+    return builtIn && Localizations.localeOf(context).languageCode == 'tr'
+        ? _turkish[name] ?? name
+        : name;
+  }
+
   bool get hasEmoji => (emoji != null && emoji!.isNotEmpty);
 
   Map<String, dynamic> toJson() => {

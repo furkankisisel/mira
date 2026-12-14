@@ -14,6 +14,12 @@ class ListRepository extends ChangeNotifier {
 
   List<AppList> get lists => List.unmodifiable(_lists);
 
+  /// Re-reads everything after a backup was restored.
+  Future<void> reload() async {
+    _initialized = false;
+    await initialize();
+  }
+
   Future<void> initialize() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();

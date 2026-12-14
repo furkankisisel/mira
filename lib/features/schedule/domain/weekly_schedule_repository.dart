@@ -6,6 +6,7 @@ import 'schedule_event.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_repository.dart';
 import '../../habit/domain/habit_types.dart';
+import '../../habit/domain/habit_weekdays.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
 
 /// Repository for persisting custom schedule events and merging habit-based
@@ -258,11 +259,7 @@ class WeeklyScheduleRepository extends ChangeNotifier {
     // 3. Frequency type check
     final freq = habit.frequencyType;
     if (freq == null || freq.isEmpty) {
-      if (habit.selectedWeekdays != null && habit.selectedWeekdays!.isNotEmpty) {
-        return habit.selectedWeekdays!.contains(date.weekday - 1) ||
-            habit.selectedWeekdays!.contains(date.weekday);
-      }
-      return true;
+      return isDueOnWeekday(habit.selectedWeekdays, date);
     }
 
     switch (freq) {
@@ -270,11 +267,7 @@ class WeeklyScheduleRepository extends ChangeNotifier {
         return true;
       case 'weekly':
       case 'specificWeekdays':
-        if (habit.selectedWeekdays == null || habit.selectedWeekdays!.isEmpty) {
-          return true;
-        }
-        return habit.selectedWeekdays!.contains(date.weekday - 1) ||
-            habit.selectedWeekdays!.contains(date.weekday);
+        return isDueOnWeekday(habit.selectedWeekdays, date);
       case 'monthly':
       case 'specificMonthDays':
         if (habit.selectedMonthDays == null || habit.selectedMonthDays!.isEmpty) {
@@ -298,11 +291,7 @@ class WeeklyScheduleRepository extends ChangeNotifier {
         final diff = dateOnly.difference(startOnly).inDays;
         return (diff % habit.periodicDays!) == 0;
       default:
-        if (habit.selectedWeekdays != null && habit.selectedWeekdays!.isNotEmpty) {
-          return habit.selectedWeekdays!.contains(date.weekday - 1) ||
-              habit.selectedWeekdays!.contains(date.weekday);
-        }
-        return true;
+        return isDueOnWeekday(habit.selectedWeekdays, date);
     }
   }
 

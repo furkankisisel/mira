@@ -1,5 +1,7 @@
 import '../domain/habit_types.dart';
+import '../../../core/language_manager.dart';
 import '../domain/habit_model.dart';
+import '../domain/habit_weekdays.dart';
 import '../domain/subtask_model.dart';
 import '../domain/daily_task_model.dart';
 import 'package:flutter/material.dart';
@@ -165,12 +167,12 @@ class AiHabitDto {
         case 'numerical':
           finalType = HabitType.numerical;
           finalTargetCount = targetValue ?? 1;
-          finalUnit = 'adet';
+          finalUnit = LanguageManager.isTr ? 'adet' : 'times';
           break;
         case 'timer':
           finalType = HabitType.timer;
           finalTargetCount = duration ?? 30; // Default 30 min
-          finalUnit = 'dk'; // Minutes
+          finalUnit = LanguageManager.isTr ? 'dk' : 'min'; // Minutes
           break;
         case 'subtasks':
           finalType = HabitType.subtasks;
@@ -192,7 +194,7 @@ class AiHabitDto {
       if (targetValue != null && targetValue! > 0) {
         finalType = HabitType.numerical;
         finalTargetCount = targetValue!;
-        finalUnit = 'adet';
+        finalUnit = LanguageManager.isTr ? 'adet' : 'times';
       }
     }
 
@@ -237,22 +239,22 @@ class AiHabitDto {
 
     // Frequency Logic
     String? finalFrequencyType;
-    List<int>? finalSelectedWeekdays; // 0=Mon, 6=Sun
+    List<int>? finalSelectedWeekdays; // 1=Mon, 7=Sun
     List<int>? finalSelectedMonthDays;
 
     if (frequency == 'weekly') {
       finalFrequencyType = 'specificWeekdays';
       // If specific days provided in JSON, use them.
       // Otherwise, default to TODAY (user's join / add day).
-      // Note: mapping keys 'mon'...'sun' to 0..6 (Mon=0)
+      // Note: mapping keys 'mon'...'sun' to 1..7 (Mon=1)
       final dayMap = {
-        'mon': 0,
-        'tue': 1,
-        'wed': 2,
-        'thu': 3,
-        'fri': 4,
-        'sat': 5,
-        'sun': 6,
+        'mon': 1,
+        'tue': 2,
+        'wed': 3,
+        'thu': 4,
+        'fri': 5,
+        'sat': 6,
+        'sun': 7,
       };
 
       // Check if original JSON 'days' list had specific inputs distinct from the default "all days" fallback
@@ -267,14 +269,13 @@ class AiHabitDto {
       if (useProvidedDays) {
         finalSelectedWeekdays =
             days.map((d) => dayMap[d]).whereType<int>().toList();
-        final todayIndex = now.weekday - 1;
-        if (!finalSelectedWeekdays.contains(todayIndex)) {
-          finalSelectedWeekdays.add(todayIndex);
+        if (!finalSelectedWeekdays.contains(now.weekday)) {
+          finalSelectedWeekdays.add(now.weekday);
           finalSelectedWeekdays.sort();
         }
       } else {
-        // Default to current weekday (0-6)
-        finalSelectedWeekdays = [now.weekday - 1];
+        // Default to current weekday
+        finalSelectedWeekdays = [now.weekday];
       }
     } else if (frequency == 'monthly') {
       finalFrequencyType = 'specificMonthDays';
@@ -283,8 +284,8 @@ class AiHabitDto {
     } else {
       // Daily
       finalFrequencyType = 'daily';
-      // Explicitly set all weekdays 0..6 just in case
-      finalSelectedWeekdays = [0, 1, 2, 3, 4, 5, 6];
+      // Explicitly set all weekdays just in case
+      finalSelectedWeekdays = [...everyWeekday];
     }
 
     // Calculate End Date if duration_days provided

@@ -1,152 +1,108 @@
 package com.koralabs.mira.widgets
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.*
-import androidx.glance.unit.ColorProvider
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.layout.*
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import com.koralabs.mira.MainActivity
+import com.koralabs.mira.R
 import java.text.NumberFormat
-import java.util.Locale
+import kotlin.math.abs
 
-/**
- * Finance Widget
- * Shows today's income, expense, and net balance
- */
+/** Today's balance with what came in and went out. */
 class FinanceWidget : GlanceAppWidget() {
-    
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        
-        provideContent {
-            FinanceContent(prefs)
-        }
+        provideContent { widgetScope().Content() }
     }
-    
+
+    /** Yesterday's numbers are not today's: a new day starts at zero. */
+    private fun WidgetScope.amount(key: String): Double =
+        if (stored("finance_date") == today.toString()) stored(key).toDoubleOrNull() ?: 0.0 else 0.0
+
+    private fun WidgetScope.money(value: Double, sign: String): String {
+        val format = NumberFormat.getNumberInstance(strings.resources.configuration.locales[0])
+        format.maximumFractionDigits = 2
+        return sign + stored("finance_currency") + format.format(abs(value))
+    }
+
     @Composable
-    private fun FinanceContent(prefs: SharedPreferences) {
-        val isDark = prefs.getString("flutter.theme_is_dark", "false") == "true"
-        val primaryColor = prefs.getString("flutter.theme_primary_color", "#5B6B4F") ?: "#5B6B4F"
-        
-        val income = prefs.getString("flutter.finance_income", "0")?.toDoubleOrNull() ?: 0.0
-        val expense = prefs.getString("flutter.finance_expense", "0")?.toDoubleOrNull() ?: 0.0
-        val balance = prefs.getString("flutter.finance_balance", "0")?.toDoubleOrNull() ?: 0.0
-        val currency = prefs.getString("flutter.finance_currency", "₺") ?: "₺"
-        
-        val backgroundColor = if (isDark) Color(0xFF1E1E1E) else Color(0xFFFFFFFF)
-        val textColor = if (isDark) Color(0xFFE0E0E0) else Color(0xFF1A1A1A)
-        val secondaryTextColor = if (isDark) Color(0xFF9E9E9E) else Color(0xFF666666)
-        val incomeColor = Color(0xFF4CAF50)
-        val expenseColor = Color(0xFFE53935)
-        
-        val formatter = NumberFormat.getNumberInstance(Locale("tr", "TR"))
-        
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(backgroundColor)
-                .cornerRadius(16.dp)
-                .padding(16.dp)
-                .clickable(actionStartActivity<MainActivity>())
-        ) {
-            Column(
-                modifier = GlanceModifier.fillMaxSize()
-            ) {
-                // Header
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Vertical.CenterVertically
-                ) {
-                    Text(
-                        text = "💰",
-                        style = TextStyle(fontSize = 20.sp)
-                    )
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Text(
-                        text = "Bugün",
-                        style = TextStyle(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ColorProvider(textColor)
-                        )
-                    )
+    private fun WidgetScope.Content() {
+        val balance = amount("finance_balance")
+        val text = money(balance, if (balance < 0) "-" else "")
+        WidgetSurface(colors.surface, padding = 0.dp) {
+            Picture(LocalSize.current.height.value, null) {
+                themeSky(world.skyTop, world.skyBottom, colors.isDark)
+                light(w * .84f, h * .17f, h * .07f)
+                ridges(world, .62f)
+                for ((x, size) in listOf(.9f to .24f, .78f to .16f)) {
+                    plant(world.plant, w * x, groundAt(w * x, .62f) + 3, h * size)
                 }
-                
-                Spacer(modifier = GlanceModifier.height(12.dp))
-                
-                // Income
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.Horizontal.Start
-                ) {
-                    Text(
-                        text = "+$currency${formatter.format(income)}",
-                        style = TextStyle(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = ColorProvider(incomeColor)
-                        )
-                    )
-                }
-                
-                Spacer(modifier = GlanceModifier.height(4.dp))
-                
-                // Expense
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.Horizontal.Start
-                ) {
-                    Text(
-                        text = "-$currency${formatter.format(expense)}",
-                        style = TextStyle(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = ColorProvider(expenseColor)
-                        )
-                    )
-                }
-                
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                
-                // Divider line (simulated)
-                Box(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(if (isDark) Color(0xFF424242) else Color(0xFFE0E0E0))
-                ) {}
-                
-                Spacer(modifier = GlanceModifier.height(8.dp))
-                
-                // Net Balance
-                val balanceColor = if (balance >= 0) incomeColor else expenseColor
-                val balancePrefix = if (balance >= 0) "+" else ""
-                Text(
-                    text = "Net: $balancePrefix$currency${formatter.format(balance)}",
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ColorProvider(balanceColor)
-                    )
+            }
+            Column(modifier = GlanceModifier.fillMaxSize().padding(12.dp)) {
+                Label(
+                    string(R.string.widget_today),
+                    14.sp,
+                    colors.text,
+                    weight = FontWeight.Medium,
+                )
+                Label(
+                    text,
+                    if (text.length > 8) 20.sp else 26.sp,
+                    colors.text,
+                    weight = FontWeight.Bold,
+                )
+                Spacer(GlanceModifier.defaultWeight())
+                Flow(
+                    R.drawable.widget_up,
+                    money(amount("finance_income"), "+"),
+                    colors.income,
+                    string(R.string.widget_income),
+                )
+                Spacer(GlanceModifier.height(6.dp))
+                Flow(
+                    R.drawable.widget_down,
+                    money(amount("finance_expense"), "-"),
+                    colors.expense,
+                    string(R.string.widget_expense),
                 )
             }
         }
     }
+
+    @Composable
+    private fun WidgetScope.Flow(icon: Int, amount: String, color: Color, name: String) {
+        Row(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .rounded(colors.surface, 12.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, 16.dp, color, name)
+            Spacer(GlanceModifier.width(6.dp))
+            Label(amount, 14.sp, color, GlanceModifier.defaultWeight(), FontWeight.Medium)
+        }
+    }
 }
 
-class FinanceWidgetReceiver : GlanceAppWidgetReceiver() {
+class FinanceWidgetReceiver : MiraWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = FinanceWidget()
 }

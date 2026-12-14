@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/language_manager.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Dil seçimi için modal bottom sheet
 class LanguageSelector extends StatelessWidget {
@@ -43,7 +44,7 @@ class LanguageSelector extends StatelessWidget {
                 Icon(Icons.language, color: scheme.primary),
                 const SizedBox(width: 12),
                 Text(
-                  'Dil Seçimi',
+                  AppLocalizations.of(context).languageSelection,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),

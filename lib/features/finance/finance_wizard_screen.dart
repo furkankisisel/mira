@@ -3,13 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/utils/emoji_presets.dart';
-import '../../design_system/components/pressable_scale.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/widgets/wizard_base_widgets.dart';
+import '../../ui/widgets/wizard_scenes.dart';
+import '../../design_system/nature/nature.dart';
 import 'data/finance_category.dart';
 import 'data/finance_category_repository.dart';
 import 'data/transaction_model.dart';
 import 'data/transaction_repository.dart';
+import '../../design_system/nature/nature_form.dart';
+import '../../design_system/nature/nature_sheet.dart';
 
 /// Finans işlemi oluşturma wizard'ı - Cotton Design System 4 adımlı akış
 class FinanceWizardScreen extends StatefulWidget {
@@ -31,8 +34,10 @@ class FinanceWizardScreen extends StatefulWidget {
 }
 
 class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
+  // An existing one opens with its summary.
+  late int _currentPage = widget.existing == null ? 0 : _totalPages - 1;
+  late final PageController _pageController =
+      PageController(initialPage: _currentPage);
 
   // Wizard data
   TransactionType _type = TransactionType.expense;
@@ -47,8 +52,8 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
   static const int _totalPages = 4;
 
   Color get _accentColor => _type == TransactionType.income
-      ? const Color(0xFF10B981)
-      : const Color(0xFFF43F5E);
+      ? NaturePalette(context).leaf
+      : NaturePalette(context).clay;
 
   @override
   void initState() {
@@ -57,9 +62,6 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
       final tx = widget.existing!;
       _type = tx.type;
       _titleCtrl.text = tx.title;
-      _amountCtrl.text = NumberFormat.decimalPattern(
-        Localizations.localeOf(context).toString(),
-      ).format(tx.amount);
       _selectedDate = tx.date;
       _isRecurring = tx.isRecurring;
       _recurringForever = tx.recurringForever;
@@ -77,6 +79,33 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
     } else {
       _type = widget.initialType;
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Written the way the locale does, which initState cannot ask for.
+    if (_written || widget.existing == null) return;
+    _written = true;
+    _amountCtrl.text =
+        NumberFormat.decimalPattern(Localizations.localeOf(context).toString())
+            .format(widget.existing!.amount);
+  }
+
+  bool _written = false;
+
+  Future<void> _delete() async {
+    final l10n = AppLocalizations.of(context);
+    final tx = widget.existing!;
+    final confirmed = await confirmNature(
+      context,
+      title: _isTr ? 'Bu işlem silinsin mi?' : 'Delete this transaction?',
+      detail: tx.title,
+      action: l10n.delete,
+    );
+    if (!confirmed) return;
+    await widget.repo.remove(tx.recurrenceId ?? tx.id);
+    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -100,7 +129,8 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
 
   void _previousPage() {
     HapticFeedback.lightImpact();
-    if (_currentPage > 0) {
+    final summary = widget.existing != null && _currentPage == _totalPages - 1;
+    if (_currentPage > 0 && !summary) {
       _pageController.animateToPage(
         _currentPage - 1,
         duration: const Duration(milliseconds: 350),
@@ -126,6 +156,8 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
     }
   }
 
+  bool get _isTr => Localizations.localeOf(context).languageCode == 'tr';
+
   void _quickAddAmount(double add) {
     HapticFeedback.selectionClick();
     final current = _parsedAmount();
@@ -141,7 +173,8 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
       id: widget.existing?.id ?? 'tx_${DateTime.now().millisecondsSinceEpoch}',
       title: _titleCtrl.text.trim().isNotEmpty
           ? _titleCtrl.text.trim()
-          : (_selectedCategory?.name ?? 'İşlem'),
+          : (_selectedCategory?.label(context) ??
+              (_isTr ? 'İşlem' : 'Transaction')),
       amount: _parsedAmount(),
       date: _selectedDate,
       type: _type,
@@ -163,474 +196,135 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
     }
   }
 
-  Future<FinanceCategory?> _createNewCategory(
-    BuildContext context,
-    TransactionType type,
-  ) async {
-    final nameCtrl = TextEditingController();
-    final emojiCtrl = TextEditingController();
-    String? selectedEmoji;
+  /// Name and emoji of a category, the new one or the changed [old] one.
+  Future<FinanceCategory?> _categorySheet([FinanceCategory? old]) {
+    final l10n = AppLocalizations.of(context);
+    final name = TextEditingController(text: old?.label(context));
+    var emoji = old?.emoji ?? '🏷️';
 
-    final created = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          final scheme = Theme.of(ctx).colorScheme;
-
-          return Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: SafeArea(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: 20,
-                    right: 20,
-                    top: 14,
-                    bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        AppLocalizations.of(ctx).newCategory,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Center(
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? scheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.5)
-                                : Colors.black.withValues(alpha: 0.04),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: scheme.primary.withValues(alpha: 0.3),
-                              width: 1.5,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: TextField(
-                            controller: emojiCtrl,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 40),
-                            decoration: const InputDecoration(
-                              border: InputBorder.none,
-                              hintText: '😊',
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (v) {
-                              if (v.characters.length > 1) {
-                                emojiCtrl.text = v.characters.last;
-                                emojiCtrl.selection =
-                                    TextSelection.fromPosition(
-                                  TextPosition(offset: emojiCtrl.text.length),
-                                );
-                              }
-                              setSheetState(() {
-                                selectedEmoji = emojiCtrl.text;
-                              });
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Center(
-                        child: Text(
-                          AppLocalizations.of(ctx)
-                              .chooseEmoji
-                              .replaceAll(':', ''),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: nameCtrl,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(ctx).categoryName,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          filled: true,
-                          fillColor: isDark
-                              ? scheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.3)
-                              : Colors.black.withValues(alpha: 0.03),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        AppLocalizations.of(ctx).quickSuggestions,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 140,
-                        child: SingleChildScrollView(
-                          child: _EmojiGrid(
-                            selectedEmoji: selectedEmoji,
-                            onSelect: (e) => setSheetState(() {
-                              selectedEmoji = e;
-                              emojiCtrl.text = e;
-                            }),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: Text(AppLocalizations.of(ctx).cancel),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: () {
-                              if (nameCtrl.text.trim().isEmpty ||
-                                  (selectedEmoji == null ||
-                                      selectedEmoji!.isEmpty)) {
-                                return;
-                              }
-                              Navigator.pop(ctx, true);
-                            },
-                            child: Text(AppLocalizations.of(ctx).create),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
+    return showNatureSheet<FinanceCategory>(
+      context,
+      title: old == null ? l10n.newCategory : l10n.editCategory,
+      action: old == null ? l10n.create : l10n.update,
+      enabled: () => name.text.trim().isNotEmpty,
+      onAction: () => FinanceCategory(
+        id: old?.id ?? 'user_${DateTime.now().microsecondsSinceEpoch}',
+        name: name.text.trim(),
+        iconCodePoint: old?.iconCodePoint ?? Icons.category.codePoint,
+        emoji: emoji,
+        type: old?.type ?? _type,
+        colorValue: old?.colorValue ?? _accentColor.toARGB32(),
       ),
-    );
-
-    if (created == true) {
-      final cat = FinanceCategory(
-        id: 'user_${DateTime.now().microsecondsSinceEpoch}',
-        name: nameCtrl.text.trim(),
-        iconCodePoint: Icons.category.codePoint,
-        emoji: selectedEmoji,
-        type: type,
-        colorValue: type == TransactionType.income
-            ? const Color(0xFF10B981).value
-            : const Color(0xFFF43F5E).value,
-      );
-      await widget.catRepo.add(cat);
-      return cat;
-    }
-    return null;
-  }
-
-  Future<void> _showCategoryActions(
-    BuildContext context,
-    FinanceCategory cat,
-  ) async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(ctx).colorScheme.surfaceContainerHigh,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      builder: (context, setSheetState) => Column(
+        children: [
+          Row(
             children: [
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: Text(AppLocalizations.of(ctx).editCategory),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _editCategory(context, cat);
-                },
+              Container(
+                width: 62,
+                height: 62,
+                alignment: Alignment.center,
+                decoration:
+                    BoxDecoration(shape: BoxShape.circle, color: _accentColor),
+                child: Text(emoji,
+                    textScaler: TextScaler.noScaling,
+                    style: const TextStyle(fontSize: 30)),
               ),
-              ListTile(
-                leading:
-                    const Icon(Icons.delete_outline, color: Color(0xFFF43F5E)),
-                title: Text(
-                  AppLocalizations.of(ctx).deleteCategoryTitle,
-                  style: const TextStyle(color: Color(0xFFF43F5E)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: LineField(
+                  controller: name,
+                  hint: l10n.categoryName,
+                  color: _accentColor,
+                  large: true,
+                  onChanged: (_) => setSheetState(() {}),
                 ),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (dctx) => AlertDialog(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          title: Text(AppLocalizations.of(dctx).delete),
-                          content: Text(
-                            AppLocalizations.of(dctx)
-                                .deleteCategoryConfirmNamed(cat.name),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(dctx, false),
-                              child: Text(AppLocalizations.of(dctx).cancel),
-                            ),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFF43F5E),
-                              ),
-                              onPressed: () => Navigator.pop(dctx, true),
-                              child: Text(AppLocalizations.of(dctx).delete),
-                            ),
-                          ],
-                        ),
-                      ) ??
-                      false;
-                  if (confirmed) {
-                    await widget.catRepo.remove(cat.id);
-                    if (_selectedCategory?.id == cat.id) {
-                      setState(() => _selectedCategory = null);
-                    } else {
-                      setState(() {});
-                    }
-                  }
-                },
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 22),
+          EmojiChoice(
+            emojis: kEmojiPresets.toSet().toList(),
+            selected: emoji,
+            color: _accentColor,
+            onSelected: (value) => setSheetState(() => emoji = value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showCategoryActions(BuildContext context, FinanceCategory cat) {
+    final l10n = AppLocalizations.of(context);
+    final p = NaturePalette(context);
+    showNatureSheet<void>(
+      context,
+      title: cat.label(context),
+      builder: (_, __) => Column(
+        children: [
+          SheetAction(
+            icon: Icons.edit_outlined,
+            label: l10n.editCategory,
+            onTap: () => _editCategory(context, cat),
+          ),
+          SheetAction(
+            icon: Icons.delete_outline_rounded,
+            label: l10n.deleteCategoryTitle,
+            color: p.text(p.clay),
+            onTap: () async {
+              final confirmed = await confirmNature(
+                context,
+                title: l10n.deleteCategoryTitle,
+                detail: l10n.deleteCategoryConfirmNamed(cat.label(context)),
+                action: l10n.delete,
+              );
+              if (!confirmed) return;
+              await widget.catRepo.remove(cat.id);
+              if (!mounted) return;
+              setState(() {
+                if (_selectedCategory?.id == cat.id) _selectedCategory = null;
+              });
+            },
+          ),
+        ],
       ),
     );
   }
 
   Future<void> _editCategory(BuildContext context, FinanceCategory cat) async {
-    final nameCtrl = TextEditingController(text: cat.name);
-    final emojiCtrl = TextEditingController(text: cat.emoji ?? '');
-    String? selectedEmoji = cat.emoji;
-    int selectedIcon = cat.iconCodePoint;
-    Color selectedColor = Color(cat.colorValue);
-
-    final updated = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          final scheme = Theme.of(ctx).colorScheme;
-
-          return Container(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: SafeArea(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: 20,
-                    right: 20,
-                    top: 14,
-                    bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.withValues(alpha: 0.35),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        AppLocalizations.of(ctx).editCategory,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Center(
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? scheme.surfaceContainerHighest
-                                    .withValues(alpha: 0.5)
-                                : Colors.black.withValues(alpha: 0.04),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: scheme.primary.withValues(alpha: 0.3),
-                              width: 1.5,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: TextField(
-                            controller: emojiCtrl,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 40),
-                            decoration: const InputDecoration(
-                              border: InputBorder.none,
-                              hintText: '😊',
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onChanged: (v) {
-                              if (v.characters.length > 1) {
-                                emojiCtrl.text = v.characters.last;
-                                emojiCtrl.selection =
-                                    TextSelection.fromPosition(
-                                  TextPosition(offset: emojiCtrl.text.length),
-                                );
-                              }
-                              setSheetState(() {
-                                selectedEmoji = emojiCtrl.text;
-                                selectedIcon = Icons.category.codePoint;
-                              });
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: nameCtrl,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(ctx).categoryName,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          filled: true,
-                          fillColor: isDark
-                              ? scheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.3)
-                              : Colors.black.withValues(alpha: 0.03),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Hızlı Öneriler',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 120,
-                        child: SingleChildScrollView(
-                          child: _EmojiGrid(
-                            selectedEmoji: selectedEmoji,
-                            onSelect: (e) => setSheetState(() {
-                              selectedEmoji = e;
-                              emojiCtrl.text = e;
-                              selectedIcon = Icons.category.codePoint;
-                            }),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: Text(AppLocalizations.of(ctx).cancel),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: () {
-                              if (nameCtrl.text.trim().isEmpty) return;
-                              Navigator.pop(ctx, true);
-                            },
-                            child: Text(AppLocalizations.of(ctx).update),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    if (updated == true) {
-      final newCat = FinanceCategory(
-        id: cat.id,
-        name: nameCtrl.text.trim(),
-        iconCodePoint: selectedIcon,
-        emoji: selectedEmoji,
-        type: cat.type,
-        colorValue: selectedColor.value,
-      );
-      await widget.catRepo.update(newCat);
-      if (_selectedCategory?.id == newCat.id) {
-        setState(() => _selectedCategory = newCat);
-      } else {
-        setState(() {});
-      }
-    }
+    final changed = await _categorySheet(cat);
+    if (changed == null) return;
+    await widget.catRepo.update(changed);
+    if (!mounted) return;
+    setState(() {
+      if (_selectedCategory?.id == changed.id) _selectedCategory = changed;
+    });
   }
+
+  void _goTo(int page) => _pageController.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+
+  void _setType(TransactionType type) => setState(() {
+        if (_type != type) _selectedCategory = null;
+        _type = type;
+      });
 
   @override
   Widget build(BuildContext context) {
     return WizardScaffold(
       currentStep: _currentPage,
       totalSteps: _totalPages,
-      showProgress: true,
+      color: _accentColor,
+      scene: LakeBoatScene(
+        income: _type == TransactionType.income,
+        amount: _parsedAmount(),
+        color: _accentColor,
+        emoji: _selectedCategory == null
+            ? null
+            : (_selectedCategory!.hasEmoji ? _selectedCategory!.emoji : '💰'),
+      ),
       onBack: _previousPage,
       onClose: () => Navigator.pop(context),
       child: PageView(
@@ -643,8 +337,8 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
           });
         },
         children: [
-          _buildTypeCategoryPage(),
-          _buildTitleAmountPage(),
+          _buildNameAmountPage(),
+          _buildCategoryPage(),
           _buildDateRecurringPage(),
           _buildPreviewPage(),
         ],
@@ -652,682 +346,309 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
     );
   }
 
-  Widget _buildTypeCategoryPage() {
+  /// What it was and how much: both above the keyboard, the name first.
+  Widget _buildNameAmountPage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final categories = widget.catRepo.byType(_type);
-
-    return WizardPage(
-      emoji: _type == TransactionType.income ? '💵' : '💸',
-      title: _type == TransactionType.income ? 'Gelir Ekle' : 'Gider Ekle',
-      subtitle: 'Tür ve Kategori Seçimi',
-      bottomWidget: WizardNavigationButtons(
-        onNext: _nextPage,
-        isNextEnabled: _selectedCategory != null,
-        accentColor: _accentColor,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ─── Tip Seçimi ───
-          Row(
-            children: [
-              Expanded(
-                child: _buildTypeCard(
-                  type: TransactionType.expense,
-                  emoji: '💸',
-                  title: l10n.expenseLabel,
-                  description: l10n.trackSpending,
-                  color: const Color(0xFFF43F5E),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildTypeCard(
-                  type: TransactionType.income,
-                  emoji: '💵',
-                  title: l10n.incomeLabel,
-                  description: l10n.trackEarnings,
-                  color: const Color(0xFF10B981),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          // ─── Kategori Seçimi ───
-          Text(
-            l10n.category,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-          ),
-          const SizedBox(height: 10),
-          _CategoryGrid(
-            categories: categories,
-            selected: _selectedCategory,
-            accentColor: _accentColor,
-            onSelect: (cat) {
-              HapticFeedback.lightImpact();
-              setState(() => _selectedCategory = cat);
-            },
-            onLongPress: (cat) => _showCategoryActions(context, cat),
-            onCreateNew: () async {
-              final newCat = await _createNewCategory(context, _type);
-              if (newCat != null) {
-                setState(() => _selectedCategory = newCat);
-              }
-            },
-          ),
-        ],
-      ),
+    final p = NaturePalette(context);
+    final income = _type == TransactionType.income;
+    final number = TextStyle(
+      fontSize: 56,
+      height: 1.1,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -2.4,
+      color: p.ink,
     );
-  }
-
-  Widget _buildTypeCard({
-    required TransactionType type,
-    required String emoji,
-    required String title,
-    required String description,
-    required Color color,
-  }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final isSelected = _type == type;
-
-    return InkWell(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        setState(() {
-          _type = type;
-          _selectedCategory = null;
-        });
-      },
-      borderRadius: BorderRadius.circular(18),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? color.withValues(alpha: isDark ? 0.18 : 0.1)
-              : (isDark
-                  ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.4)
-                  : Colors.grey.withValues(alpha: 0.08)),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? color : Colors.transparent,
-            width: 2,
+    Widget type(TransactionType type, String label) {
+      final on = _type == type;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _setType(type);
+          },
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AnimatedDefaultTextStyle(
+              duration: growTime(context, 220),
+              style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+                    fontSize: 29,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -.9,
+                    color: p.ink.withValues(alpha: on ? 1 : .42),
+                  ),
+              child: Text(label),
+            ),
           ),
         ),
-        child: Column(
+      );
+    }
+
+    return WizardPage(
+      title: income ? l10n.incomeLabel : l10n.expenseLabel,
+      heading: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? color.withValues(alpha: 0.2)
-                    : Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(emoji, style: const TextStyle(fontSize: 26)),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                color: isSelected ? color : null,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              description,
-              style: TextStyle(
-                fontSize: 11,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
+            type(TransactionType.expense, l10n.expenseLabel),
+            const SizedBox(width: 20),
+            type(TransactionType.income, l10n.incomeLabel),
           ],
         ),
       ),
+      bottomWidget: WizardNavigationButtons(
+        onNext: _nextPage,
+        isNextEnabled: _parsedAmount() > 0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LineField(
+            controller: _titleCtrl,
+            hint: income
+                ? (_isTr ? 'Nereden geldi?' : 'Where is it from?')
+                : (_isTr ? 'Ne aldın?' : 'What did you buy?'),
+            color: _accentColor,
+            large: true,
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _amountCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: number,
+            cursorColor: p.text(_accentColor),
+            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 92),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+              hintText: '0',
+              hintStyle: number.copyWith(color: p.muted.withValues(alpha: .45)),
+              prefixIcon: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(_currency,
+                    style: number.copyWith(
+                        fontWeight: FontWeight.w400, color: p.muted)),
+              ),
+              prefixIconConstraints: const BoxConstraints(),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final value in const [100, 250, 500, 1000])
+                ChoicePill(
+                  label: '+$value',
+                  color: _accentColor,
+                  onTap: () => _quickAddAmount(value.toDouble()),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildTitleAmountPage() {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final localeName = Localizations.localeOf(context).toString();
-    final currencyFmt = NumberFormat.simpleCurrency(locale: localeName);
-    final currencySymbol = currencyFmt.currencySymbol;
+  String get _currency => NumberFormat.simpleCurrency(
+          locale: Localizations.localeOf(context).toString())
+      .currencySymbol;
 
-    final isValid = _parsedAmount() > 0;
-
+  Widget _buildCategoryPage() {
     return WizardPage(
-      emoji: '💳',
-      title: l10n.amountLabel,
-      subtitle: 'Tutar ve İşlem Başlığı',
+      title: _type == TransactionType.income
+          ? (_isTr ? 'Ne tür bir gelir?' : 'What kind of income?')
+          : (_isTr ? 'Hangi kategoriye girsin?' : 'Which category?'),
+      subtitle: _titleCtrl.text.trim().isEmpty ? null : _titleCtrl.text.trim(),
       bottomWidget: WizardNavigationButtons(
         onNext: _nextPage,
-        isNextEnabled: isValid,
-        accentColor: _accentColor,
+        isNextEnabled: _selectedCategory != null,
       ),
-      child: Column(
-        children: [
-          // ─── Tutar Girişi Hero Card ───
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.45)
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: _accentColor.withValues(alpha: 0.25),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      currencySymbol,
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        color: _accentColor,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: IntrinsicWidth(
-                        child: TextField(
-                          controller: _amountCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
-                          textAlign: TextAlign.center,
-                          autofocus: true,
-                          style: TextStyle(
-                            fontSize: 38,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -1,
-                            color: _accentColor,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: '0',
-                            hintStyle: TextStyle(
-                              fontSize: 38,
-                              fontWeight: FontWeight.w900,
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.2),
-                            ),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Quick Increment Chips
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: [50, 100, 250, 500, 1000].map((v) {
-                    return ActionChip(
-                      label: Text('+$v$currencySymbol'),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      onPressed: () => _quickAddAmount(v.toDouble()),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // ─── İsim Girişi ───
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              l10n.nameLabel,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _titleCtrl,
-            textCapitalization: TextCapitalization.sentences,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-            decoration: InputDecoration(
-              hintText: _selectedCategory != null
-                  ? '${_selectedCategory!.name} harcaması'
-                  : l10n.titleOptional,
-              hintStyle: TextStyle(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.35),
-                fontSize: 14,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide.none,
-              ),
-              filled: true,
-              fillColor: isDark
-                  ? theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.3)
-                  : Colors.grey.withValues(alpha: 0.08),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            ),
-            onSubmitted: (_) => _nextPage(),
-          ),
-        ],
+      child: _CategoryGrid(
+        categories: widget.catRepo.byType(_type),
+        selected: _selectedCategory,
+        accentColor: _accentColor,
+        onSelect: (cat) => setState(() => _selectedCategory = cat),
+        onLongPress: (cat) => _showCategoryActions(context, cat),
+        onCreateNew: () async {
+          final made = await _categorySheet();
+          if (made == null) return;
+          await widget.catRepo.add(made);
+          if (mounted) setState(() => _selectedCategory = made);
+        },
       ),
     );
   }
 
   Widget _buildDateRecurringPage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
     final today = DateTime.now();
-    final yesterday = today.subtract(const Duration(days: 1));
+    final quickDates = [
+      (today, l10n.today),
+      (today.subtract(const Duration(days: 1)), l10n.yesterday),
+    ];
+    final other =
+        !quickDates.any((date) => DateUtils.isSameDay(date.$1, _selectedDate));
 
     return WizardPage(
-      emoji: '📅',
-      title: l10n.date,
-      subtitle: 'Tarih ve Tekrarlama Sıklığı',
-      bottomWidget: WizardNavigationButtons(
-        onNext: _nextPage,
-        accentColor: _accentColor,
-      ),
+      title: _isTr ? 'Ne zaman?' : 'When?',
+      subtitle: MaterialLocalizations.of(context).formatFullDate(_selectedDate),
+      bottomWidget: WizardNavigationButtons(onNext: _nextPage),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ─── Tarih Seçimi ───
-          Text(
-            l10n.date,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              _buildDateChip(
-                label: l10n.today,
-                date: today,
-                icon: Icons.today_rounded,
-              ),
-              const SizedBox(width: 8),
-              _buildDateChip(
-                label: l10n.yesterday,
-                date: yesterday,
-                icon: Icons.history_rounded,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: InkWell(
-                  onTap: () async {
-                    HapticFeedback.lightImpact();
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _selectedDate,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now().add(const Duration(days: 3650)),
-                    );
-                    if (picked != null) setState(() => _selectedDate = picked);
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 12, horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.4)
-                          : Colors.grey.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(Icons.calendar_month_rounded,
-                            size: 20, color: colorScheme.primary),
-                        const SizedBox(height: 3),
-                        Text(
-                          DateFormat.MMMd().format(_selectedDate),
-                          style: const TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w600),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
+              for (final (date, label) in quickDates)
+                ChoicePill(
+                  label: label,
+                  color: _accentColor,
+                  selected: DateUtils.isSameDay(date, _selectedDate),
+                  onTap: () => setState(() => _selectedDate = date),
                 ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          // ─── Tekrarlama ───
-          Text(
-            'Tekrarlama',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: _isRecurring
-                  ? _accentColor.withValues(alpha: 0.1)
-                  : (isDark
-                      ? colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.4)
-                      : Colors.grey.withValues(alpha: 0.08)),
-              borderRadius: BorderRadius.circular(18),
-              border: _isRecurring
-                  ? Border.all(color: _accentColor, width: 1.5)
-                  : null,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  _isRecurring
-                      ? Icons.repeat_rounded
-                      : Icons.repeat_one_rounded,
-                  color: _isRecurring
-                      ? _accentColor
-                      : colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    _isRecurring
-                        ? 'Aylık Tekrarlayan İşlem'
-                        : 'Tek Seferlik İşlem',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: _isRecurring ? _accentColor : null,
-                    ),
-                  ),
-                ),
-                Switch(
-                  value: _isRecurring,
-                  activeColor: _accentColor,
-                  onChanged: (value) {
-                    HapticFeedback.lightImpact();
-                    setState(() => _isRecurring = value);
-                  },
-                ),
-              ],
-            ),
-          ),
-          if (_isRecurring) ...[
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildDurationOption(
-                    title: l10n.durationIndefinite,
-                    isSelected: _recurringForever,
-                    onTap: () => setState(() => _recurringForever = true),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _buildDurationOption(
-                    title: l10n.durationMonths(_recurringMonths),
-                    isSelected: !_recurringForever,
-                    onTap: () => setState(() => _recurringForever = false),
-                  ),
-                ),
-              ],
-            ),
-            if (!_recurringForever) ...[
-              const SizedBox(height: 10),
-              Slider(
-                value: _recurringMonths.toDouble(),
-                min: 1,
-                max: 24,
-                divisions: 23,
-                activeColor: _accentColor,
-                onChanged: (value) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _recurringMonths = value.round());
+              ChoicePill(
+                icon: Icons.calendar_today_rounded,
+                label: other
+                    ? MaterialLocalizations.of(context)
+                        .formatShortMonthDay(_selectedDate)
+                    : (_isTr ? 'Tarih seç' : 'Pick a date'),
+                color: _accentColor,
+                selected: other,
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _selectedDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime.now().add(const Duration(days: 3650)),
+                  );
+                  if (picked != null) setState(() => _selectedDate = picked);
                 },
               ),
             ],
-          ],
+          ),
+          FormSection(
+            title: _isTr ? 'Her ay tekrarlansın' : 'Repeat every month',
+            detail: _isRecurring
+                ? null
+                : (_isTr
+                    ? 'Kira, maaş ya da abonelik gibi düzenli işlemler için.'
+                    : 'For regular ones such as rent, salary or a subscription.'),
+            trailing: NatureSwitch(
+              value: _isRecurring,
+              color: _accentColor,
+              onChanged: (on) => setState(() => _isRecurring = on),
+            ),
+            child: AnimatedSize(
+              duration: growTime(context, 260),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: !_isRecurring
+                  ? const SizedBox(width: double.infinity)
+                  : ChoiceList<bool>(
+                      color: _accentColor,
+                      selected: _recurringForever,
+                      onSelected: (forever) =>
+                          setState(() => _recurringForever = forever),
+                      choices: [
+                        FormChoice(true, l10n.durationIndefinite),
+                        FormChoice(false,
+                            _isTr ? 'Belirli bir süre' : 'For a limited time'),
+                      ],
+                      more: (forever) => forever
+                          ? null
+                          : NumberStepper(
+                              value: _recurringMonths,
+                              label: l10n.durationMonths(_recurringMonths),
+                              max: 60,
+                              onChanged: (months) =>
+                                  setState(() => _recurringMonths = months),
+                            ),
+                    ),
+            ),
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildDateChip({
-    required String label,
-    required DateTime date,
-    required IconData icon,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isSelected = _selectedDate.year == date.year &&
-        _selectedDate.month == date.month &&
-        _selectedDate.day == date.day;
-
-    return Expanded(
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          setState(() => _selectedDate = date);
-        },
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? _accentColor.withValues(alpha: 0.12)
-                : (isDark
-                    ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.4)
-                    : Colors.grey.withValues(alpha: 0.08)),
-            borderRadius: BorderRadius.circular(14),
-            border:
-                isSelected ? Border.all(color: _accentColor, width: 1.5) : null,
-          ),
-          child: Column(
-            children: [
-              Icon(icon,
-                  size: 20,
-                  color:
-                      isSelected ? _accentColor : colorScheme.onSurfaceVariant),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  fontSize: 11,
-                  color: isSelected ? _accentColor : null,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDurationOption({
-    required String title,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return InkWell(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? _accentColor.withValues(alpha: 0.12)
-              : (isDark
-                  ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.4)
-                  : Colors.grey.withValues(alpha: 0.08)),
-          borderRadius: BorderRadius.circular(14),
-          border:
-              isSelected ? Border.all(color: _accentColor, width: 1.5) : null,
-        ),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-            fontSize: 13,
-            color: isSelected ? _accentColor : null,
-          ),
-          textAlign: TextAlign.center,
-        ),
       ),
     );
   }
 
   Widget _buildPreviewPage() {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final localeName = Localizations.localeOf(context).toString();
-    final currencyFmt = NumberFormat.simpleCurrency(locale: localeName);
-
-    final formattedAmount = currencyFmt.format(_parsedAmount());
-    final typeText =
-        _type == TransactionType.income ? l10n.incomeLabel : l10n.expenseLabel;
-
-    final tags = [
-      typeText,
-      DateFormat.yMMMd(localeName).format(_selectedDate),
-      if (_isRecurring) 'Aylık Tekrarlayan',
-    ];
+    final income = _type == TransactionType.income;
+    final category = _selectedCategory?.label(context) ?? '';
+    final name = _titleCtrl.text.trim();
+    final amount = NumberFormat.simpleCurrency(
+            locale: Localizations.localeOf(context).toString())
+        .format(_parsedAmount());
 
     return WizardPage(
-      emoji: '✨',
-      title: 'İşlem Özeti',
-      subtitle: 'Bilgileri Kontrol Edin ve Kaydedin',
-      bottomWidget: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            onPressed: _saveTransaction,
-            style: FilledButton.styleFrom(
-              backgroundColor: _accentColor,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  l10n.save,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.check_rounded, size: 20),
-              ],
-            ),
-          ),
-        ),
+      title: '${income ? '+' : '-'}$amount',
+      subtitle: name.isEmpty ? category : name,
+      bottomWidget: WizardNavigationButtons(
+        onNext: _saveTransaction,
+        nextLabel: l10n.save,
+        isLastStep: true,
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          WizardPreviewCard(
-            emoji: _selectedCategory?.emoji ?? '💰',
-            title: _titleCtrl.text.trim().isNotEmpty
-                ? _titleCtrl.text.trim()
-                : (_selectedCategory?.name ?? 'İşlem'),
-            subtitle: formattedAmount,
-            color: _accentColor,
-            tags: tags,
+          FactList(
+            facts: [
+              (l10n.nameLabel, name.isEmpty ? category : name, () => _goTo(0)),
+              (
+                income ? l10n.incomeLabel : l10n.expenseLabel,
+                category,
+                () => _goTo(1)
+              ),
+              (
+                l10n.date,
+                MaterialLocalizations.of(context).formatFullDate(_selectedDate),
+                () => _goTo(2)
+              ),
+              (
+                _isTr ? 'Tekrar' : 'Repeats',
+                !_isRecurring
+                    ? (_isTr ? 'Tek seferlik' : 'Once')
+                    : '${_isTr ? 'Her ay' : 'Every month'}, '
+                        '${_recurringForever ? l10n.durationIndefinite : l10n.durationMonths(_recurringMonths)}',
+                () => _goTo(2)
+              ),
+            ],
           ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? _accentColor.withValues(alpha: 0.12)
-                  : _accentColor.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  '${_type == TransactionType.income ? '+' : '-'}$formattedAmount',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.5,
-                    color: _accentColor,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  typeText,
+          if (widget.existing != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: TextButton(
+                onPressed: _delete,
+                style: TextButton.styleFrom(minimumSize: const Size(0, 50)),
+                child: Text(
+                  _isTr ? 'İşlemi sil' : 'Delete transaction',
                   style: TextStyle(
-                    color: _accentColor,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: NaturePalette(context)
+                        .text(NaturePalette(context).clay),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
+/// The categories on an even grid, each a round leaf with its name below.
 class _CategoryGrid extends StatelessWidget {
   const _CategoryGrid({
     required this.categories,
@@ -1347,223 +668,93 @@ class _CategoryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Wrap(
-      spacing: 8,
-      runSpacing: 10,
-      alignment: WrapAlignment.start,
-      children: [
-        for (final c in categories)
-          _buildCategoryPill(context, c, isDark, scheme),
-        _buildCreateNewButton(context, isDark, scheme),
-      ],
-    );
+    final p = NaturePalette(context);
+    return LayoutBuilder(builder: (context, box) {
+      final width = box.maxWidth / (box.maxWidth ~/ 82).clamp(3, 6);
+      return Wrap(
+        runSpacing: 16,
+        children: [
+          for (final c in categories)
+            _cell(
+              context,
+              width,
+              c.hasEmoji
+                  ? Text(c.emoji!,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 28))
+                  : Icon(c.icon, size: 26, color: p.ink),
+              c.label(context),
+              on: selected?.id == c.id,
+              onTap: () => onSelect(c),
+              onLongPress: onLongPress == null ? null : () => onLongPress!(c),
+            ),
+          _cell(
+            context,
+            width,
+            Icon(Icons.add_rounded, size: 28, color: p.muted),
+            AppLocalizations.of(context).newCategory,
+            onTap: onCreateNew,
+          ),
+        ],
+      );
+    });
   }
 
-  Widget _buildCategoryPill(
-    BuildContext context,
-    FinanceCategory c,
-    bool isDark,
-    ColorScheme scheme,
-  ) {
-    final isSelected = selected?.id == c.id;
-
-    // Neutral clean background - NEVER reddish or pinkish!
-    final unselectedBg = isDark
-        ? const Color(0xFF222523)
-        : Colors.white;
-
-    final unselectedBorder = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.08);
-
-    // Selected state uses the current transaction type's accent color (green for income, rose for expense)
-    final selectedBg = accentColor.withValues(alpha: isDark ? 0.22 : 0.12);
-    final selectedBorder = accentColor;
-
-    return GestureDetector(
-      onLongPress: () => onLongPress?.call(c),
-      child: PressableScale(
-        scale: 0.94,
-        onTap: () => onSelect(c),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: isSelected ? selectedBg : unselectedBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isSelected ? selectedBorder : unselectedBorder,
-              width: isSelected ? 1.8 : 1.0,
-            ),
-            boxShadow: [
-              if (isSelected)
-                BoxShadow(
-                  color: accentColor.withValues(alpha: isDark ? 0.32 : 0.16),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                )
-              else
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1.5),
-                ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+  Widget _cell(BuildContext context, double width, Widget mark, String label,
+      {bool on = false,
+      required VoidCallback onTap,
+      VoidCallback? onLongPress}) {
+    final p = NaturePalette(context);
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        onLongPress: onLongPress,
+        child: SizedBox(
+          width: width.floorToDouble(),
+          child: Column(
             children: [
-              if (c.hasEmoji)
-                Text(c.emoji!, style: const TextStyle(fontSize: 18))
-              else
-                Icon(
-                  c.icon,
-                  size: 18,
-                  color: isSelected ? accentColor : Color(c.colorValue),
+              AnimatedContainer(
+                duration: growTime(context, 180),
+                width: 62,
+                height: 62,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: on ? accentColor : p.card,
                 ),
-              const SizedBox(width: 8),
-              Text(
-                c.name,
-                style: TextStyle(
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  fontSize: 13.5,
-                  letterSpacing: -0.1,
-                  color: isSelected
-                      ? (isDark ? Colors.white : accentColor)
-                      : (isDark
-                          ? Colors.white.withValues(alpha: 0.90)
-                          : const Color(0xFF27272A)),
+                child: AnimatedScale(
+                  scale: on ? 1.1 : 1,
+                  duration: growTime(context, 260),
+                  curve: Curves.easeOutBack,
+                  child: mark,
                 ),
               ),
-              if (isSelected) ...[
-                const SizedBox(width: 6),
-                Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: accentColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    size: 11,
-                    color: Colors.white,
+              const SizedBox(height: 7),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.2,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                    color: p.ink,
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildCreateNewButton(
-    BuildContext context,
-    bool isDark,
-    ColorScheme scheme,
-  ) {
-    return PressableScale(
-      scale: 0.94,
-      onTap: onCreateNew,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: accentColor.withValues(alpha: isDark ? 0.14 : 0.08),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: accentColor.withValues(alpha: 0.35),
-            width: 1.2,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.add_circle_outline_rounded,
-              size: 18,
-              color: accentColor,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              AppLocalizations.of(context).newCategory,
-              style: TextStyle(
-                color: accentColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 13.5,
-                letterSpacing: -0.1,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmojiGrid extends StatelessWidget {
-  const _EmojiGrid({required this.selectedEmoji, required this.onSelect});
-
-  final String? selectedEmoji;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const tileSize = 44.0;
-        const spacing = 8.0;
-        int cols =
-            ((constraints.maxWidth + spacing) / (tileSize + spacing)).floor();
-        cols = cols.clamp(4, 12);
-        return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: cols * tileSize + (cols - 1) * spacing,
-            ),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                mainAxisSpacing: spacing,
-                crossAxisSpacing: spacing,
-                childAspectRatio: 1,
-              ),
-              itemCount: kEmojiPresets.length,
-              itemBuilder: (context, i) {
-                final e = kEmojiPresets[i];
-                final isSel = selectedEmoji == e;
-                return InkWell(
-                  onTap: () => onSelect(e),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: isSel
-                          ? scheme.primary.withValues(alpha: 0.2)
-                          : scheme.surfaceContainerHighest
-                              .withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(10),
-                      border: isSel
-                          ? Border.all(color: scheme.primary, width: 1.5)
-                          : null,
-                    ),
-                    child: Center(
-                      child: Text(e, style: const TextStyle(fontSize: 20)),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        );
-      },
     );
   }
 }

@@ -1,6 +1,6 @@
 # Firebase Cloud Function: deleteAccount
 
-This function deletes a Firebase Authentication user by email and removes their Firestore data.
+This function deletes the calling user's own Firebase Authentication account and removes their Firestore data.
 
 ## Endpoint
 After deployment, you'll get a URL like:
@@ -31,6 +31,6 @@ firebase deploy --only functions
 ```
 
 ## Security notes
-- This sample accepts an email and performs deletion with Admin privileges.
-- For production, validate an ID token or require authentication.
-- Consider double-confirmation flows or rate-limiting.
+- Callers must send their Firebase ID token as `Authorization: Bearer <token>`. Requests without a valid token get 401.
+- Only the account that owns the token is deleted. The request body is ignored.
+- Premium is granted with `give_premium.js`, not over HTTP.

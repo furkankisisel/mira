@@ -1,13 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../services/premium_manager.dart';
 import '../services/premium_service.dart';
 
 class PremiumProvider extends ChangeNotifier {
+  PremiumProvider() {
+    _storeSub = PremiumManager.instance.premiumStatusStream
+        .listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<bool> _storeSub;
   final PremiumService _service = PremiumService();
 
   bool _isPremium = false;
   bool _loading = false;
 
-  bool get isPremium => _isPremium;
+  /// Premium granted by an admin (Firebase claim) or bought in the store.
+  bool get isPremium => _isPremium || PremiumManager.instance.isPremium;
   bool get isLoading => _loading;
 
   /// App açıldığında çağrılır
@@ -29,6 +39,12 @@ class PremiumProvider extends ChangeNotifier {
   Future<void> refreshPremium() async {
     _isPremium = await _service.checkIsPremium(forceRefresh: true);
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _storeSub.cancel();
+    super.dispose();
   }
 
   /// Logout olunca

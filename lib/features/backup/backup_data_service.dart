@@ -1,186 +1,142 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../habit/domain/habit_repository.dart';
+import '../../core/media/media_store.dart';
+import '../../core/settings/settings_repository.dart';
+import '../../core/timer/timer_controller.dart';
 import '../gamification/gamification_repository.dart';
+import '../habit/domain/category_repository.dart';
+import '../habit/domain/daily_task_repository.dart';
+import '../habit/domain/focus_repository.dart';
+import '../habit/domain/habit_repository.dart';
+import '../habit/domain/list_repository.dart';
+import '../notifications/data/notification_settings_repository.dart';
+import '../profile/profile_repository.dart';
+import '../rhythm/domain/live_rhythm_repository.dart';
 import '../schedule/domain/weekly_schedule_repository.dart';
+import '../vision/data/freeform_image_repository.dart';
+import '../vision/data/freeform_text_repository.dart';
+import '../vision/data/vision_repository.dart';
 
-/// Service to collect all app data for backup and restore from backup
+/// Turns everything the user created into one JSON document and back.
+///
+/// Pictures are not embedded: the document refers to them by name (see
+/// [MediaStore.portablePrefix]) and the Drive service moves the files.
 class BackupDataService {
   BackupDataService._();
   static final BackupDataService instance = BackupDataService._();
 
-  // All SharedPreferences keys that need to be backed up
-  static const List<String> _backupKeys = [
-    'habits_v2',
-    'habits_v1', // legacy migration support
-    'habits_streak_visibility_v1',
-    'gamification_v1',
-    'lists_v1', // habit lists
-    'focus_config_v1', // focus settings
-    'daily_tasks_v1', // daily tasks
-    'categories_v1', // categories
-    'finance_transactions_v1', // finance data
-    'finance_categories_v1',
-    'finance_budgets_v1',
-    'visions_v1', // vision board
-    'app_settings_v1', // general app settings
-    'theme_variant', // theme preference
-    'theme_mode', // dark/light mode
-    'locale', // language setting
-    'onboarding_complete',
-    'notification_settings_v1',
-    'weekly_schedule_events_v1', // weekly schedules
-  ];
+  /// Stored values whose key does not end in a version suffix.
+  static const _unversionedKeys = {
+    'onboarding_completed',
+    'onboarding_result',
+    'rhythm_last_evolution',
+    'timer_sessions',
+    'selected_language',
+    'is_system_language',
+    'selected_theme_variant',
+    'landscape_timer_use_oled',
+  };
+  static final _versioned = RegExp(r'_v\d+$');
+  static final _monthlyBudget = RegExp(r'^budget_\d{4}_\d{2}$');
 
-  /// Collects all app data into a JSON string for backup
+  /// Purchases, token balance and sign-in state never match, so a backup can
+  /// neither carry nor overwrite them.
+  static bool includes(String key) =>
+      _unversionedKeys.contains(key) ||
+      _versioned.hasMatch(key) ||
+      _monthlyBudget.hasMatch(key) ||
+      key.startsWith('profile_');
+
+  /// False on a fresh install. The automatic backup waits until there is
+  /// something to save, so it cannot bury a real backup under empty ones.
+  Future<bool> hasUserContent() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in const [
+      'habits_v2',
+      'visions_v1',
+      'daily_tasks_v1',
+      'finance_transactions_v1',
+      'freeform_images_v1',
+    ]) {
+      final raw = prefs.getString(key);
+      if (raw != null && raw.isNotEmpty && raw != '[]') return true;
+    }
+    return prefs.getStringList('detailed_mood_entries_v1')?.isNotEmpty ?? false;
+  }
+
   Future<String> collectBackupData() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final backupData = <String, dynamic>{
-        'version': 2,
-        'createdAt': DateTime.now().toIso8601String(),
-        'appName': 'Mira',
-        'data': <String, dynamic>{},
-      };
-
-      for (final key in _backupKeys) {
-        final value = prefs.get(key);
-        if (value != null) {
-          backupData['data'][key] = value;
-          debugPrint('[BackupDataService] Collected key: $key');
-        }
-      }
-
-      // Also backup any keys we might have missed that start with common prefixes
-      final allKeys = prefs.getKeys();
-      for (final key in allKeys) {
-        if (!_backupKeys.contains(key) &&
-            (key.endsWith('_v1') || key.endsWith('_v2'))) {
-          final value = prefs.get(key);
-          if (value != null) {
-            backupData['data'][key] = value;
-            debugPrint('[BackupDataService] Collected extra key: $key');
-          }
-        }
-      }
-
-      final jsonString = jsonEncode(backupData);
-      debugPrint(
-        '[BackupDataService] Backup data size: ${jsonString.length} bytes',
-      );
-      debugPrint(
-        '[BackupDataService] Keys backed up: ${(backupData['data'] as Map).length}',
-      );
-
-      return jsonString;
-    } catch (e) {
-      debugPrint('[BackupDataService] Error collecting backup data: $e');
-      rethrow;
+    final prefs = await SharedPreferences.getInstance();
+    final data = <String, dynamic>{};
+    for (final key in prefs.getKeys().where(includes)) {
+      final value = prefs.get(key);
+      data[key] = value is String ? MediaStore.toPortable(value) : value;
     }
+    return jsonEncode({
+      'version': 3,
+      'createdAt': DateTime.now().toIso8601String(),
+      'appName': 'Mira',
+      'data': data,
+    });
   }
 
-  /// Restores app data from a backup JSON string
   Future<void> restoreBackupData(String jsonString) async {
-    try {
-      debugPrint('[BackupDataService] Starting restore...');
-      debugPrint(
-        '[BackupDataService] Backup data size: ${jsonString.length} bytes',
-      );
-
-      final backupData = jsonDecode(jsonString) as Map<String, dynamic>;
-
-      // Validate backup format
-      if (!backupData.containsKey('data')) {
-        throw Exception('Geçersiz yedekleme formatı: data alanı bulunamadı');
-      }
-
-      final version = backupData['version'] as int? ?? 1;
-      debugPrint('[BackupDataService] Backup version: $version');
-
-      final data = backupData['data'] as Map<String, dynamic>;
-      debugPrint('[BackupDataService] Keys to restore: ${data.length}');
-
-      final prefs = await SharedPreferences.getInstance();
-
-      // Restore each key
-      int restoredCount = 0;
-      for (final entry in data.entries) {
-        final key = entry.key;
-        final value = entry.value;
-
-        if (value is String) {
-          await prefs.setString(key, value);
-          debugPrint('[BackupDataService] Restored key (String): $key');
-          restoredCount++;
-        } else if (value is bool) {
-          await prefs.setBool(key, value);
-          debugPrint('[BackupDataService] Restored key (bool): $key');
-          restoredCount++;
-        } else if (value is int) {
-          await prefs.setInt(key, value);
-          debugPrint('[BackupDataService] Restored key (int): $key');
-          restoredCount++;
-        } else if (value is double) {
-          await prefs.setDouble(key, value);
-          debugPrint('[BackupDataService] Restored key (double): $key');
-          restoredCount++;
-        } else if (value is List<String>) {
-          await prefs.setStringList(key, value);
-          debugPrint('[BackupDataService] Restored key (List<String>): $key');
-          restoredCount++;
-        } else if (value != null) {
-          // If value is already decoded (e.g., Map or List), encode it back
-          await prefs.setString(key, jsonEncode(value));
-          debugPrint('[BackupDataService] Restored key (encoded): $key');
-          restoredCount++;
-        }
-      }
-
-      debugPrint('[BackupDataService] Total keys restored: $restoredCount');
-
-      // Reload all repositories to reflect restored data
-      await _reloadAllRepositories();
-
-      debugPrint('[BackupDataService] Restore completed successfully');
-    } catch (e) {
-      debugPrint('[BackupDataService] Error restoring backup data: $e');
-      rethrow;
+    final Object? decoded = jsonDecode(jsonString);
+    final Object? data = decoded is Map ? decoded['data'] : null;
+    if (data is! Map) {
+      throw const FormatException('Backup has no data section');
     }
+
+    final prefs = await SharedPreferences.getInstance();
+    for (final entry in data.entries) {
+      final key = entry.key as String;
+      final value = entry.value;
+      if (!includes(key)) continue;
+      if (value is String) {
+        await prefs.setString(key, await MediaStore.instance.fromPortable(value));
+      } else if (value is bool) {
+        await prefs.setBool(key, value);
+      } else if (value is int) {
+        await prefs.setInt(key, value);
+      } else if (value is double) {
+        await prefs.setDouble(key, value);
+      } else if (value is List && value.every((e) => e is String)) {
+        await prefs.setStringList(key, value.cast<String>());
+      } else if (value != null) {
+        await prefs.setString(key, jsonEncode(value));
+      }
+    }
+    await _reloadAllRepositories();
   }
 
-  /// Reloads all repositories after restore to refresh in-memory state
+  /// Every repository that keeps data in memory has to read it again,
+  /// otherwise its next save would overwrite what was just restored.
   Future<void> _reloadAllRepositories() async {
-    debugPrint('[BackupDataService] Reloading all repositories...');
-
-    try {
-      await HabitRepository.instance.reload();
-      debugPrint('[BackupDataService] HabitRepository reloaded');
-    } catch (e) {
-      debugPrint('[BackupDataService] Error reloading HabitRepository: $e');
+    final reloads = <String, Future<void> Function()>{
+      'habits': HabitRepository.instance.reload,
+      'categories': CategoryRepository.instance.reload,
+      'lists': ListRepository.instance.reload,
+      'dailyTasks': DailyTaskRepository.instance.reload,
+      'focus': FocusRepository.instance.reload,
+      'gamification': GamificationRepository.instance.reload,
+      'schedule': WeeklyScheduleRepository.instance.reload,
+      'visions': VisionRepository.instance.initialize,
+      'visionImages': FreeformImageRepository.instance.initialize,
+      'visionTexts': FreeformTextRepository.instance.initialize,
+      'rhythm': LiveRhythmRepository.instance.reload,
+      'profile': ProfileRepository.instance.initialize,
+      'settings': SettingsRepository.instance.reload,
+      'notifications': NotificationSettingsRepository.instance.initialize,
+      'timer': TimerController.instance.reloadSessions,
+    };
+    for (final entry in reloads.entries) {
+      try {
+        await entry.value();
+      } catch (e) {
+        debugPrint('[Backup] Could not reload ${entry.key}: $e');
+      }
     }
-
-    try {
-      await GamificationRepository.instance.reload();
-      debugPrint('[BackupDataService] GamificationRepository reloaded');
-    } catch (e) {
-      debugPrint(
-        '[BackupDataService] Error reloading GamificationRepository: $e',
-      );
-    }
-
-    // Add other repository reloads as needed
-    // FocusRepository, ListRepository, etc. can be added here
-    try {
-      await WeeklyScheduleRepository.instance.reload();
-      debugPrint('[BackupDataService] WeeklyScheduleRepository reloaded');
-    } catch (e) {
-      debugPrint(
-        '[BackupDataService] Error reloading WeeklyScheduleRepository: $e',
-      );
-    }
-
-    debugPrint('[BackupDataService] All repositories reloaded');
   }
 }

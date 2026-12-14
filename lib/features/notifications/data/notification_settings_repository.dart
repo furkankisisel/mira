@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'notification_sound.dart';
+
 class NotificationSettingsRepository {
   NotificationSettingsRepository._();
   static final NotificationSettingsRepository instance =
@@ -18,6 +20,7 @@ class NotificationSettingsRepository {
   bool _timerEnabled = true;
   bool _sound = true;
   bool _vibration = true;
+  final Map<NotificationKind, NotificationSound> _sounds = {};
 
   // Callback for when settings change
   void Function()? _onSettingsChanged;
@@ -28,6 +31,18 @@ class NotificationSettingsRepository {
   bool get timerEnabled => _timerEnabled;
   bool get sound => _sound;
   bool get vibration => _vibration;
+
+  NotificationSound soundOf(NotificationKind kind) =>
+      _sounds[kind] ?? kind.defaultSound;
+
+  String channelIdOf(NotificationKind kind) => kind.channelId(
+        sound: soundOf(kind),
+        playSound: _sound,
+        vibrate: _vibration,
+      );
+
+  static String _prefSoundOf(NotificationKind kind) =>
+      'notif_sound_${kind.name}_v1';
 
   void setOnSettingsChangedCallback(void Function()? callback) {
     _onSettingsChanged = callback;
@@ -46,6 +61,12 @@ class NotificationSettingsRepository {
       _timerEnabled = prefs.getBool(_prefTimer) ?? true;
       _sound = prefs.getBool(_prefSound) ?? true;
       _vibration = prefs.getBool(_prefVibration) ?? true;
+      _sounds.clear();
+      for (final kind in NotificationKind.values) {
+        final saved = NotificationSound.values
+            .asNameMap()[prefs.getString(_prefSoundOf(kind))];
+        if (saved != null) _sounds[kind] = saved;
+      }
     } catch (_) {
       // ignore storage errors
     }
@@ -84,6 +105,17 @@ class NotificationSettingsRepository {
   Future<void> setVibration(bool value) async {
     _vibration = value;
     await _save(_prefVibration, value);
+    _notifyChanged();
+  }
+
+  Future<void> setSoundOf(NotificationKind kind, NotificationSound sound) async {
+    _sounds[kind] = sound;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefSoundOf(kind), sound.name);
+    } catch (_) {
+      // ignore storage errors
+    }
     _notifyChanged();
   }
 

@@ -513,7 +513,9 @@ class _HabitProgressSummary extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '%${myProgress.completionPercent}',
+                              Localizations.localeOf(context).languageCode == 'tr'
+                                  ? '%${myProgress.completionPercent}'
+                                  : '${myProgress.completionPercent}%',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: myProgress.isCompleted

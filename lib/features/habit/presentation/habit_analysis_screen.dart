@@ -1522,7 +1522,9 @@ class _HabitAnalysisScreenState extends State<HabitAnalysisScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '%${pct.round()}',
+                Localizations.localeOf(context).languageCode == 'tr'
+                    ? '%${pct.round()}'
+                    : '${pct.round()}%',
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),

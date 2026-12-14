@@ -2752,7 +2752,9 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Oda alışkanlığı tarihleri oluşturulduktan sonra değiştirilemez.',
+                    Localizations.localeOf(context).languageCode == 'tr'
+                        ? 'Oda alışkanlığı tarihleri oluşturulduktan sonra değiştirilemez.'
+                        : 'Room habit dates cannot be changed after creation.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurface.withOpacity(0.7),
                     ),
@@ -2772,12 +2774,14 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
           onTap: () async {
             if (isLocked) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Oda alışkanlığı tarihleri sonradan değiştirilemez.',
+                    Localizations.localeOf(context).languageCode == 'tr'
+                        ? 'Oda alışkanlığı tarihleri sonradan değiştirilemez.'
+                        : 'Room habit dates cannot be changed later.',
                   ),
                   behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
+                  duration: const Duration(seconds: 2),
                 ),
               );
               return;
@@ -2804,12 +2808,14 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
           onTap: () async {
             if (isLocked) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Oda alışkanlığı tarihleri sonradan değiştirilemez.',
+                    Localizations.localeOf(context).languageCode == 'tr'
+                        ? 'Oda alışkanlığı tarihleri sonradan değiştirilemez.'
+                        : 'Room habit dates cannot be changed later.',
                   ),
                   behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
+                  duration: const Duration(seconds: 2),
                 ),
               );
               return;
@@ -2887,7 +2893,9 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            'Kilitli',
+                            Localizations.localeOf(context).languageCode == 'tr'
+                                ? 'Kilitli'
+                                : 'Locked',
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontSize: 9,
                               fontWeight: FontWeight.w600,
@@ -3285,7 +3293,7 @@ class _DurationPickerSheetState extends State<_DurationPickerSheet> {
               ),
               child: Center(
                 child: Text(
-                  'Tamam',
+                  AppLocalizations.of(context).ok,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: Colors.white,

@@ -1,8 +1,9 @@
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../design_system/components/pressable_scale.dart';
 import '../../../design_system/theme/theme_variations.dart';
+import '../../../services/premium_manager.dart';
 import '../../../ui/premium_gate.dart';
 import '../../finance/data/finance_category_repository.dart';
 import '../../finance/data/transaction_repository.dart';
@@ -192,8 +193,8 @@ Future<void> showQuickCreateSheet(
   }
 }
 
-/// The unified quick creation hub designed as a sweet, aesthetic, tactile
-/// bento-launcher matching the floating frosted-glass capsule navbar.
+/// Everything that can be created, in one calm sheet. The two daily things
+/// come first, the rest is a short list.
 class QuickCreateSheet extends StatefulWidget {
   const QuickCreateSheet({
     super.key,
@@ -207,844 +208,350 @@ class QuickCreateSheet extends StatefulWidget {
 }
 
 class _QuickCreateSheetState extends State<QuickCreateSheet> {
-  bool _showHabitTypes = false;
+  bool _choosingHabit = false;
+
+  void _pick(QuickCreateAction action) => Navigator.of(context).pop(action);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final locale = Localizations.localeOf(context).toString();
-    final isTr = locale.startsWith('tr');
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    final still = MediaQuery.disableAnimationsOf(context);
 
-    // Translucent frosted glass background matching CottonBottomBar
-    final capsuleBgColor = isDark
-        ? Color.alphaBlend(
-            scheme.surfaceContainerHighest.withValues(alpha: 0.88),
-            const Color(0xFF141715),
-          )
-        : Colors.white.withValues(alpha: 0.95);
-
-    final capsuleBorderColor = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.white.withValues(alpha: 0.90);
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          14 + MediaQuery.viewInsetsOf(context).bottom,
+    return PopScope(
+      canPop: !_choosingHabit,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _choosingHabit = false);
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
-                blurRadius: 28,
-                offset: const Offset(0, 8),
-              ),
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  blurRadius: 4,
-                  offset: const Offset(0, -1),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurface.withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 12),
+                AnimatedSize(
+                  duration: Duration(milliseconds: still ? 0 : 240),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: Duration(milliseconds: still ? 0 : 180),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [...previous, if (current != null) current],
+                    ),
+                    child: _choosingHabit ? _habitKinds(isTr) : _all(isTr),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _title(String text, {VoidCallback? onBack}) => SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            if (onBack != null)
+              Transform.translate(
+                offset: const Offset(-12, 0),
+                child: IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: onBack,
+                ),
+              ),
+            Expanded(
+              child: Transform.translate(
+                offset: Offset(onBack == null ? 0 : -8, 0),
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700, letterSpacing: -.3),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _all(bool isTr) => Column(
+        key: const ValueKey('all'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _title(isTr ? 'Ne eklemek istersin?' : 'What would you like to add?'),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _BigTile(
+                  title: isTr ? 'Alışkanlık' : 'Habit',
+                  subtitle: isTr ? 'Düzenli bir rutin' : 'A regular routine',
+                  picture: const _SproutPainter(),
+                  color: const Color(0xFFDDE8D3),
+                  onTap: () => setState(() => _choosingHabit = true),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _BigTile(
+                  title: isTr ? 'Günlük görev' : 'Daily task',
+                  subtitle: isTr ? 'Yalnızca bugün için' : 'Just for today',
+                  picture: const _NotePainter(),
+                  color: const Color(0xFFF3E3C3),
+                  onTap: () => _pick(QuickCreateAction.dailyTask),
+                ),
+              ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: capsuleBgColor,
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(
-                    color: capsuleBorderColor,
-                    width: 1.5,
-                  ),
-                ),
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-                child: AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Sleek Drag Handle
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4.5,
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.22)
-                                : Colors.black.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          _Rows(children: [
+            _Row(
+              icon: Icons.format_list_bulleted_rounded,
+              title: isTr ? 'Liste' : 'List',
+              subtitle: isTr
+                  ? 'İlgili işleri bir arada tut'
+                  : 'Keep related items together',
+              onTap: () => _pick(QuickCreateAction.newList),
+            ),
+            _Row(
+              icon: Icons.account_balance_wallet_outlined,
+              title: isTr ? 'Gelir veya gider' : 'Income or expense',
+              subtitle: isTr ? 'Bütçene kaydet' : 'Add it to your budget',
+              onTap: () => _pick(QuickCreateAction.finance),
+            ),
+            _Row(
+              icon: Icons.landscape_outlined,
+              title: isTr ? 'Vizyon' : 'Vision',
+              subtitle: isTr
+                  ? 'Büyük hedefini bir görselle sabitle'
+                  : 'Pin a big goal with a picture',
+              plus: true,
+              onTap: () => _pick(QuickCreateAction.vision),
+            ),
+          ]),
+        ],
+      );
 
-                      // Animated view transition between Main and Habit Types
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        child: _showHabitTypes
-                            ? _buildHabitTypesView(
-                                context, isTr, scheme, isDark, theme)
-                            : _buildMainView(
-                                context, isTr, scheme, isDark, theme),
-                      ),
-                    ],
-                  ),
+  Widget _habitKinds(bool isTr) => Column(
+        key: const ValueKey('habit'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _title(
+            isTr ? 'Nasıl takip edelim?' : 'How should we track it?',
+            onBack: () => setState(() => _choosingHabit = false),
+          ),
+          const SizedBox(height: 8),
+          _Rows(children: [
+            _Row(
+              icon: Icons.check_circle_outline_rounded,
+              title: isTr ? 'Yaptım, yapmadım' : 'Done or not',
+              subtitle: isTr
+                  ? 'Tek dokunuşla işaretle: kitap okumak, erken kalkmak'
+                  : 'One tap a day: reading, waking up early',
+              onTap: () => _pick(QuickCreateAction.simpleHabit),
+            ),
+            _Row(
+              icon: Icons.speed_rounded,
+              title: isTr ? 'Sayı, süre veya adımlar' : 'Number, time or steps',
+              subtitle: isTr
+                  ? 'Bir hedefe doğru ilerle: 2 litre su, 20 dakika yoga'
+                  : 'Work towards a target: 2 litres of water, 20 minutes of yoga',
+              plus: true,
+              onTap: () => _pick(QuickCreateAction.advancedHabit),
+            ),
+          ]),
+        ],
+      );
+}
+
+class _BigTile extends StatelessWidget {
+  const _BigTile({
+    required this.title,
+    required this.subtitle,
+    required this.picture,
+    required this.color,
+    required this.onTap,
+  });
+  final String title;
+  final String subtitle;
+  final CustomPainter picture;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      child: PressableScale(
+        scale: .97,
+        onTap: onTap,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: cs.onSurface.withValues(alpha: .08)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 104,
+                color: isDark
+                    ? Color.lerp(color, const Color(0xFF1B201C), .72)
+                    : color,
+                child: ClipRect(child: CustomPaint(painter: picture)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 13, color: cs.onSurfaceVariant),
+                    ),
+                  ],
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
   }
-
-  // ── Main Creation Options View ──
-
-  Widget _buildMainView(
-    BuildContext context,
-    bool isTr,
-    ColorScheme scheme,
-    bool isDark,
-    ThemeData theme,
-  ) {
-    return Column(
-      key: const ValueKey('main_view'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Sheet Header with Mini 3D Action Icon & Close Button
-        Row(
-          children: [
-            // Mini Claymorphic Icon matching navbar action button
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    scheme.primary,
-                    Color.lerp(scheme.primary, Colors.black, 0.14) ??
-                        scheme.primary,
-                  ],
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: scheme.primary.withValues(alpha: 0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.auto_awesome_rounded,
-                  color: scheme.onPrimary,
-                  size: 21,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        isTr ? 'Hızlı Oluştur' : 'Quick Create',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '✨',
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    isTr
-                        ? 'Bugün ne başlatmak istersin?'
-                        : 'What would you like to start?',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            PressableScale(
-              scale: 0.88,
-              onTap: () => Navigator.of(context).pop(),
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.05),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.white.withValues(alpha: 0.8),
-                    width: 1,
-                  ),
-                ),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 17,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-
-        // ── Bento Grid: Row 1 (Alışkanlık & Günlük Görev) ──
-        Row(
-          children: [
-            Expanded(
-              child: _QuickCreateGridCard(
-                icon: Icons.repeat_rounded,
-                iconGradient: const [
-                  Color(0xFF8B5CF6),
-                  Color(0xFF6D28D9),
-                ],
-                title: isTr ? 'Alışkanlık' : 'Habit',
-                subtitle: isTr
-                    ? 'Yeni rutin oluştur'
-                    : 'Track a routine',
-                trailingIcon: Icons.arrow_forward_ios_rounded,
-                trailingIconSize: 11,
-                onTap: () {
-                  setState(() {
-                    _showHabitTypes = true;
-                  });
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _QuickCreateGridCard(
-                icon: Icons.check_circle_outline_rounded,
-                iconGradient: const [
-                  Color(0xFF10B981),
-                  Color(0xFF059669),
-                ],
-                title: isTr ? 'Günlük Görev' : 'Daily Task',
-                subtitle: isTr
-                    ? 'Bugünün listesi'
-                    : 'Add to-do item',
-                trailingIcon: Icons.add_rounded,
-                trailingIconSize: 16,
-                onTap: () {
-                  Navigator.of(context).pop(QuickCreateAction.dailyTask);
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // ── Bento Grid: Row 2 (Finans Kaydı & Yeni Liste) ──
-        Row(
-          children: [
-            Expanded(
-              child: _QuickCreateGridCard(
-                icon: Icons.account_balance_wallet_rounded,
-                iconGradient: const [
-                  Color(0xFFF43F5E),
-                  Color(0xFFE11D48),
-                ],
-                title: isTr ? 'Finans Kaydı' : 'Finance Entry',
-                subtitle: isTr
-                    ? 'Gelir veya gider'
-                    : 'Income or expense',
-                trailingIcon: Icons.add_rounded,
-                trailingIconSize: 16,
-                onTap: () {
-                  Navigator.of(context).pop(QuickCreateAction.finance);
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _QuickCreateGridCard(
-                icon: Icons.format_list_bulleted_rounded,
-                iconGradient: const [
-                  Color(0xFFF59E0B),
-                  Color(0xFFD97706),
-                ],
-                title: isTr ? 'Yeni Liste' : 'New List',
-                subtitle: isTr
-                    ? 'Ögeleri grupla'
-                    : 'Group your items',
-                trailingIcon: Icons.add_rounded,
-                trailingIconSize: 16,
-                onTap: () {
-                  Navigator.of(context).pop(QuickCreateAction.newList);
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // ── Featured Banner: Vizyon Panosu ──
-        _QuickCreateBannerCard(
-          icon: Icons.auto_awesome_mosaic_rounded,
-          iconGradient: const [
-            Color(0xFF3B82F6),
-            Color(0xFF1D4ED8),
-          ],
-          title: isTr ? 'Vizyon Panosu' : 'Vision Board',
-          badge: 'PRO',
-          subtitle: isTr
-              ? 'Büyük hedeflerini görselleştir & planla'
-              : 'Visualize long-term goals & dreams',
-          onTap: () {
-            Navigator.of(context).pop(QuickCreateAction.vision);
-          },
-        ),
-      ],
-    );
-  }
-
-  // ── Habit Types Subview (Simple vs Advanced) ──
-
-  Widget _buildHabitTypesView(
-    BuildContext context,
-    bool isTr,
-    ColorScheme scheme,
-    bool isDark,
-    ThemeData theme,
-  ) {
-    return Column(
-      key: const ValueKey('habit_types_view'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Subview Header with Back button, Icon, and Close button
-        Row(
-          children: [
-            PressableScale(
-              scale: 0.88,
-              onTap: () {
-                setState(() {
-                  _showHabitTypes = false;
-                });
-              },
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.white,
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.14)
-                        : Colors.white.withValues(alpha: 0.9),
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black
-                          .withValues(alpha: isDark ? 0.2 : 0.05),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  size: 19,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF8B5CF6),
-                    Color(0xFF6D28D9),
-                  ],
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.repeat_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isTr ? 'Alışkanlık Türü' : 'Habit Type',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  Text(
-                    isTr
-                        ? 'Nasıl bir rutin başlatmak istersin? 🌱'
-                        : 'How would you like to track it? 🌱',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            PressableScale(
-              scale: 0.88,
-              onTap: () => Navigator.of(context).pop(),
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.05),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.white.withValues(alpha: 0.8),
-                    width: 1,
-                  ),
-                ),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 17,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-
-        _QuickCreateOptionCard(
-          icon: Icons.check_circle_outline_rounded,
-          iconGradient: const [
-            Color(0xFF10B981),
-            Color(0xFF059669),
-          ],
-          title: isTr ? 'Basit Alışkanlık' : 'Simple Habit',
-          badge: isTr ? 'PRATİK' : 'EASY',
-          badgeGradient: const [
-            Color(0xFF10B981),
-            Color(0xFF059669),
-          ],
-          subtitle: isTr
-              ? 'Günde tek dokunuşla evet/hayır tamamlama. Su içmek, kitap okumak gibi günlük rutinler için ideal.'
-              : 'Quick daily yes/no completion. Ideal for drinking water, reading, or waking early.',
-          onTap: () {
-            Navigator.of(context).pop(QuickCreateAction.simpleHabit);
-          },
-        ),
-        const SizedBox(height: 12),
-
-        _QuickCreateOptionCard(
-          icon: Icons.auto_graph_rounded,
-          iconGradient: const [
-            Color(0xFF8B5CF6),
-            Color(0xFF6366F1),
-          ],
-          badge: 'PRO',
-          badgeGradient: const [
-            Color(0xFFF59E0B),
-            Color(0xFFD97706),
-          ],
-          title: isTr ? 'Gelişmiş Alışkanlık' : 'Advanced Habit',
-          subtitle: isTr
-              ? 'Hedefli sayaç (10.000 adım, 2 lt su) veya alt görevlerle detaylı takip.'
-              : 'Target-based counters (10,000 steps, 2L water) or checklists with subtasks.',
-          onTap: () {
-            Navigator.of(context).pop(QuickCreateAction.advancedHabit);
-          },
-        ),
-      ],
-    );
-  }
 }
 
-/// A compact, tactile bento grid card for quick creation actions.
-class _QuickCreateGridCard extends StatelessWidget {
-  const _QuickCreateGridCard({
-    required this.icon,
-    required this.iconGradient,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.trailingIcon = Icons.arrow_forward_ios_rounded,
-    this.trailingIconSize = 11,
-  });
-
-  final IconData icon;
-  final List<Color> iconGradient;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final IconData trailingIcon;
-  final double trailingIconSize;
+class _Rows extends StatelessWidget {
+  const _Rows({required this.children});
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    final cardBg = isDark
-        ? const Color(0xFF1F2220)
-        : Colors.white;
-
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.white.withValues(alpha: 0.90);
-
-    return PressableScale(
-      scale: 0.94,
-      onTap: onTap,
-      child: Container(
-        height: 104,
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: borderColor, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: iconGradient.first.withValues(alpha: isDark ? 0.18 : 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-            if (!isDark)
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.8),
-                blurRadius: 2,
-                offset: const Offset(0, -1),
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: cs.onSurface.withValues(alpha: .08)),
+      ),
+      child: Column(
+        children: [
+          for (final (i, row) in children.indexed) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 56,
+                color: cs.onSurface.withValues(alpha: .07),
               ),
+            row,
           ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // 3D squircle icon badge
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: iconGradient,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: iconGradient.first.withValues(alpha: 0.38),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2.5),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Icon(icon, color: Colors.white, size: 19),
-                  ),
-                ),
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.04),
-                  ),
-                  child: Center(
-                    child: Icon(
-                      trailingIcon,
-                      size: trailingIconSize,
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
-                    letterSpacing: -0.2,
-                    color: scheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
-                    fontSize: 11,
-                    letterSpacing: -0.1,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
 
-/// A sleek, tactile featured banner card spanning full width.
-class _QuickCreateBannerCard extends StatelessWidget {
-  const _QuickCreateBannerCard({
+class _Row extends StatelessWidget {
+  const _Row({
     required this.icon,
-    required this.iconGradient,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.badge,
+    this.plus = false,
   });
-
   final IconData icon;
-  final List<Color> iconGradient;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final String? badge;
+
+  /// Part of Mira Plus; only said to those who do not have it.
+  final bool plus;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    final cardBg = isDark
-        ? const Color(0xFF1F2220)
-        : Colors.white;
-
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.white.withValues(alpha: 0.90);
-
-    return PressableScale(
-      scale: 0.95,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: borderColor, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: iconGradient.first.withValues(alpha: isDark ? 0.16 : 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-            if (!isDark)
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.8),
-                blurRadius: 2,
-                offset: const Offset(0, -1),
-              ),
-          ],
-        ),
+    final cs = theme.colorScheme;
+    return InkWell(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
-            // 3D squircle icon container
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: iconGradient,
-                ),
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: iconGradient.first.withValues(alpha: 0.38),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2.5),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Icon(icon, color: Colors.white, size: 21),
-              ),
-            ),
-            const SizedBox(width: 13),
+            Icon(icon, size: 24, color: cs.primary),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          letterSpacing: -0.2,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      if (badge != null) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                            ),
-                            borderRadius: BorderRadius.circular(6),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFF59E0B)
-                                    .withValues(alpha: 0.35),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            badge!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     subtitle,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
-                      fontSize: 11.5,
-                      letterSpacing: -0.1,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                        fontSize: 13, height: 1.3, color: cs.onSurfaceVariant),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : Colors.black.withValues(alpha: 0.04),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 12,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+            if (plus && !PremiumManager.instance.isPremium)
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Text(
+                  'Plus',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
@@ -1052,192 +559,121 @@ class _QuickCreateBannerCard extends StatelessWidget {
   }
 }
 
-/// A detailed tactile option card for habit sub-selection.
-class _QuickCreateOptionCard extends StatelessWidget {
-  const _QuickCreateOptionCard({
-    required this.icon,
-    required this.iconGradient,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.badge,
-    this.badgeGradient,
-  });
-
-  final IconData icon;
-  final List<Color> iconGradient;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final String? badge;
-  final List<Color>? badgeGradient;
+/// A young plant in a pot.
+class _SproutPainter extends CustomPainter {
+  const _SproutPainter();
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height);
+    final s = size.height / 104;
+    Offset p(double x, double y) => c + Offset(x, y) * s;
+    final leaf = Paint()..color = const Color(0xFF7E9C74);
+    final leafDark = Paint()..color = const Color(0xFF5F7F5B);
 
-    final cardBg = isDark
-        ? const Color(0xFF1F2220)
-        : Colors.white;
-
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.white.withValues(alpha: 0.95);
-
-    return PressableScale(
-      scale: 0.96,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: borderColor,
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: iconGradient.first.withValues(alpha: isDark ? 0.16 : 0.08),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-            if (!isDark)
-              BoxShadow(
-                color: Colors.white.withValues(alpha: 0.7),
-                blurRadius: 2,
-                offset: const Offset(0, -1),
-              ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Squircle icon container
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: iconGradient,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: iconGradient.first.withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2.5),
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: Icon(icon, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                          letterSpacing: -0.2,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      if (badge != null) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: badgeGradient ??
-                                  const [
-                                    Color(0xFFF59E0B),
-                                    Color(0xFFD97706),
-                                  ],
-                            ),
-                            borderRadius: BorderRadius.circular(6),
-                            boxShadow: [
-                              BoxShadow(
-                                color: (badgeGradient?.first ??
-                                        const Color(0xFFF59E0B))
-                                    .withValues(alpha: 0.35),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            badge!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                      fontSize: 11.5,
-                      height: 1.3,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : const Color(0xFFF1F3F5),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.white,
-                  width: 1,
-                ),
-              ),
-              child: Icon(
-                Icons.add_rounded,
-                size: 17,
-                color: iconGradient.first,
-              ),
-            ),
-          ],
-        ),
-      ),
+    canvas.drawCircle(
+        p(34, -74), 11 * s, Paint()..color = const Color(0xFFE9C56F));
+    canvas.drawPath(
+      Path()
+        ..moveTo(p(0, -34).dx, p(0, -34).dy)
+        ..quadraticBezierTo(
+            p(-3, -56).dx, p(-3, -56).dy, p(1, -74).dx, p(1, -74).dy),
+      Paint()
+        ..color = const Color(0xFF5F7F5B)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 3 * s,
+    );
+    void blade(Offset from, Offset bend1, Offset tip, Offset bend2, Paint f) =>
+        canvas.drawPath(
+          Path()
+            ..moveTo(from.dx, from.dy)
+            ..quadraticBezierTo(bend1.dx, bend1.dy, tip.dx, tip.dy)
+            ..quadraticBezierTo(bend2.dx, bend2.dy, from.dx, from.dy),
+          f,
+        );
+    blade(p(-1, -54), p(-12, -74), p(-31, -70), p(-24, -50), leaf);
+    blade(p(-1, -47), p(10, -64), p(27, -58), p(20, -42), leafDark);
+    blade(p(1, -72), p(-8, -84), p(3, -97), p(13, -84), leaf);
+    canvas.drawPath(
+      Path()
+        ..moveTo(p(-19, -30).dx, p(-19, -30).dy)
+        ..lineTo(p(19, -30).dx, p(19, -30).dy)
+        ..lineTo(p(14, 2).dx, p(14, 2).dy)
+        ..lineTo(p(-14, 2).dx, p(-14, 2).dy)
+        ..close(),
+      Paint()..color = const Color(0xFFC98263),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromPoints(p(-22, -37), p(22, -27)), Radius.circular(3 * s)),
+      Paint()..color = const Color(0xFFD9967A),
     );
   }
+
+  @override
+  bool shouldRepaint(_SproutPainter old) => false;
+}
+
+/// A sheet of paper with two things done and one to go.
+class _NotePainter extends CustomPainter {
+  const _NotePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.height / 104;
+    canvas.translate(size.width / 2, size.height);
+    canvas.scale(s);
+    canvas.rotate(-.06);
+    RRect box(double l, double t, double r, double b, double radius) =>
+        RRect.fromLTRBR(l, t, r, b, Radius.circular(radius));
+    canvas.drawRRect(box(-31, -80, 37, 20, 8),
+        Paint()..color = const Color(0xFFD9B978));
+    canvas.drawRRect(box(-35, -84, 33, 20, 8),
+        Paint()..color = const Color(0xFFFFFCF5));
+    final line = Paint()..color = const Color(0xFFD8CDB8);
+    final tick = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = 2.2;
+    for (final (i, width) in [30.0, 22.0, 26.0].indexed) {
+      final y = -70.0 + i * 22;
+      final done = i < 2;
+      canvas.drawRRect(
+        box(-27, y, -14, y + 13, 4),
+        Paint()
+          ..color = Color(done ? 0xFF7E9C74 : 0xFFD8CDB8)
+          ..style = done ? PaintingStyle.fill : PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      if (done) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(-23.6, y + 6.6)
+            ..lineTo(-21.3, y + 9)
+            ..lineTo(-17.2, y + 4.2),
+          tick,
+        );
+      }
+      canvas.drawRRect(box(-7, y + 4, -7 + width, y + 9, 2.5), line);
+    }
+    // Pencil
+    canvas.translate(43, -22);
+    canvas.rotate(.5);
+    canvas.drawRRect(
+        box(-4, -46, 4, 10, 2), Paint()..color = const Color(0xFFCC7A5C));
+    canvas.drawPath(
+      Path()
+        ..moveTo(-4, 9)
+        ..lineTo(4, 9)
+        ..lineTo(0, 19)
+        ..close(),
+      Paint()..color = const Color(0xFF5B4B3F),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_NotePainter old) => false;
 }

@@ -18,6 +18,7 @@ import '../data/vision_template.dart';
 import '../../../design_system/theme/theme_variations.dart';
 import '../../gamification/gamification_repository.dart';
 import '../../../core/utils/emoji_presets.dart';
+import '../../../core/language_manager.dart';
 // Removed linking existing habits to a vision; only creating new ones inside vision is supported.
 
 class VisionCreateScreen extends StatefulWidget {
@@ -156,7 +157,9 @@ class _TemplatesTabState extends State<_TemplatesTab> {
     try {
       final raw = await _tryLoadTemplatesRaw();
       if (raw == null) {
-        throw Exception('assets/seeds/vision_templates.json bulunamadı');
+        throw Exception(LanguageManager.isTr
+            ? 'assets/seeds/vision_templates.json bulunamadı'
+            : 'assets/seeds/vision_templates.json not found');
       }
       return raw
           .map(
@@ -2305,7 +2308,12 @@ class _ManualTabState extends State<_ManualTab> {
 
   Future<String?> _pickFromGallery() async {
     final picker = ImagePicker();
-    final XFile? file = await picker.pickImage(source: ImageSource.gallery);
+    final XFile? file = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 88,
+      );
     return file?.path;
   }
 }

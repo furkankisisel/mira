@@ -1,4 +1,6 @@
-/// A small, answer-dependent starter plan, available without an AI connection.
+import 'personality_report.dart';
+
+/// A small, answer-dependent starter plan, built on the device.
 /// Answers are preferences, not a clinical assessment or a fixed personality.
 class StarterPlan {
   static Map<String, dynamic> build(List<int> answers,
@@ -6,6 +8,7 @@ class StarterPlan {
     if (answers.length != 12 || answers.any((a) => a < 0 || a > 4)) {
       throw ArgumentError('Twelve answers in the range 0–4 are required.');
     }
+    final report = PersonalityReport.of(answers, languageCode: languageCode);
     final tr = languageCode == 'tr';
     String t(String turkish, String english) => tr ? turkish : english;
     double mean(List<int> indices) =>
@@ -101,11 +104,8 @@ class StarterPlan {
 
     return {
       'vision': {
-        'title':
-            t('Sana uygun küçük başlangıçlar', 'Small beginnings that fit you'),
-        'description': t(
-            'Yanıtlarına göre ${likesStructure ? 'kısa bir haftalık plan' : 'esnek ve küçük adımlar'} ile ${likesCompany ? 'bağ kurmaya' : likesVariety ? 'merakına' : 'tanıdık etkinliklere'} yer ayıran bir başlangıç hazırladık. Bu kısa test kesin bir kişilik tanımı yapmaz; sana uyan önerileri deneyerek seçebilirsin.',
-            'Based on your answers, we prepared a start with ${likesStructure ? 'a short weekly plan' : 'small, flexible steps'} and room for ${likesCompany ? 'connection' : likesVariety ? 'curiosity' : 'familiar activities'}. This short quiz does not define your personality; try the suggestions and choose what fits.'),
+        'title': report.title,
+        'description': report.summary,
         'emoji': '🌱',
         'color_code': '#71836A',
         'motivation_sentence': t(
@@ -130,7 +130,7 @@ class StarterPlan {
     };
   }
 
-  /// Reject empty, incomplete or overly demanding model plans before display.
+  /// Whether a plan is complete and not overly demanding.
   static bool isUsable(Map<String, dynamic> json) {
     final vision = json['vision'];
     if (vision is! Map) return false;

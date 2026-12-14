@@ -748,7 +748,12 @@ class _VisionScreenState extends State<VisionScreen> {
   Future<void> _openCreateImageSticker() async {
     try {
       final ImagePicker picker = ImagePicker();
-      final XFile? file = await picker.pickImage(source: ImageSource.gallery);
+      final XFile? file = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 88,
+      );
       if (file == null) return;
       final id = DateTime.now().microsecondsSinceEpoch.toString();
       final img = FreeformImage(
@@ -1787,7 +1792,9 @@ class _VisionScreenState extends State<VisionScreen> {
       case HabitType.checkbox:
         return l10n.dailyCheck;
       case HabitType.subtasks:
-        return '${h.subtasks.length} alt görev';
+        return Localizations.localeOf(context).languageCode == 'tr'
+            ? '${h.subtasks.length} alt görev'
+            : '${h.subtasks.length} ${h.subtasks.length == 1 ? 'subtask' : 'subtasks'}';
       case HabitType.numerical:
         return l10n.targetShort('${h.targetCount} ${h.unit ?? ''}'.trim());
       case HabitType.timer:
@@ -2153,7 +2160,7 @@ class _FreeformCard extends StatelessWidget {
                 alignment: Alignment.bottomCenter,
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
@@ -3008,20 +3015,28 @@ class _ProgressBar extends StatelessWidget {
       future: VisionRepository.instance.calculateVisionProgress(vision.id),
       builder: (context, snapshot) {
         final progress = snapshot.data ?? 0.0;
+        final percent = (progress * 100).toStringAsFixed(0);
+        final isTr = Localizations.localeOf(context).languageCode == 'tr';
         return Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             LinearProgressIndicator(
               value: progress,
-              minHeight: 8,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
               backgroundColor: (color ?? Theme.of(context).colorScheme.primary)
-                  .withValues(alpha: 0.15),
+                  .withValues(alpha: 0.3),
               valueColor: AlwaysStoppedAnimation<Color>(
                 color ?? Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(height: 4),
-            Text('${(progress * 100).toStringAsFixed(0)}%'),
+            Text(
+              isTr ? '%$percent' : '$percent%',
+              style: TextStyle(
+                  color: color, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           ],
         );
       },

@@ -56,14 +56,9 @@
     </tr>
   </table>
 
-  <h3>🤖 AI Coaching & Deep Analytics</h3>
+  <h3>📊 Mood & Deep Analytics</h3>
   <table>
     <tr>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/04_mira_assistant.jpg" alt="Mira AI Assistant" width="250" /><br/>
-        <b>🤖 Mira AI Assistant</b><br/>
-        <sub>Conversational LLM assistant generating real-time guidance</sub>
-      </td>
       <td align="center" width="33%">
         <img src="docs/screenshots/06_mood_tracker.jpg" alt="Mood Tracker" width="250" /><br/>
         <b>🧠 Granular Mood Tracker</b><br/>
@@ -122,7 +117,7 @@
 ## ✨ Key Features
 
 - **🧬 Circadian Rhythm (Biorhythm) Intelligence:** Calculates dynamic daily energy windows (`Focus`, `Energy`, `Light`, `Reflection`) tailored to individual biological clocks.
-- **🤖 Groq Llama 3.3 Onboarding Guide:** Conversational, empathetic AI questionnaire determining user archetype and tailoring custom habit routines.
+- **🌱 Personality Test:** Twelve questions turned into a detailed, on-device result with starter habits. No answers leave the phone for AI processing.
 - **🛡️ Advanced Habit Tracker:** Supports yes/no, numeric progress, custom drag-to-set streaks, subtasks, frequency schedules (specific weekdays, periodic intervals), and time-based goals.
 - **🎨 Infinite Vision Board:** Interactive drag-and-drop canvas linking visual dreams directly to daily executable habits.
 - **⏱️ Multimodal Focus Timer:** Pomodoro, Countdown, Stopwatch, Hourglass, and Football Stopwatch themes with background execution support (`flutter_background_service`).
@@ -151,13 +146,13 @@ lib/
 │   ├── mood/            # Emotional timeline, mood statistics & repositories
 │   ├── social/          # Room member models, leaderboard & Firestore streams
 │   ├── gamification/    # XP, level progression & anti-cheat validator
-│   ├── onboarding/      # Conversational AI guide & archetype profiling
+│   ├── onboarding/      # Personality test, on-device result & starter plan
 │   ├── profile/         # Account management, backup & security settings
 │   └── schedule/        # Weekly calendar projection models
 ├── l10n/                # 15 ARB localization bundles and generated delegates
 ├── models/              # Core DTOs and cross-feature domain entities
 ├── providers/           # State management via Provider
-├── services/            # In-App Purchase, AdMob, Groq AI, Widgets, Local Storage
+├── services/            # In-App Purchase, AdMob, Widgets, Local Storage
 └── main.dart            # Application entrypoint & initialization orchestration
 ```
 
@@ -169,7 +164,6 @@ lib/
 | **State Management** | [Provider](https://pub.dev/packages/provider) |
 | **Local Storage** | `shared_preferences`, `flutter_secure_storage` |
 | **Cloud & Backend** | `firebase_core`, `firebase_auth`, `cloud_firestore` |
-| **AI Integration** | Groq Llama-3.3-70B & Llama-3.1-8B API |
 | **Monetization** | `in_app_purchase`, `google_mobile_ads` |
 | **Background & OS** | `flutter_background_service`, `flutter_local_notifications`, `home_widget` |
 | **Graphics & Motion** | `lottie`, `fl_chart`, `flutter_staggered_animations` |
@@ -227,11 +221,9 @@ cd mira
 flutter pub get
 ```
 
-### 3. Configure Environment Variables
-Pass your optional Groq AI key at runtime or compile time:
-
+### 3. Run
 ```bash
-flutter run --dart-define=GROQ_API_KEY=your_groq_api_key_here
+flutter run
 ```
 
 *(Note: Firebase and Google Services configurations can be initialized using the standard `flutterfire configure` command).*

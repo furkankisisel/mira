@@ -1,1116 +1,166 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../design_system/components/pressable_scale.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../onboarding/presentation/onboarding_story_widgets.dart';
 import '../domain/live_rhythm_model.dart';
+import 'rhythm_onboarding_screen.dart';
+import 'rhythm_style.dart';
+import 'widgets/rhythm_sky.dart';
 
-/// Elite, aesthetically restored Circadian Rhythm Results Screen.
-/// Displays chronotype persona, 24h orbital timeline, circadian power windows,
-/// biological flexibility insights, and high-end glassmorphic interactive cards.
-class RhythmResultsScreen extends StatefulWidget {
+/// The result of the rhythm test: who you are in one sentence, your day on a
+/// 24-hour dial, and what each part of it is good for.
+class RhythmResultsScreen extends StatelessWidget {
   final RhythmProfile profile;
 
   const RhythmResultsScreen({super.key, required this.profile});
 
-  @override
-  State<RhythmResultsScreen> createState() => _RhythmResultsScreenState();
-}
-
-class _RhythmResultsScreenState extends State<RhythmResultsScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animController;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<double> _scaleAnimation;
-  late final Animation<Offset> _slideAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1100),
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _animController,
-      curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-    );
-
-    _scaleAnimation = CurvedAnimation(
-      parent: _animController,
-      curve: const Interval(0.05, 0.75, curve: Curves.easeOutBack),
-    );
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.12),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.15, 0.95, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    _animController.forward();
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  void _onDone() {
-    HapticFeedback.mediumImpact();
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
+  void _done(BuildContext context) {
+    HapticFeedback.selectionClick();
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
     } else {
-      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+      navigator.pushNamedAndRemoveUntil('/', (route) => false);
     }
   }
 
-  _ChronoVisuals _getChronoVisuals(
-    BuildContext context,
-    ChronoType type,
-    bool isDark,
-    bool isTr,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    final colorScheme = Theme.of(context).colorScheme;
-    switch (type) {
-      case ChronoType.morning:
-        return _ChronoVisuals(
-          title: l10n.rhythmChronoMorning,
-          badgeLabel: isTr ? 'ERKEN UYANIŞ' : 'EARLY LARK',
-          persona: isTr ? 'Şafak Avcısı' : 'Morning Lark',
-          emoji: '🌅',
-          primary: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
-          secondary: isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C),
-          glow: const Color(0xFFF59E0B),
-          bgStart: colorScheme.surfaceContainerHigh,
-          bgEnd: colorScheme.surface,
-          description: isTr
-              ? 'Biyolojik saatin gün ışığıyla kusursuz bir senkron içinde. Sabahın ilk saatlerinde kortizol ve zihinsel berraklığın zirveye çıkar. En zorlu analitik ve yaratıcı işlerini öğleden önceye planlayarak doğal enerjini en üst seviyede kullanabilirsin.'
-              : 'Your circadian rhythm peaks with natural dawn light. Cortisol and cognitive acuity are highest in the morning hours. Scheduling your most demanding focus tasks before noon harnesses your innate peak flow.',
-        );
-      case ChronoType.evening:
-        return _ChronoVisuals(
-          title: l10n.rhythmChronoEvening,
-          badgeLabel: isTr ? 'GECE ODAĞI' : 'NIGHT OWL',
-          persona: isTr ? 'Gece Mimarı' : 'Night Visionary',
-          emoji: '🌙',
-          primary: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5),
-          secondary: isDark ? const Color(0xFFC084FC) : const Color(0xFF9333EA),
-          glow: const Color(0xFF6366F1),
-          bgStart: colorScheme.surfaceContainerHigh,
-          bgEnd: colorScheme.surface,
-          description: isTr
-              ? 'Bilişsel zirven ve yaratıcı derinleşmen günün ikinci yarısında ve akşam başlar. Sabahları hafif tempoyla başlayıp enerjini korumak, akşam saatlerindeki derin çalışma bloklarını paha biçilmez kılar.'
-              : 'Your peak clarity and deep focus awaken in the afternoon and evening hours. Easing into mornings and reserving your major deep work blocks for later unlocks your greatest creative output.',
-        );
-      case ChronoType.intermediate:
-      case ChronoType.variable:
-        return _ChronoVisuals(
-          title: l10n.rhythmChronoIntermediate,
-          badgeLabel: isTr ? 'DENGELİ DÖNGÜ' : 'BALANCED RHYTHM',
-          persona: isTr ? 'Uyum Ustası' : 'Balanced Navigator',
-          emoji: '⚖️',
-          primary: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-          secondary: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
-          glow: const Color(0xFF0EA5E9),
-          bgStart: colorScheme.surfaceContainerHigh,
-          bgEnd: colorScheme.surface,
-          description: isTr
-              ? 'Günün doğal akışına mükemmel uyum sağlayan esnek ve dengeli bir biyolojik saate sahipsin. Sabahları sabit enerjiyle başlayıp, gün boyunca odak ve aktivite arasında ritmik ve istikrarlı bir geçiş sağlarsın.'
-              : 'You possess a resilient, balanced biological clock that synchronizes comfortably with everyday routines, maintaining steady mental energy and smooth physical rhythm throughout the day.',
-        );
-    }
-  }
-
-  String _formatTimeRange(TimeRange r) {
-    return '${r.startHour.toString().padLeft(2, '0')}:00 - ${r.endHour.toString().padLeft(2, '0')}:00';
-  }
+  /// The hour that suits the type, its name, and what it means.
+  (double, String, String) _type(bool isTr) => switch (profile.chronoType) {
+        ChronoType.morning => (
+            8,
+            isTr ? 'Sabah insanısın' : 'You are a morning person',
+            isTr
+                ? 'Yanıtlarına göre zihnin günün ilk yarısında daha açık. Dikkat isteyen işleri öğleden önceye, hafif olanları akşama bırakmak sana iyi gelebilir.'
+                : 'Your answers suggest your mind is clearer in the first half of the day. Try demanding work before noon and lighter things in the evening.',
+          ),
+        ChronoType.evening => (
+            21.8,
+            isTr ? 'Akşam insanısın' : 'You are an evening person',
+            isTr
+                ? 'Yanıtlarına göre enerjin günün ikinci yarısında yükseliyor. Sabahı yumuşak tut, dikkat isteyen işleri öğleden sonraya bırak.'
+                : 'Your answers suggest your energy rises in the second half of the day. Keep mornings gentle and save demanding work for the afternoon.',
+          ),
+        ChronoType.intermediate || ChronoType.variable => (
+            13,
+            isTr ? 'Dengeli bir ritmin var' : 'You have a balanced rhythm',
+            isTr
+                ? 'Yanıtlarına göre ne çok erkenci ne de gececisin. Zihnin çoğunlukla öğle saatlerine doğru açılıyor ve enerjin güne yayılıyor.'
+                : 'Your answers suggest you are neither an early bird nor a night owl. Your mind tends to open up towards midday and your energy is spread over the day.',
+          ),
+      };
 
   @override
   Widget build(BuildContext context) {
+    final palette = OnboardingPalette(context);
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final isTr = l10n.localeName.startsWith('tr');
-
-    final visuals = _getChronoVisuals(
-      context,
-      widget.profile.chronoType,
-      isDark,
-      isTr,
-    );
-
-    final titleColor = theme.colorScheme.onSurface;
-    final subtitleColor = theme.colorScheme.onSurfaceVariant;
-    final surfaceColor = theme.colorScheme.surfaceContainerHigh;
-
-    final flexPercent =
-        (widget.profile.flexibilityScore * 100).round().clamp(60, 96);
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    final media = MediaQuery.of(context);
+    final (hour, title, description) = _type(isTr);
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: Stack(
+      backgroundColor: palette.background,
+      body: ListView(
+        padding: EdgeInsets.zero,
         children: [
-          // Ambient Radial Light Glow Behind Hero
-          Positioned(
-            top: -60,
-            left: -40,
-            right: -40,
-            height: 380,
-            child: IgnorePointer(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -0.2),
-                    radius: 1.1,
-                    colors: [
-                      visuals.glow.withValues(alpha: isDark ? 0.22 : 0.16),
-                      visuals.glow.withValues(alpha: isDark ? 0.08 : 0.04),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Main Scrollable Body
-          SafeArea(
-            child: Column(
-              children: [
-                // Top Custom Header / Bar
-                _buildTopBar(context, visuals, isDark, isTr),
-
-                // Scroll Content
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
-                    child: FadeTransition(
-                      opacity: _fadeAnimation,
-                      child: SlideTransition(
-                        position: _slideAnimation,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Hero Chronotype Card
-                            ScaleTransition(
-                              scale: _scaleAnimation,
-                              child: _buildHeroCard(
-                                visuals,
-                                isDark,
-                                isTr,
-                                titleColor,
-                                subtitleColor,
-                                flexPercent,
-                              ),
-                            ),
-                            const SizedBox(height: 22),
-
-                            // 24-Hour Circadian Timeline Visualizer
-                            _buildCircadianTimeline(
-                              context,
-                              isDark,
-                              isTr,
-                              titleColor,
-                              subtitleColor,
-                            ),
-                            const SizedBox(height: 24),
-
-                            // Section Title: Optimal Windows
-                            Row(
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: visuals.primary,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: visuals.primary
-                                            .withValues(alpha: 0.6),
-                                        blurRadius: 6,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  l10n.rhythmHabitSuggestionTitle,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.3,
-                                    color: titleColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-
-                            // 4 Circadian Power Window Cards
-                            _buildWindowCard(
-                              context,
-                              isDark: isDark,
-                              isTr: isTr,
-                              badge: isTr ? 'ZİHİNSEL ODAK' : 'DEEP FOCUS',
-                              title:
-                                  isTr ? 'Odak Akışı' : l10n.rhythmWindowFocus,
-                              time:
-                                  _formatTimeRange(widget.profile.focusWindow),
-                              hint: l10n.rhythmFocusHint,
-                              iconSymbol: '🧠',
-                              primary: isDark
-                                  ? const Color(0xFF38BDF8)
-                                  : const Color(0xFF0284C7),
-                              secondary: isDark
-                                  ? const Color(0xFF818CF8)
-                                  : const Color(0xFF6366F1),
-                              titleColor: titleColor,
-                              subtitleColor: subtitleColor,
-                            ),
-                            const SizedBox(height: 12),
-
-                            _buildWindowCard(
-                              context,
-                              isDark: isDark,
-                              isTr: isTr,
-                              badge: isTr ? 'ZİRVE GÜÇ' : 'PEAK POWER',
-                              title: isTr
-                                  ? 'Enerji Zamanı'
-                                  : l10n.rhythmWindowEnergy,
-                              time:
-                                  _formatTimeRange(widget.profile.energyWindow),
-                              hint: l10n.rhythmEnergyHint,
-                              iconSymbol: '⚡',
-                              primary: isDark
-                                  ? const Color(0xFFFBBF24)
-                                  : const Color(0xFFD97706),
-                              secondary: isDark
-                                  ? const Color(0xFFFB923C)
-                                  : const Color(0xFFEA580C),
-                              titleColor: titleColor,
-                              subtitleColor: subtitleColor,
-                            ),
-                            const SizedBox(height: 12),
-
-                            _buildWindowCard(
-                              context,
-                              isDark: isDark,
-                              isTr: isTr,
-                              badge: isTr ? 'HAFİF AKIŞ' : 'EASY FLOW',
-                              title:
-                                  isTr ? 'Hafif Tempo' : l10n.rhythmWindowLight,
-                              time:
-                                  _formatTimeRange(widget.profile.lightWindow),
-                              hint: l10n.rhythmLightHint,
-                              iconSymbol: '🌤️',
-                              primary: isDark
-                                  ? const Color(0xFFC084FC)
-                                  : const Color(0xFF9333EA),
-                              secondary: isDark
-                                  ? const Color(0xFFF472B6)
-                                  : const Color(0xFFDB2777),
-                              titleColor: titleColor,
-                              subtitleColor: subtitleColor,
-                            ),
-                            const SizedBox(height: 12),
-
-                            _buildWindowCard(
-                              context,
-                              isDark: isDark,
-                              isTr: isTr,
-                              badge: isTr ? 'TEFEKKÜR & UYKU' : 'EVENING REST',
-                              title: isTr
-                                  ? 'İçsel Yansıma'
-                                  : l10n.rhythmWindowReflection,
-                              time: _formatTimeRange(
-                                  widget.profile.reflectionWindow),
-                              hint: l10n.rhythmReflectionHint,
-                              iconSymbol: '🌙',
-                              primary: isDark
-                                  ? const Color(0xFFA5B4FC)
-                                  : const Color(0xFF4F46E5),
-                              secondary: isDark
-                                  ? const Color(0xFF93C5FD)
-                                  : const Color(0xFF2563EB),
-                              titleColor: titleColor,
-                              subtitleColor: subtitleColor,
-                            ),
-                          ],
-                        ),
-                      ),
+          RhythmSky(
+            hour: hour,
+            from: hour - 3,
+            height: media.padding.top + 190,
+            builder: (context, ink) => AnnotatedRegion<SystemUiOverlayStyle>(
+              value: ink.computeLuminance() > .5
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
+              child: SafeArea(
+                bottom: false,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                    child: IconButton(
+                      onPressed: () => _done(context),
+                      tooltip: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
+                      color: ink,
+                      icon: const Icon(Icons.close_rounded),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-
-          // Pinned Bottom Glassmorphic Action Bar
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _buildBottomActionBar(context, l10n, visuals, isDark),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Header Bar ──
-
-  Widget _buildTopBar(
-    BuildContext context,
-    _ChronoVisuals visuals,
-    bool isDark,
-    bool isTr,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          // Close / Back button with glass circle
-          PressableScale(
-            onTap: _onDone,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.05),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : Colors.black.withValues(alpha: 0.08),
-                  width: 1,
-                ),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: 17,
-                color:
-                    isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-
-          // Live Circadian Status Chip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: visuals.primary.withValues(alpha: isDark ? 0.16 : 0.10),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: visuals.primary.withValues(alpha: isDark ? 0.35 : 0.25),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6.5,
-                  height: 6.5,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: visuals.primary,
-                    boxShadow: [
-                      BoxShadow(
-                        color: visuals.primary.withValues(alpha: 0.7),
-                        blurRadius: 4,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isTr ? 'SİRKADİYEN PROFİL' : 'CIRCADIAN PROFILE',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: visuals.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Spacer(),
-
-          // Share / Info Icon
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: visuals.primary.withValues(alpha: isDark ? 0.12 : 0.08),
-            ),
-            child: Center(
-              child: Text(
-                visuals.emoji,
-                style: const TextStyle(fontSize: 18),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Hero Chronotype Card ──
-
-  Widget _buildHeroCard(
-    _ChronoVisuals visuals,
-    bool isDark,
-    bool isTr,
-    Color titleColor,
-    Color subtitleColor,
-    int flexPercent,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: RadialGradient(
-          center: const Alignment(0.7, -0.6),
-          radius: 1.4,
-          colors: [
-            visuals.primary.withValues(alpha: isDark ? 0.18 : 0.12),
-            visuals.bgStart,
-            visuals.bgEnd,
-          ],
-        ),
-        border: Border.all(
-          color: visuals.primary.withValues(alpha: isDark ? 0.28 : 0.22),
-          width: 1.4,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: visuals.glow.withValues(alpha: isDark ? 0.18 : 0.10),
-            blurRadius: 26,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          children: [
-            // Background ambient sun/moon watermark
-            Positioned(
-              right: -25,
-              top: -25,
-              child: IgnorePointer(
-                child: Text(
-                  visuals.emoji,
-                  style: TextStyle(
-                    fontSize: 130,
-                    color: Colors.white.withValues(alpha: isDark ? 0.04 : 0.06),
-                  ),
-                ),
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(22.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Avatar & Badge Row
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Layered Glow Emoji Avatar
-                      Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              visuals.primary
-                                  .withValues(alpha: isDark ? 0.28 : 0.20),
-                              visuals.secondary
-                                  .withValues(alpha: isDark ? 0.22 : 0.12),
-                            ],
-                          ),
-                          border: Border.all(
-                            color: visuals.primary.withValues(alpha: 0.45),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: visuals.glow.withValues(alpha: 0.35),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Text(
-                            visuals.emoji,
-                            style: const TextStyle(fontSize: 32),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-
-                      // Chrono Persona & Badge
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: visuals.primary.withValues(
-                                  alpha: isDark ? 0.18 : 0.12,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                visuals.badgeLabel,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                  color: visuals.primary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              visuals.title,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.4,
-                                color: titleColor,
-                                height: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Natural Description Paragraph
-                  Text(
-                    visuals.description,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.55,
-                      color: subtitleColor,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Biological Flexibility Chip & Persona Stat
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.black.withValues(alpha: 0.03),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.06),
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.speed_rounded,
-                          size: 16,
-                          color: visuals.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isTr
-                              ? 'Biyolojik Esneklik:'
-                              : 'Circadian Flexibility:',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: subtitleColor,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: visuals.primary.withValues(
-                              alpha: isDark ? 0.22 : 0.15,
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '%$flexPercent',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: visuals.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ── 24-Hour Circadian Timeline ──
-
-  Widget _buildCircadianTimeline(
-    BuildContext context,
-    bool isDark,
-    bool isTr,
-    Color titleColor,
-    Color subtitleColor,
-  ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final now = DateTime.now();
-    final currentHourRatio = (now.hour + now.minute / 60.0) / 24.0;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.10)
-              : Colors.black.withValues(alpha: 0.06),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isTr ? '24 Saatlik Ritim Çizelgesi' : '24-Hour Rhythm Timeline',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
-                  color: titleColor,
-                ),
-              ),
-              Text(
-                '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} (Şu an)',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF38BDF8),
-                ),
-              ),
-            ],
-          ),
-          // Multi-colored 24h Bar with Current Position Pin
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // Segmented bar
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  height: 14,
-                  child: Row(
-                    children: [
-                      // Night to dawn (00:00 - focus start)
-                      Expanded(
-                        flex: widget.profile.focusWindow.startHour,
-                        child: Container(
-                            color:
-                                const Color(0xFF4F46E5).withValues(alpha: 0.6)),
-                      ),
-                      // Focus window
-                      Expanded(
-                        flex: (widget.profile.focusWindow.endHour -
-                                widget.profile.focusWindow.startHour)
-                            .clamp(1, 24),
-                        child: Container(color: const Color(0xFF0284C7)),
-                      ),
-                      // Energy window
-                      Expanded(
-                        flex: (widget.profile.energyWindow.endHour -
-                                widget.profile.energyWindow.startHour)
-                            .clamp(1, 24),
-                        child: Container(color: const Color(0xFFD97706)),
-                      ),
-                      // Light window
-                      Expanded(
-                        flex: (widget.profile.lightWindow.endHour -
-                                widget.profile.lightWindow.startHour)
-                            .clamp(1, 24),
-                        child: Container(color: const Color(0xFF9333EA)),
-                      ),
-                      // Remainder of day / night
-                      Expanded(
-                        flex: (24 - widget.profile.lightWindow.endHour)
-                            .clamp(1, 24),
-                        child: Container(color: const Color(0xFF4F46E5)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Current time marker pin
-              Positioned(
-                left: (MediaQuery.of(context).size.width - 76) *
-                        currentHourRatio -
-                    5,
-                top: -5,
-                child: Container(
-                  width: 12,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(6),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                    border:
-                        Border.all(color: const Color(0xFF0284C7), width: 2),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Hour Markings (00:00, 06:00, 12:00, 18:00, 24:00)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildTimelineHour('00:00', subtitleColor),
-              _buildTimelineHour('06:00', subtitleColor),
-              _buildTimelineHour('12:00', subtitleColor),
-              _buildTimelineHour('18:00', subtitleColor),
-              _buildTimelineHour('24:00', subtitleColor),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTimelineHour(String text, Color color) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 9.5,
-        fontWeight: FontWeight.w600,
-        color: color.withValues(alpha: 0.8),
-      ),
-    );
-  }
-
-  // ── Circadian Power Window Card ──
-
-  Widget _buildWindowCard(
-    BuildContext context, {
-    required bool isDark,
-    required bool isTr,
-    required String badge,
-    required String title,
-    required String time,
-    required String hint,
-    required String iconSymbol,
-    required Color primary,
-    required Color secondary,
-    required Color titleColor,
-    required Color subtitleColor,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: primary.withValues(alpha: isDark ? 0.22 : 0.16),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: isDark ? 0.08 : 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Icon Container
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      primary.withValues(alpha: isDark ? 0.25 : 0.15),
-                      secondary.withValues(alpha: isDark ? 0.18 : 0.10),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: primary.withValues(alpha: 0.35),
-                    width: 1,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    iconSymbol,
-                    style: const TextStyle(fontSize: 22),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-
-              // Title, Time Pill & Hint
-              Expanded(
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Top Row: Title + Time Pill
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                badge,
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.7,
-                                  color: primary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                title,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
-                                  color: titleColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Time Pill Badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: primary.withValues(
-                              alpha: isDark ? 0.18 : 0.10,
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: primary.withValues(
-                                alpha: isDark ? 0.35 : 0.20,
-                              ),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.access_time_rounded,
-                                size: 11,
-                                color: primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                time,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Hint Description
                     Text(
-                      hint,
+                      title,
                       style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        color: subtitleColor,
-                        fontWeight: FontWeight.w500,
+                          fontSize: 30,
+                          height: 1.15,
+                          letterSpacing: -.8,
+                          fontWeight: FontWeight.w600,
+                          color: palette.ink),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(description,
+                        style: TextStyle(
+                            fontSize: 16, height: 1.5, color: palette.ink)),
+                    const SizedBox(height: 32),
+                    _Dial(profile: profile),
+                    const SizedBox(height: 28),
+                    for (final (i, window) in RhythmWindow.values.indexed) ...[
+                      if (i > 0) Divider(height: 1, color: palette.line),
+                      _WindowRow(
+                          window: window, range: profile.rangeOf(window)),
+                    ],
+                    const SizedBox(height: 20),
+                    Text(
+                      isTr
+                          ? 'Bu kısa test tıbbi bir değerlendirme değil, bir başlangıç noktası. Sana uymuyorsa yeniden çözebilirsin.'
+                          : 'This short test is a starting point, not a medical assessment. Take it again if the result does not feel right.',
+                      style: TextStyle(
+                          fontSize: 13, height: 1.45, color: palette.muted),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: palette.accent,
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 48),
+                        ),
+                        onPressed: () => Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                              builder: (_) => const RhythmOnboardingScreen()),
+                        ),
+                        child: Text(
+                            isTr ? 'Testi yeniden çöz' : 'Take the test again'),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Bottom Pinned Action Bar ──
-
-  Widget _buildBottomActionBar(
-    BuildContext context,
-    AppLocalizations l10n,
-    _ChronoVisuals visuals,
-    bool isDark,
-  ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        14,
-        20,
-        14 + MediaQuery.paddingOf(context).bottom,
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHigh.withValues(
-          alpha: isDark ? 0.94 : 0.92,
-        ),
-        border: Border(
-          top: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.10)
-                : Colors.black.withValues(alpha: 0.06),
-            width: 1,
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
+            ),
           ),
         ],
       ),
-      child: ClipRRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: PressableScale(
-            onTap: _onDone,
-            child: Container(
-              height: 54,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(27),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    visuals.primary,
-                    visuals.secondary,
-                  ],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: visuals.glow.withValues(alpha: 0.40),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    l10n.rhythmResultGotIt,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 18,
-                    color: Colors.white,
-                  ),
-                ],
+      bottomNavigationBar: SafeArea(
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+              child: OnboardingAction(
+                label: l10n.rhythmResultGotIt,
+                onPressed: () => _done(context),
               ),
             ),
           ),
@@ -1120,29 +170,252 @@ class _RhythmResultsScreenState extends State<RhythmResultsScreen>
   }
 }
 
-/// Helper model for Chronotype visual and editorial assets.
-class _ChronoVisuals {
-  final String title;
-  final String badgeLabel;
-  final String persona;
-  final String emoji;
-  final Color primary;
-  final Color secondary;
-  final Color glow;
-  final Color bgStart;
-  final Color bgEnd;
-  final String description;
+class _WindowRow extends StatelessWidget {
+  const _WindowRow({required this.window, required this.range});
+  final RhythmWindow window;
+  final TimeRange range;
 
-  const _ChronoVisuals({
-    required this.title,
-    required this.badgeLabel,
-    required this.persona,
-    required this.emoji,
-    required this.primary,
-    required this.secondary,
-    required this.glow,
-    required this.bgStart,
-    required this.bgEnd,
-    required this.description,
+  @override
+  Widget build(BuildContext context) {
+    final palette = OnboardingPalette(context);
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration:
+                BoxDecoration(color: window.color, shape: BoxShape.circle),
+            child: Icon(window.icon, size: 20, color: Colors.white),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(window.title(isTr),
+                        style: TextStyle(
+                            fontSize: 16.5,
+                            height: 1.3,
+                            fontWeight: FontWeight.w600,
+                            color: palette.ink)),
+                    Text(
+                      '${clockLabel(range.startHour + range.startMinute / 60)} – '
+                      '${clockLabel(range.endHour + range.endMinute / 60)}',
+                      style: TextStyle(
+                          fontSize: 15,
+                          height: 1.4,
+                          fontWeight: FontWeight.w500,
+                          color: palette.ink,
+                          fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(window.advice(isTr),
+                    style: TextStyle(
+                        fontSize: 14.5, height: 1.4, color: palette.muted)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A day as a ring: midnight at the top, noon at the bottom.
+class _Dial extends StatelessWidget {
+  const _Dial({required this.profile});
+  final RhythmProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OnboardingPalette(context);
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    final now = DateTime.now();
+    final hour = now.hour + now.minute / 60;
+    return Semantics(
+      label: isTr
+          ? 'Günün 24 saatlik çizelgesi, şu an ${clockLabel(hour)}'
+          : 'Your day on a 24-hour dial, now ${clockLabel(hour)}',
+      child: ExcludeSemantics(
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: Duration(
+                milliseconds:
+                    MediaQuery.disableAnimationsOf(context) ? 0 : 1300),
+            curve: Curves.easeInOutCubic,
+            builder: (context, shown, _) => SizedBox.square(
+              dimension: 260,
+              child: CustomPaint(
+                painter: _DialPainter(
+                  profile: profile,
+                  hour: hour,
+                  shown: shown,
+                  track: palette.line,
+                  ink: palette.ink,
+                  muted: palette.muted,
+                  background: palette.background,
+                  family: DefaultTextStyle.of(context).style,
+                ),
+                child: Center(
+                  child: SizedBox(
+                    width: 130,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(isTr ? 'Şu an' : 'Now',
+                              style: TextStyle(
+                                  fontSize: 14, color: palette.muted)),
+                          Text(
+                            clockLabel(hour),
+                            style: TextStyle(
+                                fontSize: 36,
+                                height: 1.15,
+                                letterSpacing: -1,
+                                fontWeight: FontWeight.w600,
+                                color: palette.ink),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DialPainter extends CustomPainter {
+  _DialPainter({
+    required this.profile,
+    required this.hour,
+    required this.shown,
+    required this.track,
+    required this.ink,
+    required this.muted,
+    required this.background,
+    required this.family,
   });
+
+  final RhythmProfile profile;
+  final double hour;
+
+  /// How much of the day has been drawn, 0 to 1.
+  final double shown;
+  final Color track;
+  final Color ink;
+  final Color muted;
+  final Color background;
+  final TextStyle family;
+
+  static double _angle(double hour) => hour / 24 * 2 * math.pi - math.pi / 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const width = 20.0;
+    final centre = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 36;
+    final ring = Rect.fromCircle(center: centre, radius: radius);
+    canvas.drawCircle(
+        centre,
+        radius,
+        Paint()
+          ..color = track
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width);
+
+    // Rounded ends reach past the arc, so each one starts and stops earlier.
+    const cap = width / 2 + 1.5;
+    final inset = cap / radius / (2 * math.pi) * 24;
+    for (final window in RhythmWindow.values) {
+      final range = profile.rangeOf(window);
+      final start = range.startHour + range.startMinute / 60;
+      final length =
+          ((range.endHour + range.endMinute / 60) - start + 24) % 24;
+      final drawn = math.max(0.0, length - inset * 2) * shown;
+      if (length == 0 || shown == 0) continue;
+      canvas.drawArc(
+          ring,
+          _angle(start + inset),
+          math.max(.001, drawn / 24 * 2 * math.pi),
+          false,
+          Paint()
+            ..color = window.color
+            ..style = PaintingStyle.stroke
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = width);
+      final middle = centre +
+          Offset.fromDirection(_angle(start + length / 2), radius);
+      if (shown > .85) {
+        final icon = TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(
+            text: String.fromCharCode(window.icon.codePoint),
+            style: TextStyle(
+                fontFamily: window.icon.fontFamily,
+                package: window.icon.fontPackage,
+                fontSize: 14,
+                color: Colors.white.withValues(alpha: (shown - .85) / .15)),
+          ),
+        )..layout();
+        icon.paint(canvas, middle - icon.size.center(Offset.zero));
+      }
+    }
+
+    for (final h in [0, 6, 12, 18]) {
+      final label = TextPainter(
+        textDirection: TextDirection.ltr,
+        text: TextSpan(
+            text: h.toString().padLeft(2, '0'),
+            style: family.copyWith(fontSize: 13, color: muted)),
+      )..layout();
+      label.paint(
+          canvas,
+          centre +
+              Offset.fromDirection(_angle(h.toDouble()), radius + 24) -
+              label.size.center(Offset.zero));
+    }
+
+    // Now
+    final direction = _angle(hour);
+    final from = centre + Offset.fromDirection(direction, radius - 15);
+    final to = centre + Offset.fromDirection(direction, radius + 15);
+    canvas.drawLine(
+        from,
+        to,
+        Paint()
+          ..color = background
+          ..strokeWidth = 8
+          ..strokeCap = StrokeCap.round);
+    canvas.drawLine(
+        from,
+        to,
+        Paint()
+          ..color = ink
+          ..strokeWidth = 3.5
+          ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_DialPainter old) =>
+      old.shown != shown ||
+      old.hour != hour ||
+      old.profile != profile ||
+      old.ink != ink;
 }

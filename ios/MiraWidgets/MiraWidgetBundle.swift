@@ -1,13 +1,15 @@
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
 @main
 struct MiraWidgetBundle: WidgetBundle {
     var body: some Widget {
+        TodayHabitsWidget()
+        FriendsRaceWidget()
         LiveRhythmWidget()
-        FinanceWidget()
         MoodWidget()
         SingleStreakWidget()
         AllStreaksWidget()
+        FinanceWidget()
     }
 }

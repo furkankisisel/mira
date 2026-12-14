@@ -13,6 +13,7 @@ import '../../domain/daily_task_repository.dart';
 import '../../domain/habit_model.dart';
 import '../../domain/habit_repository.dart';
 import '../../domain/habit_types.dart';
+import '../../domain/habit_weekdays.dart';
 import 'daily_task_dialog.dart';
 
 /// Top dashboard for the Today screen.
@@ -141,12 +142,8 @@ class _VisionDeckSwipeCardState extends State<_VisionDeckSwipeCard>
     switch (habit.frequencyType) {
       case 'weekly':
       case 'specificWeekdays':
-        if (habit.selectedWeekdays == null || habit.selectedWeekdays!.isEmpty) {
-          return true;
-        }
-        final int weekdayIndex = date.weekday - 1; // 0=Mon, 6=Sun
-        return habit.selectedWeekdays!.contains(weekdayIndex) ||
-            habit.selectedWeekdays!.contains(date.weekday);
+      case 'FrequencyType.specificWeekdays':
+        return isDueOnWeekday(habit.selectedWeekdays, date);
       case 'monthly':
       case 'specificMonthDays':
         if (habit.selectedMonthDays == null ||
@@ -762,7 +759,9 @@ class _VisionCardSurface extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          '%$percent',
+                          Localizations.localeOf(context).languageCode == 'tr'
+                              ? '%$percent'
+                              : '$percent%',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -943,7 +942,9 @@ class _VisionCardSurface extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                '%$percent',
+                Localizations.localeOf(context).languageCode == 'tr'
+                    ? '%$percent'
+                    : '$percent%',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
