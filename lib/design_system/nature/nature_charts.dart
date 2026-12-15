@@ -646,7 +646,13 @@ class _MeadowPainter extends CustomPainter {
     land
       ..lineTo(size.width, size.height)
       ..close();
-    canvas.drawPath(land, Paint()..color = tone.hillFront);
+    // By the sea the near hills are the sea itself, so the land is a beach.
+    canvas.drawPath(
+        land,
+        Paint()
+          ..color = place == Biome.ocean
+              ? Color(dark ? 0xFF9C8A62 : 0xFFE2C98F)
+              : tone.hillFront);
 
     // Small waves on the open water.
     final wave = Paint()

@@ -8,7 +8,10 @@ Alışkanlıkların, ruh halin, bütçen ve hedeflerin sakin, tek bir yerde.
 Mira, gününü büyük kararlar yerine küçük adımlarla kurman için yapıldı. Alışkanlıklarını, ruh halini, hedeflerini ve harcamalarını tek bir sakin ekranda toplar.
 
 BUGÜN
-Günün alışkanlıklarını saat sırasıyla gör, bitirdiğini tek dokunuşla işaretle. Haftalık görünümde nerede aksadığını, nerede iyi gittiğini fark et.
+Günün alışkanlıklarını saat sırasıyla gör, bitirdiğini tek dokunuşla işaretle. Tüm haftan tek ekranda: her gün bir satır, etkinlikler saat sırasıyla.
+
+SEKİZ TEMA, SEKİZ MANZARA
+Her renk teması bir yer: çayır, çöl, fiyort, kumul, orman, funda, sonbahar ve volkan. Sayaçta yelkenli yol alır, bütçende deve yürür, grafikler manzaranın bir parçası olur.
 
 SENİN RİTMİN
 Beş soruluk kısa testle sabah insanı mı, akşam insanı mı olduğuna bak. Mira, odaklanma, hareket ve dinlenme için gününe uygun saatler önerir.

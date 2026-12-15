@@ -8,7 +8,10 @@ Your habits, mood, budget and goals together in one calm place.
 Mira helps you build your day from small steps instead of big resolutions. It keeps your habits, mood, goals and spending together in one calm app.
 
 TODAY
-See the day's habits in order of time and check them off with a tap. Switch to the weekly view to notice what is working and where you slip.
+See the day's habits in order of time and check them off with a tap. Your whole week fits on one screen: a row for each day, events in order of time.
+
+EIGHT THEMES, EIGHT LANDSCAPES
+Every colour theme is a place: meadow, desert, fjord, dunes, forest, heath, autumn and volcano. A sailboat crosses your timer, a camel walks your budget, and the charts become part of the view.
 
 YOUR RHYTHM
 Answer five short questions to see whether you lean towards mornings or evenings. Mira then suggests times in your day for focus, movement and rest.

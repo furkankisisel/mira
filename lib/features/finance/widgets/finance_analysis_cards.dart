@@ -54,15 +54,15 @@ class SavingsTreeCard extends StatelessWidget {
     final percent = _percent(context, rate);
     final caption = income <= 0
         ? (isTr
-            ? 'Gelir ekledikçe ağacın büyür'
-            : 'Your tree grows as you add income')
+            ? 'Gelir ekledikçe manzaran canlanır'
+            : 'Your view comes alive as you add income')
         : net < 0
             ? (isTr
                 ? 'Bu dönem gelirinden fazla harcadın'
                 : 'You spent more than you earned')
             : (isTr
-                ? 'Ağacın birikiminle büyüyor, gelirinin $percent kadarı sende kaldı'
-                : 'Your tree grows with your savings: you kept $percent of your income');
+                ? 'Gelirinin $percent kadarı sende kaldı'
+                : 'You kept $percent of your income');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
