@@ -19,6 +19,12 @@ Beş soruluk kısa testle sabah insanı mı, akşam insanı mı olduğuna bak. M
 ARKADAŞLARINLA ODALAR
 Bir oda kur, arkadaşlarını davet et, ortak görevler belirleyin. Herkes görevini yaptıkça dağda yükselir. Geride kalanı dürt, duvara not bırak, sıralamada yerini gör.
 
+ÖRGÜ SEPETİ
+Yaptığın her alışkanlık bir ilmek olur. Ruh halin ipin rengini, harcamaların deseni verir; gün kaçırsan da örgün sökülmez. Bere, atkı, kazak: tamamlandıkça sepetine girer.
+
+KARAR YUMURTALARI
+Kararsız kaldığın anda bir yumurta kır, içinden cevap çıksın. Kendi seçeneklerini de ekleyebilirsin.
+
 RUH HALİ
 Nasıl hissettiğini birkaç saniyede kaydet, istersen nedenini yaz. Zamanla hangi günlerin sana iyi geldiğini grafikte izle.
 
@@ -35,7 +41,6 @@ KÜÇÜK EKLER
 • Ana ekran widget'ları: seri, ruh hali, ritim ve bütçe
 • Hatırlatma bildirimleri
 • Açık ve koyu tema
-• Karar yumurtaları: kararsız kaldığın anlar için
 • 14 dil
 
 MIRA PREMIUM

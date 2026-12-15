@@ -19,6 +19,12 @@ Answer five short questions to see whether you lean towards mornings or evenings
 ROOMS WITH FRIENDS
 Create a room, invite your friends and set shared tasks. Everyone climbs the mountain as they finish theirs. Nudge whoever falls behind, leave a note on the wall and see where you stand.
 
+KNITTING BASKET
+Every habit you finish becomes a stitch. Your mood picks the colour of the yarn and your spending adds the pattern; skip a day and nothing unravels. Beanies, scarves and sweaters land in your basket as you finish them.
+
+DECISION EGGS
+When you can't decide, crack an egg and let the answer hatch. You can add your own options too.
+
 MOOD
 Log how you feel in a few seconds and add a reason if you like. Over time the charts show you which days do you good.
 
@@ -35,7 +41,6 @@ LITTLE EXTRAS
 • Home screen widgets for streaks, mood, rhythm and budget
 • Reminder notifications
 • Light and dark themes
-• Decision eggs for when you cannot decide
 • 14 languages
 
 MIRA PREMIUM
