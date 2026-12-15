@@ -27,7 +27,64 @@ class PremiumManager {
 
   /// Whether the user currently has premium.
   bool _isPremium = false;
-  bool get isPremium => _debugForcePremium || _checkPremiumValidity();
+  bool get isPremium =>
+      _debugForcePremium || _checkPremiumValidity() || _hasBonus;
+
+  /// Premium days given as a gift (for joining or filling a room). They are
+  /// kept apart from bought or admin-granted premium, so neither removes them.
+  static const String _bonusUntilKey = 'premium_bonus_until';
+  static const String _bonusGivenKey = 'premium_bonus_given';
+  int? _bonusUntil;
+  final Set<String> _bonusGiven = {};
+  bool get _hasBonus =>
+      _bonusUntil != null && DateTime.now().millisecondsSinceEpoch < _bonusUntil!;
+
+  /// End of the gifted premium days, if any are left.
+  DateTime? get bonusUntil =>
+      _hasBonus ? DateTime.fromMillisecondsSinceEpoch(_bonusUntil!) : null;
+
+  /// Whether [reason] was already rewarded or set aside.
+  bool bonusGiven(String reason) => _bonusGiven.contains(reason);
+
+  /// Sets [reasons] aside so they never give premium days.
+  Future<void> markBonusGiven(Iterable<String> reasons) async {
+    _bonusGiven.addAll(reasons);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_bonusGivenKey, _bonusGiven.toList());
+    } catch (e) {
+      debugPrint('[Premium] Error saving bonus: $e');
+    }
+  }
+
+  /// Gives [days] of premium once for [reason]; false if [reason] was already
+  /// rewarded. At most [maxDays] ahead of now.
+  Future<bool> grantBonusDays(
+    String reason, {
+    required int days,
+    int maxDays = 30,
+  }) async {
+    if (_bonusGiven.contains(reason)) return false;
+    final before = isPremium;
+    final now = DateTime.now();
+    final from = _hasBonus
+        ? DateTime.fromMillisecondsSinceEpoch(_bonusUntil!)
+        : now;
+    var until = from.add(Duration(days: days));
+    final cap = now.add(Duration(days: maxDays));
+    if (until.isAfter(cap)) until = cap;
+    _bonusUntil = until.millisecondsSinceEpoch;
+    _bonusGiven.add(reason);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_bonusUntilKey, _bonusUntil!);
+      await prefs.setStringList(_bonusGivenKey, _bonusGiven.toList());
+    } catch (e) {
+      debugPrint('[Premium] Error saving bonus: $e');
+    }
+    if (!before && isPremium) _premiumStatusStream.add(true);
+    return true;
+  }
 
   /// Whether the current premium was bought in the app store. Premium granted by
   /// an admin follows the Firebase claim instead; see [syncAdminPremium].
@@ -65,7 +122,7 @@ class PremiumManager {
       // Premium expired, update status
       debugPrint('[Premium] Subscription expired');
       _isPremium = false;
-      _premiumStatusStream.add(false);
+      if (!_hasBonus) _premiumStatusStream.add(false);
       _savePremiumStatus();
     }
 
@@ -77,7 +134,7 @@ class PremiumManager {
   Future<void> init() async {
     try {
       await _loadPremiumStatus();
-      final isValid = _checkPremiumValidity();
+      final isValid = isPremium;
       debugPrint(
         '[Premium] Initialized. isPremium=$isValid, expires=$expiryDate, promoCode=$_usedPromoCode',
       );
@@ -98,7 +155,7 @@ class PremiumManager {
     DateTime? expiryDate,
     bool fromStore = false,
   }) async {
-    final wasValid = _checkPremiumValidity();
+    final wasValid = isPremium;
     _isPremium = value;
     _fromStore = value && fromStore;
 
@@ -113,7 +170,7 @@ class PremiumManager {
       _expiryTimestamp = null;
     }
 
-    final isValid = _checkPremiumValidity();
+    final isValid = isPremium;
 
     if (wasValid != isValid) {
       _premiumStatusStream.add(isValid);
@@ -169,6 +226,10 @@ class PremiumManager {
       _fromStore = prefs.getBool(_fromStoreKey) ?? false;
       _expiryTimestamp = prefs.getInt(_premiumExpiryKey);
       _usedPromoCode = prefs.getString(_promoCodeUsedKey);
+      _bonusUntil = prefs.getInt(_bonusUntilKey);
+      _bonusGiven
+        ..clear()
+        ..addAll(prefs.getStringList(_bonusGivenKey) ?? const []);
       debugPrint(
         '[Premium] Loaded from storage: isPremium=$_isPremium, expiry=$_expiryTimestamp, promoCode=$_usedPromoCode',
       );

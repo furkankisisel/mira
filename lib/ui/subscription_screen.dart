@@ -5,11 +5,16 @@ import '../config/constants.dart'; // constants.dart dosyasının güncel olduğ
 import '../models/mira_plan.dart';
 import '../services/iap_service.dart';
 import '../services/premium_manager.dart';
+import '../services/growth_service.dart';
+import '../core/language_manager.dart';
 import '../design_system/components/primary_gradient_button.dart';
 
 /// Premium subscription plans screen.
 class SubscriptionScreen extends StatefulWidget {
-  const SubscriptionScreen({super.key});
+  const SubscriptionScreen({super.key, this.source = 'direct'});
+
+  /// Where the screen was opened from, for analytics.
+  final String source;
 
   @override
   State<SubscriptionScreen> createState() => _SubscriptionScreenState();
@@ -27,6 +32,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   @override
   void initState() {
     super.initState();
+    GrowthService.instance.log('paywall_open', {'source': widget.source});
     _loadPlans();
   }
 
@@ -89,6 +95,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   Future<void> _buyPlan(MiraPlan plan) async {
+    GrowthService.instance.log('purchase_start', {
+      'plan': plan.id,
+      'source': widget.source,
+    });
     try {
       debugPrint(
         '[SubscriptionScreen] User selected plan: ${plan.id} (${plan.label})',
@@ -247,8 +257,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   Widget _buildPlansView() {
     final available = <MiraPlan>[];
-    if (_monthlyPlan != null) available.add(_monthlyPlan!);
+    // The yearly plan comes first and is chosen at the start: it is the
+    // better deal and the one most people keep.
     if (_yearlyPlan != null) available.add(_yearlyPlan!);
+    if (_monthlyPlan != null) available.add(_monthlyPlan!);
 
     if (available.isEmpty) {
       return Center(child: Text(AppLocalizations.of(context).noPlansAvailable));
@@ -278,6 +290,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         ],
       ),
     );
+  }
+
+  /// How much cheaper a year is than twelve months, in whole percent.
+  int? _yearlySaving() {
+    final m = _monthlyPlan?.productDetails.rawPrice;
+    final y = _yearlyPlan?.productDetails.rawPrice;
+    if (m == null || y == null || m <= 0) return null;
+    final saving = ((1 - y / (m * 12)) * 100).round();
+    return saving >= 5 ? saving : null;
   }
 
   Widget _buildHeader() {
@@ -379,13 +400,38 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        isMonthly
-                            ? '${AppLocalizations.of(context).monthly} Premium'
-                            : '${AppLocalizations.of(context).yearly} Premium',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            isMonthly
+                                ? '${AppLocalizations.of(context).monthly} Premium'
+                                : '${AppLocalizations.of(context).yearly} Premium',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (!isMonthly && _yearlySaving() != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                LanguageManager.isTr
+                                    ? '%${_yearlySaving()} tasarruf'
+                                    : 'Save ${_yearlySaving()}%',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(

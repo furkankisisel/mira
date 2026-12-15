@@ -63,7 +63,7 @@ class _RhythmTeaserScreenState extends State<RhythmTeaserScreen>
 
   void _onViewPackages() async {
     final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+      MaterialPageRoute(builder: (_) => const SubscriptionScreen(source: 'rhythm')),
     );
 
     // If user purchased premium, go to rhythm onboarding

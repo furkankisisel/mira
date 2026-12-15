@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mira/l10n/app_localizations.dart';
 
 import '../services/premium_manager.dart';
+import '../services/growth_service.dart';
+import '../core/language_manager.dart';
 import 'subscription_screen.dart';
 import '../design_system/components/primary_gradient_button.dart';
 import '../design_system/components/gradient_background.dart';
@@ -100,7 +102,9 @@ class _DefaultPremiumUpsell extends StatelessWidget {
 Future<void> showPremiumDialog(
   BuildContext context, {
   VoidCallback? onUpgradeTapped,
+  String source = 'feature',
 }) async {
+  GrowthService.instance.log('paywall_prompt', {'source': source});
   await showDialog<void>(
     context: context,
     builder: (ctx) {
@@ -110,7 +114,8 @@ Future<void> showPremiumDialog(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(AppLocalizations.of(context).mustBePremiumToUse),
+            Text(_leadFor(source) ??
+                AppLocalizations.of(context).mustBePremiumToUse),
             const SizedBox(height: 12),
             Text(AppLocalizations.of(context).premiumBenefits),
             const SizedBox(height: 8),
@@ -120,6 +125,14 @@ Future<void> showPremiumDialog(
             Bullet(AppLocalizations.of(context).featurePremiumThemes),
             Bullet(AppLocalizations.of(context).featureBackup),
             Bullet(AppLocalizations.of(context).featureAiBioClock),
+            const SizedBox(height: 12),
+            Text(
+              AppLocalizations.of(context).freeTrial14Days,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ],
         ),
         actions: [
@@ -134,7 +147,8 @@ Future<void> showPremiumDialog(
                 onUpgradeTapped();
               } else {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SubscriptionScreen()),
+                  MaterialPageRoute(
+                      builder: (_) => SubscriptionScreen(source: source)),
                 );
               }
             },
@@ -144,6 +158,29 @@ Future<void> showPremiumDialog(
       );
     },
   );
+}
+
+/// A first sentence about what the person just reached for.
+String? _leadFor(String source) {
+  final tr = LanguageManager.isTr;
+  return switch (source) {
+    'theme' => tr
+        ? 'Bu tema ve manzarası Premium ile açılır.'
+        : 'This theme and its landscape come with Premium.',
+    'vision' => tr
+        ? 'Daha fazla vizyon Premium ile gelir.'
+        : 'More visions come with Premium.',
+    'finance' => tr
+        ? 'Aylık bütçe ve analiz Premium ile açılır.'
+        : 'Monthly budget and analysis come with Premium.',
+    'backup' => tr
+        ? 'Verilerini yedeklemek Premium ile açılır.'
+        : 'Backing up your data comes with Premium.',
+    'timer' => tr
+        ? 'Bu zamanlayıcı özelliği Premium ile açılır.'
+        : 'This timer feature comes with Premium.',
+    _ => null,
+  };
 }
 
 class Bullet extends StatelessWidget {
@@ -168,12 +205,15 @@ class Bullet extends StatelessWidget {
 /// Helper: Check if user is premium before proceeding with an action.
 /// Shows a premium dialog if not premium and returns false.
 /// User can tap "Premium Ol" to navigate to SubscriptionScreen.
-Future<bool> requirePremium(BuildContext context) async {
+Future<bool> requirePremium(
+  BuildContext context, {
+  String source = 'feature',
+}) async {
   if (PremiumManager.instance.isPremium) {
     return true;
   }
 
   // Show dialog - if user taps "Premium Ol", they'll be navigated to SubscriptionScreen
-  await showPremiumDialog(context);
+  await showPremiumDialog(context, source: source);
   return false;
 }

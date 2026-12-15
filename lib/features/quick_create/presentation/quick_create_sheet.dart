@@ -80,7 +80,7 @@ Future<void> showQuickCreateSheet(
       break;
 
     case QuickCreateAction.advancedHabit:
-      if (!await requirePremium(context)) return;
+      if (!await requirePremium(context, source: 'quick_create')) return;
       if (!context.mounted) return;
       final habit = await Navigator.of(context).push<Habit>(
         MaterialPageRoute(
@@ -166,7 +166,7 @@ Future<void> showQuickCreateSheet(
       break;
 
     case QuickCreateAction.vision:
-      if (!await requirePremium(context)) return;
+      if (!await requirePremium(context, source: 'quick_create')) return;
       if (!context.mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute(

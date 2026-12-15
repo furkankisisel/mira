@@ -2513,7 +2513,7 @@ class HabitScreenState extends State<HabitScreen>
       },
       onSetAsFocus: isToday && !habit.isRoomHabit
           ? () async {
-              if (await requirePremium(context)) {
+              if (await requirePremium(context, source: 'habit')) {
                 _setAsFocus(habit.id);
               }
             }
@@ -3168,7 +3168,7 @@ class HabitScreenState extends State<HabitScreen>
   }
 
   void _createAdvancedHabit() async {
-    final ok = await requirePremium(context);
+    final ok = await requirePremium(context, source: 'habit');
     if (!ok) return;
 
     final habit = await Navigator.of(context).push<Habit>(

@@ -1028,7 +1028,7 @@ class _SimpleHabitScreenState extends State<SimpleHabitScreen>
             child: InkWell(
               onTap: () {
                 if (!isPremium) {
-                  requirePremium(context);
+                  requirePremium(context, source: 'habit');
                   return;
                 }
                 setState(() => _selectedRhythmWindow = w.$1);

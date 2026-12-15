@@ -256,7 +256,7 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const SubscriptionScreen(),
+                              builder: (_) => const SubscriptionScreen(source: 'settings'),
                             ),
                           );
                         },

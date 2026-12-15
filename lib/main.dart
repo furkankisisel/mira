@@ -1,3 +1,5 @@
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'services/growth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -84,6 +86,7 @@ void main() async {
       debugPrint('Firebase.initializeApp skipped in this context');
     }
   }
+  unawaited(GrowthService.instance.countOpen());
   runApp(
     ChangeNotifierProvider(
       create: (_) => PremiumProvider()..loadPremiumStatus(),
@@ -286,6 +289,10 @@ class _MiraAppState extends State<MiraApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
         navigatorKey: NotificationService.navigatorKey,
+        navigatorObservers: [
+          if (Firebase.apps.isNotEmpty)
+            FirebaseAnalyticsObserver(analytics: FirebaseAnalytics.instance),
+        ],
         debugShowCheckedModeBanner: false,
         title: 'Mira',
         locale: _languageManager.currentLocale,

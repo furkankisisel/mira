@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../../../design_system/nature/nature_page.dart';
 import '../../../design_system/nature/nature_sheet.dart';
 import '../../onboarding/presentation/onboarding_story_widgets.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../services/growth_service.dart';
 import '../../mood/mood_screen.dart';
 import '../../mood/presentation/mood_labels.dart';
 import '../../mood/presentation/mood_tone.dart';
@@ -94,7 +96,21 @@ class _KnittingScreenState extends State<KnittingScreen> {
 
   Future<void> _hangUp() async {
     HapticFeedback.mediumImpact();
+    GrowthService.instance.log('knit_finished');
     await _basket.hangUp();
+    unawaited(GrowthService.instance.maybeAskForReview('knit_finished'));
+  }
+
+  final _sceneKey = GlobalKey();
+
+  void _share(KnitPiece piece, KnitWords words) {
+    GrowthService.instance.sharePicture(
+      boundary: _sceneKey,
+      what: 'knitting',
+      text: words.tr
+          ? 'Alışkanlıklarımla ${piece.days} günde bir ${words.name(piece.kind).toLowerCase()} ördüm. Her şerit bir günüm.'
+          : 'I knitted this out of my habits in ${piece.days} ${piece.days == 1 ? 'day' : 'days'}. Every band is one of my days.',
+    );
   }
 
   @override
@@ -114,7 +130,7 @@ class _KnittingScreenState extends State<KnittingScreen> {
             darkSky: p.dark,
             sceneHeight: 330,
             children: [
-              _scene(p, words),
+              RepaintBoundary(key: _sceneKey, child: _scene(p, words)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
                 child: Column(
@@ -246,11 +262,19 @@ class _KnittingScreenState extends State<KnittingScreen> {
         BalancedText(detail,
             center: true, style: FormText.detail(p).copyWith(fontSize: 16)),
         const SizedBox(height: 14),
-        if (done)
+        if (done) ...[
           OnboardingAction(
             label: words.tr ? 'Dolaba as' : 'Hang it in the wardrobe',
             onPressed: _hangUp,
-          )
+          ),
+          const SizedBox(height: 10),
+          ChoicePill(
+            label: words.tr ? 'Paylaş' : 'Share',
+            icon: Icons.ios_share_rounded,
+            color: p.accent,
+            onTap: () => _share(piece, words),
+          ),
+        ]
         else
           ChoicePill(
             label: words.tr ? 'Modeli değiştir' : 'Change the garment',

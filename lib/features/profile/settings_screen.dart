@@ -85,7 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         selected: widget.currentVariant ?? ThemeVariant.cotton,
         locked: (variant) => variant.isPremium && !premium,
         onSelected: (variant) async {
-          if (variant.isPremium && !premium && !await requirePremium(context)) {
+          if (variant.isPremium && !premium && !await requirePremium(context, source: 'theme')) {
             return;
           }
           if (!context.mounted) return;
@@ -282,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: l10n.retakeRhythmTest,
                 detail: l10n.retakeRhythmTestDesc,
                 onTap: () async {
-                  if (!await requirePremium(context) || !mounted) return;
+                  if (!await requirePremium(context, source: 'rhythm') || !mounted) return;
                   open(const RhythmOnboardingScreen());
                 },
               ),

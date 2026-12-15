@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../data/room_service.dart';
+import '../../../core/language_manager.dart';
+import '../../../services/growth_service.dart';
 import '../domain/room_model.dart';
 import '../domain/room_member_model.dart';
 import '../domain/room_habit_model.dart';
@@ -164,6 +166,24 @@ class RoomDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          GameButton(
+            icon: Icons.ios_share_rounded,
+            label: LanguageManager.isTr ? 'Arkadaşına gönder' : 'Send to a friend',
+            onTap: () {
+              Navigator.pop(ctx);
+              GrowthService.instance
+                  .shareInvite(roomName: room.name, code: room.inviteCode);
+            },
+          ),
+          const SizedBox(height: 10),
+          Text(
+            LanguageManager.isTr
+                ? 'Katılan her arkadaş için sana 3 gün Premium.'
+                : '3 days of Premium for you for every friend who joins.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
           GameButton(
             icon: Icons.copy_rounded,
             label: l10n.copyButton,

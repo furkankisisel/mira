@@ -691,7 +691,7 @@ class _VisionScreenState extends State<VisionScreen> {
   }
 
   void _handleFabPress() {
-    requirePremium(context).then((ok) {
+    requirePremium(context, source: 'vision').then((ok) {
       if (!ok) return;
       _openCreate();
     });
@@ -710,7 +710,7 @@ class _VisionScreenState extends State<VisionScreen> {
               title: Text(AppLocalizations.of(context).visionCreateTitle),
               onTap: () {
                 Navigator.pop(ctx);
-                requirePremium(context).then((ok) {
+                requirePremium(context, source: 'vision').then((ok) {
                   if (!ok) return;
                   _openCreate();
                 });
@@ -722,7 +722,7 @@ class _VisionScreenState extends State<VisionScreen> {
                 title: Text(AppLocalizations.of(context).addText),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final ok = await requirePremium(context);
+                  final ok = await requirePremium(context, source: 'vision');
                   if (!ok) return;
                   await _openCreateTextSticker();
                 },
@@ -733,7 +733,7 @@ class _VisionScreenState extends State<VisionScreen> {
                 title: Text(AppLocalizations.of(context).addImage),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  final ok = await requirePremium(context);
+                  final ok = await requirePremium(context, source: 'vision');
                   if (!ok) return;
                   await _openCreateImageSticker();
                 },

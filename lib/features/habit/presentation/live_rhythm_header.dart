@@ -480,7 +480,7 @@ class _LiveRhythmHeaderState extends State<LiveRhythmHeader>
         color: Colors.transparent,
         child: InkWell(
           onTap: () async {
-            if (await requirePremium(context)) {
+            if (await requirePremium(context, source: 'rhythm')) {
               if (context.mounted) {
                 Navigator.of(context).push(
                   MaterialPageRoute(

@@ -151,7 +151,7 @@ class RhythmWindowChoice extends StatelessWidget {
               selected: isPremium && selected == window,
               onTap: () async {
                 if (!isPremium) {
-                  await requirePremium(context);
+                  await requirePremium(context, source: 'habit');
                   return;
                 }
                 onSelected(selected == window ? null : window);

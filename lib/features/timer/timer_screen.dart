@@ -524,7 +524,7 @@ class _TimerScreenState extends State<TimerScreen> {
   }
 
   Future<void> _openLandscape() async {
-    if (!await requirePremium(context)) return;
+    if (!await requirePremium(context, source: 'timer')) return;
     if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(

@@ -85,7 +85,7 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _backUp() async {
-    if (!await requirePremium(context)) return;
+    if (!await requirePremium(context, source: 'backup')) return;
     if (!await _ensureSignedIn()) return;
     try {
       await _auto.backUpNow();
@@ -101,7 +101,7 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _toggleAuto(bool value) async {
-    if (value && !await requirePremium(context)) return;
+    if (value && !await requirePremium(context, source: 'backup')) return;
     if (value && !await _ensureSignedIn()) return;
     await _auto.setEnabled(value);
   }

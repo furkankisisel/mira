@@ -2215,7 +2215,7 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
             child: InkWell(
               onTap: () {
                 if (!isPremium) {
-                  requirePremium(context);
+                  requirePremium(context, source: 'habit');
                   return;
                 }
                 HapticFeedback.lightImpact();

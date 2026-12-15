@@ -168,7 +168,7 @@ class FinanceScreenState extends State<FinanceScreen> {
   }
 
   Future<void> _editBudget() async {
-    if (!await requirePremium(context)) return;
+    if (!await requirePremium(context, source: 'finance')) return;
     if (!mounted) return;
     final budget = await showBudgetSheet(context, _plannedMonthlySpend);
     if (budget == null) return;

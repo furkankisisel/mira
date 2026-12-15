@@ -10,6 +10,8 @@ import '../domain/room_member_model.dart';
 import '../domain/room_habit_model.dart';
 import '../domain/room_progress_models.dart';
 import 'room_repository.dart';
+import '../../../services/growth_service.dart';
+import '../../../services/premium_manager.dart';
 import '../../../core/language_manager.dart';
 import '../../profile/profile_repository.dart';
 import '../../habit/domain/habit_model.dart';
@@ -179,6 +181,7 @@ class RoomService extends ChangeNotifier {
     _roomsSub?.cancel();
     _roomsSub = _repo.streamMyRooms(uid).listen((rooms) {
       _myRooms = rooms;
+      _rewardInvites(uid, rooms);
       final activeRoomIds = rooms.map((r) => r.id).toSet();
 
       // Cancel and remove rooms user is no longer a member of
@@ -464,7 +467,34 @@ class RoomService extends ChangeNotifier {
       memberIds: [uid],
     );
 
+    GrowthService.instance.log('room_create');
     return _repo.createRoom(room);
+  }
+
+  /// Three days of premium for every friend who joined a room this person
+  /// made, up to a month ahead. Each friend counts once.
+  void _rewardInvites(String uid, List<Room> rooms) {
+    final premium = PremiumManager.instance;
+    for (final room in rooms) {
+      if (room.ownerId != uid) continue;
+      // Friends who were in the room before invites were rewarded do not
+      // count; only those who join from now on.
+      if (!premium.bonusGiven('room:${room.id}')) {
+        premium.markBonusGiven([
+          'room:${room.id}',
+          for (final member in room.memberIds) 'invited:$member',
+        ]);
+        continue;
+      }
+      for (final member in room.memberIds) {
+        if (member == uid) continue;
+        PremiumManager.instance
+            .grantBonusDays('invited:$member', days: 3)
+            .then((given) {
+          if (given) GrowthService.instance.log('invite_reward');
+        });
+      }
+    }
   }
 
   /// Join a room by invite code. Returns room name on success, null if not found.
@@ -484,6 +514,10 @@ class RoomService extends ChangeNotifier {
       displayName: _displayName,
       avatarUrl: _avatarUrl,
     );
+    GrowthService.instance.log('room_join');
+    // A gift for coming in through a friend, once per person.
+    await PremiumManager.instance.grantBonusDays('joined_room', days: 3);
+    unawaited(GrowthService.instance.maybeAskForReview('room_join'));
     return room.name;
   }
 

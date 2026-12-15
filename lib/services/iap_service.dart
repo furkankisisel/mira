@@ -8,6 +8,7 @@ import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import '../config/constants.dart';
 import '../models/mira_plan.dart';
+import 'growth_service.dart';
 import 'premium_manager.dart';
 
 /// End of the subscription period that contains [now], including the free trial.
@@ -170,6 +171,9 @@ class IAPService {
           now: DateTime.now(),
         );
 
+        if (purchase.status == PurchaseStatus.purchased) {
+          GrowthService.instance.log('purchase', {'plan': purchase.productID});
+        }
         PremiumManager.instance.setPremium(
           true,
           expiryDate: expiryDate,
