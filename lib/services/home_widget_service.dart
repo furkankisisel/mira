@@ -16,6 +16,7 @@ import 'package:uuid/uuid.dart';
 import '../core/language_manager.dart';
 import '../features/habit/domain/habit_model.dart';
 import '../features/habit/domain/habit_repository.dart';
+import '../features/mood/presentation/mood_tone.dart';
 import '../features/mood/data/detailed_mood_repository.dart';
 import '../features/mood/data/mood_models.dart';
 import '../features/finance/data/transaction_model.dart';
@@ -213,6 +214,8 @@ class HomeWidgetService {
         subEmotions: const [],
         reason: old?.reason ?? ReasonCategory.other,
         journalText: old?.journalText ?? '',
+        // The five colours of the widget are the stops of the strip.
+        tone: MoodTone.of(mood),
       ),
     );
   }

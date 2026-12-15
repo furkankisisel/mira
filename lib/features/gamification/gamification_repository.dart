@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../finance/data/transaction_model.dart';
+import '../knitting/knitting_repository.dart';
 import '../vision/data/vision_model.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -155,6 +156,7 @@ class GamificationRepository extends ChangeNotifier {
     required String habitId,
     required DateTime when,
   }) async {
+    unawaited(KnittingRepository.instance.habitDone(habitId, when));
     await _ensureInited();
     final dayKey = _dateStr(when);
     // Anti-cheat: only award XP once per habit per day
@@ -187,6 +189,7 @@ class GamificationRepository extends ChangeNotifier {
   }
 
   Future<void> onTransactionAdded(FinanceTransaction tx) async {
+    unawaited(KnittingRepository.instance.financeEntry(tx.categoryId));
     await _ensureInited();
     _totalTransactions += 1;
     await _addXp(5); // logging a transaction grants 5 xp
@@ -459,6 +462,7 @@ class GamificationRepository extends ChangeNotifier {
     required String habitId,
     required DateTime when,
   }) async {
+    unawaited(KnittingRepository.instance.habitUndone(habitId, when));
     await _ensureInited();
     final dayKey = _dateStr(when);
     final lastAwarded = _awardLastDateByHabit[habitId];

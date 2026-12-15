@@ -26,7 +26,7 @@ import androidx.glance.text.TextAlign
 import com.koralabs.mira.R
 import kotlin.math.min
 
-/** The faces of mood_face.dart, worst first. */
+/** The colours of the mood strip (mood_tone.dart) as balls of yarn, worst first. */
 private val faces = listOf(
     R.drawable.widget_mood_1 to R.string.widget_mood_1,
     R.drawable.widget_mood_2 to R.string.widget_mood_2,
@@ -35,7 +35,7 @@ private val faces = listOf(
     R.drawable.widget_mood_5 to R.string.widget_mood_5,
 )
 
-/** Today's mood; one tap on a face records it. */
+/** Today's mood; one tap on a colour records it. */
 class MoodWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 

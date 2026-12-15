@@ -80,6 +80,10 @@ class MoodEntry {
   final ReasonCategory reason;
   final String journalText;
 
+  /// Where on the strip of colours the mood was chosen, 0 to 1. Entries from
+  /// the time of the five faces have none.
+  final double? tone;
+
   MoodEntry({
     required this.id,
     required this.timestamp,
@@ -87,31 +91,33 @@ class MoodEntry {
     required this.subEmotions,
     required this.reason,
     required this.journalText,
+    this.tone,
   });
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'timestamp': timestamp.toIso8601String(),
-    'mood': mood.index,
-    'subEmotions': subEmotions.map((e) => e.index).toList(),
-    'reason': reason.index,
-    'journalText': journalText,
-  };
+        'id': id,
+        'timestamp': timestamp.toIso8601String(),
+        'mood': mood.index,
+        'subEmotions': subEmotions.map((e) => e.index).toList(),
+        'reason': reason.index,
+        'journalText': journalText,
+        if (tone != null) 'tone': tone,
+      };
 
   factory MoodEntry.fromJson(Map<String, dynamic> json) => MoodEntry(
-    id: json['id'],
-    timestamp: DateTime.parse(json['timestamp']),
-    mood: MoodLevel.values[json['mood']],
-    subEmotions:
-        (json['subEmotions'] as List?)
-            ?.map((e) => SubEmotion.values[e])
-            .toList() ??
-        (json['subEmotion'] != null
-            ? [SubEmotion.values[json['subEmotion']]]
-            : []),
-    reason: ReasonCategory.values[json['reason']],
-    journalText: json['journalText'],
-  );
+        id: json['id'],
+        timestamp: DateTime.parse(json['timestamp']),
+        mood: MoodLevel.values[json['mood']],
+        subEmotions: (json['subEmotions'] as List?)
+                ?.map((e) => SubEmotion.values[e])
+                .toList() ??
+            (json['subEmotion'] != null
+                ? [SubEmotion.values[json['subEmotion']]]
+                : []),
+        reason: ReasonCategory.values[json['reason']],
+        journalText: json['journalText'],
+        tone: (json['tone'] as num?)?.toDouble().clamp(0.0, 1.0),
+      );
 }
 
 class MoodFlowState extends ChangeNotifier {

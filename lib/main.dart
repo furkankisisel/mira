@@ -7,12 +7,12 @@ import 'dart:ui' as ui;
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'design_system/theme/app_theme.dart';
 import 'design_system/theme/theme_variations.dart';
 import 'design_system/tokens/colors.dart';
 import 'design_system/components/cotton_bottom_bar.dart';
+import 'design_system/nature/nature.dart';
 import 'design_system/components/xp_celebration_overlay.dart';
 import 'core/language_manager.dart';
 
@@ -25,9 +25,6 @@ import 'features/profile/profile_screen.dart';
 
 import 'features/profile/settings_screen.dart';
 import 'features/social/presentation/social_hub_screen.dart';
-import 'core/timer/timer_controller.dart';
-import 'features/timer/widgets/landscape_timer_screen.dart';
-import 'ui/premium_gate.dart';
 
 // Removed Decision Egg feature
 import 'features/gamification/gamification_repository.dart';
@@ -508,23 +505,10 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
   }
 
   void _openProfile(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isTr = l10n.localeName.startsWith('tr');
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(
-            title: Text(isTr ? 'Profil' : 'Profile'),
-            actions: [
-              IconButton(
-                tooltip: l10n.settings,
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => _openSettings(context),
-              ),
-            ],
-          ),
-          body: const ProfileScreen(),
-        ),
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ProfileScreen(onOpenSettings: () => _openSettings(context)),
       ),
     );
   }
@@ -543,57 +527,37 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
     );
   }
 
-  Widget _buildPage(int index) => switch (index) {
-        0 => HabitScreen(
-            key: _habitKey,
-            variant: widget.currentVariant,
-            onViewModeChanged: (mode) {
-              setState(() {});
-            },
-            onDateChanged: (date) {
-              setState(() {});
-            },
-            onOpenGoals: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => VisionScreen(
-                    variant: widget.currentVariant,
-                    freeformNotifier: _visionFreeform,
-                    roundCornersNotifier: _visionRoundCorners,
-                    showTextNotifier: _visionShowText,
-                    showProgressNotifier: _visionShowProgress,
-                    boardBoundaryKey: _visionBoardKey,
-                  ),
-                ),
-              );
-            },
-          ),
-        1 => TimerScreen(
-            variant: widget.currentVariant,
-            showAppBar: false,
-          ),
-        2 => const SocialHubScreen(
-            showAppBar: false,
-          ),
-        3 => FutureScreen(
-            key: _futureKey,
-            variant: widget.currentVariant,
-            initialSubTab: _futureSubIndex,
-            onSubTabChanged: (i) {
-              setState(() => _futureSubIndex = i);
-            },
-            onMonthChanged: (_) {
-              setState(() {});
-            },
-            visionFreeformNotifier: _visionFreeform,
-            visionRoundCornersNotifier: _visionRoundCorners,
-            visionShowTextNotifier: _visionShowText,
-            visionShowProgressNotifier: _visionShowProgress,
-            visionBoardBoundaryKey: _visionBoardKey,
-            financeKey: _financeKey,
-          ),
-        _ => const SizedBox.shrink(),
-      };
+  Widget _buildPage(int index) {
+    final l10n = AppLocalizations.of(context);
+    return switch (index) {
+      0 => _aboveBar(_habitPage(l10n)),
+      1 => TimerScreen(variant: widget.currentVariant),
+      2 => _aboveBar(_titled(
+          Text(l10n.socialRoomsTitle),
+          [
+            IconButton(
+              tooltip: l10n.roomFabLabel,
+              icon: const Icon(Icons.group_add_outlined),
+              onPressed: () => SocialHubScreen.showFabOptions(context),
+            ),
+          ],
+          const SocialHubScreen(showAppBar: false),
+        )),
+      3 => _aboveBar(FutureScreen(
+          key: _futureKey,
+          variant: widget.currentVariant,
+          initialSubTab: _futureSubIndex,
+          onSubTabChanged: (i) => setState(() => _futureSubIndex = i),
+          visionFreeformNotifier: _visionFreeform,
+          visionRoundCornersNotifier: _visionRoundCorners,
+          visionShowTextNotifier: _visionShowText,
+          visionShowProgressNotifier: _visionShowProgress,
+          visionBoardBoundaryKey: _visionBoardKey,
+          financeKey: _financeKey,
+        )),
+      _ => const SizedBox.shrink(),
+    };
+  }
 
   Widget _buildBody() => PageView.builder(
         controller: _pageController,
@@ -605,784 +569,138 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
         itemBuilder: (context, index) => _buildPage(index),
       );
 
-  String _titleFor(int i, BuildContext context, AppLocalizations l10n) => switch (i) {
-        0 => _habitKey.currentState?.title(context, l10n) ?? l10n.today,
-        1 => l10n.timerType,
-        2 => l10n.socialRoomsTitle,
-        3 => l10n.finance,
-        _ => '',
-      };
+  /// A page with its title on its own background.
+  Widget _titled(Widget title, List<Widget> actions, Widget body) => Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          titleSpacing: 20,
+          title: title,
+          actions: [...actions, const SizedBox(width: 8)],
+        ),
+        body: body,
+      );
 
-  Widget _buildTimerTitlePill(
-    BuildContext context,
-    AppLocalizations l10n,
-    ColorScheme cs,
-    bool isDark,
-    ThemeData theme,
-  ) {
-    return AnimatedBuilder(
-      animation: TimerController.instance,
-      builder: (context, _) {
-        final controller = TimerController.instance;
-        final isRunning = controller.isRunning;
-        final activeHabitId = controller.activeTimerHabitId;
-        String modeName = l10n.timerTabStopwatch;
-        if (controller.activeMode == TimerMode.countdown) {
-          modeName = l10n.timerTabCountdown;
-        } else if (controller.activeMode == TimerMode.pomodoro) {
-          modeName = l10n.timerTabPomodoro;
-        }
-        String pillLabel = l10n.timerType;
-        if (activeHabitId != null) {
-          final h = HabitRepository.instance.findById(activeHabitId);
-          if (h != null) pillLabel = h.title;
-        }
-
-        return Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 7,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? cs.surfaceContainerHigh : Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.white.withValues(alpha: 0.95),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: isDark ? 0.25 : 0.05,
-                ),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  blurRadius: 2,
-                  offset: const Offset(0, -1),
-                ),
-            ],
-          ),
+  Widget _habitPage(AppLocalizations l10n) {
+    final isTr = l10n.localeName.startsWith('tr');
+    final p = NaturePalette(context);
+    PopupMenuItem<VoidCallback> item(
+            IconData icon, String label, VoidCallback onTap) =>
+        PopupMenuItem(
+          value: onTap,
+          height: 52,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: isRunning
-                      ? Colors.green.withValues(alpha: 0.15)
-                      : cs.primary.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: isRunning
-                      ? Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.green,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.green,
-                                blurRadius: 4,
-                              ),
-                            ],
-                          ),
-                        )
-                      : Icon(
-                          Icons.timer_outlined,
-                          size: 13,
-                          color: cs.primary,
-                        ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  pillLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                    letterSpacing: -0.2,
-                    color: cs.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                '• $modeName',
-                style: TextStyle(
-                  color: cs.onSurface.withValues(alpha: 0.5),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+              Icon(icon, size: 22, color: p.ink),
+              const SizedBox(width: 14),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w500, color: p.ink)),
             ],
           ),
         );
-      },
-    );
-  }
-
-  Widget _buildSocialTitlePill(
-    BuildContext context,
-    AppLocalizations l10n,
-    ColorScheme cs,
-    bool isDark,
-    ThemeData theme,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 7,
-      ),
-      decoration: BoxDecoration(
-        color: isDark ? cs.surfaceContainerHigh : Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.12)
-              : Colors.white.withValues(alpha: 0.95),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: isDark ? 0.25 : 0.05,
+    Widget titleBar(Color ink) => Padding(
+          padding: const EdgeInsets.only(left: 20, right: 8),
+          child: Row(children: [
+            Expanded(
+                child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Semantics(
+                      button: true,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          _habitKey.currentState?.showCalendar();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                    _habitKey.currentState
+                                            ?.title(context, l10n) ??
+                                        l10n.today,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -.6,
+                                        color: ink)),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(Icons.keyboard_arrow_down_rounded,
+                                  size: 24, color: ink.withValues(alpha: .7)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ))),
+            PopupMenuButton<VoidCallback>(
+              tooltip: isTr ? 'Seçenekler' : 'Options',
+              icon: Icon(Icons.more_horiz_rounded, size: 24, color: ink),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22)),
+              color: p.card,
+              surfaceTintColor: Colors.transparent,
+              elevation: 3,
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                item(Icons.tune_rounded, isTr ? 'Filtrele' : l10n.filterTitle,
+                    () => _habitKey.currentState?.showFilterSheet()),
+                item(Icons.person_outline_rounded, isTr ? 'Profil' : 'Profile',
+                    () => _openProfile(context)),
+                item(Icons.settings_outlined, l10n.settings,
+                    () => _openSettings(context)),
+              ],
             ),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.8),
-              blurRadius: 2,
-              offset: const Offset(0, -1),
-            ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.group_rounded,
-              size: 14,
-              color: Color(0xFF6366F1),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            _titleFor(2, context, l10n),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-              letterSpacing: -0.2,
-              color: cs.onSurface,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFinanceTitlePill(
-    BuildContext context,
-    AppLocalizations l10n,
-    ColorScheme cs,
-    bool isDark,
-    ThemeData theme,
-  ) {
-    final currentMonth =
-        _financeKey.currentState?.currentMonth ?? DateTime.now();
-    final locale = Localizations.localeOf(context).toString();
-    final rawMonth = DateFormat('MMMM yyyy', locale).format(currentMonth);
-    final monthLabel = rawMonth.isNotEmpty
-        ? rawMonth[0].toUpperCase() + rawMonth.substring(1)
-        : rawMonth;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          _financeKey.currentState?.showMonthPicker();
-        },
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 7,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? cs.surfaceContainerHigh : Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.white.withValues(alpha: 0.95),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: isDark ? 0.25 : 0.05,
-                ),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  blurRadius: 2,
-                  offset: const Offset(0, -1),
-                ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  size: 14,
-                  color: Color(0xFF10B981),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                monthLabel,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
-                  letterSpacing: -0.2,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 18,
-                color: cs.onSurfaceVariant,
-              ),
-            ],
+          ]),
+        );
+    return HabitScreen(
+      key: _habitKey,
+      variant: widget.currentVariant,
+      titleBar: titleBar,
+      onViewModeChanged: (_) => setState(() {}),
+      onDateChanged: (_) => setState(() {}),
+      onOpenGoals: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VisionScreen(
+            variant: widget.currentVariant,
+            freeformNotifier: _visionFreeform,
+            roundCornersNotifier: _visionRoundCorners,
+            showTextNotifier: _visionShowText,
+            showProgressNotifier: _visionShowProgress,
+            boardBoundaryKey: _visionBoardKey,
           ),
         ),
       ),
     );
   }
+
+  /// Keeps a page above the bar at the bottom. The timer's ground runs on
+  /// behind it.
+  Widget _aboveBar(Widget page) => Builder(
+        builder: (context) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+          child: MediaQuery.removePadding(
+              context: context, removeBottom: true, child: page),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     NotificationService.instance.updateLocalizations(l10n);
     return Scaffold(
       key: _scaffoldKey,
-      appBar: AppBar(
-        centerTitle: false,
-        // Remove overrides to let ThemeVariations apply Cotton style (surface color + shadow)
-        title: _currentIndex == 0
-            ? Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    _habitKey.currentState?.showCalendar();
-                  },
-                  borderRadius: BorderRadius.circular(22),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? cs.surfaceContainerHigh
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : Colors.white.withValues(alpha: 0.95),
-                        width: 1.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: isDark ? 0.25 : 0.05,
-                          ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                        if (!isDark)
-                          BoxShadow(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            blurRadius: 2,
-                            offset: const Offset(0, -1),
-                          ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: cs.primary.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            _habitKey.currentState?.isWeeklyView ?? false
-                                ? Icons.calendar_view_week_rounded
-                                : Icons.calendar_today_rounded,
-                            size: 14,
-                            color: cs.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _titleFor(0, context, l10n),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            letterSpacing: -0.2,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 18,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-            : _currentIndex == 1
-                ? _buildTimerTitlePill(context, l10n, cs, isDark, theme)
-                : _currentIndex == 2
-                    ? _buildSocialTitlePill(context, l10n, cs, isDark, theme)
-                    : _buildFinanceTitlePill(context, l10n, cs, isDark, theme),
-        actions: [
-          // 3-dots popup menu on Habits screen (Filter, Lists, Settings/Profile)
-          if (_currentIndex == 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark
-                      ? cs.surfaceContainerHigh
-                      : Colors.white,
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.white.withValues(alpha: 0.95),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.25 : 0.05,
-                      ),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                    if (!isDark)
-                      BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        blurRadius: 2,
-                        offset: const Offset(0, -1),
-                      ),
-                  ],
-                ),
-                child: PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                  iconSize: 20,
-                  tooltip: l10n.localeName.startsWith('tr') ? 'Seçenekler' : 'Options',
-                  icon: const Icon(Icons.more_vert),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  color: cs.surface,
-                  elevation: 6,
-                  onSelected: (value) {
-                    if (value == 'filter') {
-                      _habitKey.currentState?.showFilterSheet();
-                    } else if (value == 'lists') {
-                      _habitKey.currentState?.openManageListsSheet();
-                    } else if (value == 'profile') {
-                      _openProfile(context);
-                    } else if (value == 'settings') {
-                      _openSettings(context);
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: 'filter',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.tune_rounded,
-                            size: 20,
-                            color: cs.onSurface,
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            l10n.localeName.startsWith('tr')
-                                ? 'Filtrele'
-                                : l10n.filterTitle,
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'lists',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.format_list_bulleted_rounded,
-                            size: 20,
-                            color: cs.onSurface,
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            l10n.localeName.startsWith('tr')
-                                ? 'Listeler'
-                                : l10n.manageLists,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: 'profile',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.person_outline_rounded,
-                            size: 20,
-                            color: cs.onSurface,
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            l10n.localeName.startsWith('tr')
-                                ? 'Profil'
-                                : 'Profile',
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'settings',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.settings_outlined,
-                            size: 20,
-                            color: cs.onSurface,
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            l10n.localeName.startsWith('tr')
-                                ? 'Ayarlar'
-                                : l10n.settings,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // Timer actions (index 1)
-          if (_currentIndex == 1) ...[
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: AnimatedBuilder(
-                animation: TimerController.instance,
-                builder: (context, _) {
-                  final isHardMode = TimerController.instance.hardMode;
-                  return Tooltip(
-                    message: l10n.hardMode,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isHardMode
-                            ? Colors.red.withValues(alpha: isDark ? 0.22 : 0.12)
-                            : (isDark ? cs.surfaceContainerHigh : Colors.white),
-                        border: Border.all(
-                          color: isHardMode
-                              ? Colors.red.withValues(alpha: 0.5)
-                              : (isDark
-                                  ? Colors.white.withValues(alpha: 0.12)
-                                  : Colors.white.withValues(alpha: 0.95)),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: isHardMode
-                                ? Colors.red.withValues(alpha: 0.15)
-                                : Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                          if (!isDark && !isHardMode)
-                            BoxShadow(
-                              color: Colors.white.withValues(alpha: 0.8),
-                              blurRadius: 2,
-                              offset: const Offset(0, -1),
-                            ),
-                        ],
-                      ),
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        iconSize: 18,
-                        icon: Icon(
-                          isHardMode ? Icons.lock_rounded : Icons.lock_open_rounded,
-                          color: isHardMode ? Colors.red : cs.onSurface.withValues(alpha: 0.75),
-                        ),
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          TimerController.instance.toggleHardMode();
-                        },
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Tooltip(
-                message: l10n.localeName.startsWith('tr')
-                    ? 'Masa Saati / Yatay Mod'
-                    : 'Desk Clock / Landscape Mode',
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark ? cs.surfaceContainerHigh : Colors.white,
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white.withValues(alpha: 0.95),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                      if (!isDark)
-                        BoxShadow(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          blurRadius: 2,
-                          offset: const Offset(0, -1),
-                        ),
-                    ],
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    iconSize: 19,
-                    icon: Icon(
-                      Icons.stay_current_landscape_rounded,
-                      color: cs.onSurface.withValues(alpha: 0.75),
-                    ),
-                    onPressed: () async {
-                      if (!await requirePremium(context)) return;
-                      if (!context.mounted) return;
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              LandscapeTimerScreen(variant: widget.currentVariant),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ],
-
-          // Social actions (index 2)
-          if (_currentIndex == 2)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark ? cs.surfaceContainerHigh : Colors.white,
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.white.withValues(alpha: 0.95),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.25 : 0.05,
-                      ),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                    if (!isDark)
-                      BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        blurRadius: 2,
-                        offset: const Offset(0, -1),
-                      ),
-                  ],
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 19,
-                  tooltip: l10n.roomFabLabel,
-                  icon: Icon(
-                    Icons.group_add_rounded,
-                    color: cs.onSurface.withValues(alpha: 0.75),
-                  ),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    SocialHubScreen.showFabOptions(context);
-                  },
-                ),
-              ),
-            ),
-
-          // Finance actions (index 3)
-          if (_currentIndex == 3) ...[
-            if (!(_financeKey.currentState?.isViewingCurrentMonth ?? true))
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark ? cs.surfaceContainerHigh : Colors.white,
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white.withValues(alpha: 0.95),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.25 : 0.05,
-                        ),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                      if (!isDark)
-                        BoxShadow(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          blurRadius: 2,
-                          offset: const Offset(0, -1),
-                        ),
-                    ],
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    iconSize: 19,
-                    tooltip: l10n.localeName.startsWith('tr')
-                        ? 'Bu Aya Dön'
-                        : l10n.thisMonth,
-                    icon: const Icon(Icons.today_rounded),
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      _financeKey.currentState?.selectCurrentMonth();
-                    },
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isDark ? cs.surfaceContainerHigh : Colors.white,
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : Colors.white.withValues(alpha: 0.95),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.25 : 0.05,
-                      ),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                    if (!isDark)
-                      BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        blurRadius: 2,
-                        offset: const Offset(0, -1),
-                      ),
-                  ],
-                ),
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 19,
-                  tooltip: l10n.localeName.startsWith('tr')
-                      ? 'Finansal Analiz'
-                      : 'Analytics',
-                  icon: const Icon(Icons.insights_rounded),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    _financeKey.currentState?.openAnalysisScreen();
-                  },
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+      // Every page brings its own title, so that its scene can reach the top.
+      extendBody: true,
       body: _buildBody(),
       bottomNavigationBar: CottonBottomBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: _onNavTap,
-        variant: widget.currentVariant,
         onActionPressed: () =>
             showQuickCreateSheet(context, variant: widget.currentVariant),
         destinations: [

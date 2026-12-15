@@ -14,8 +14,8 @@ import 'widgets/room_game_ui.dart';
 import 'widgets/room_today.dart';
 import 'widgets/room_world.dart';
 
-void _createRoom(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const CreateRoomDialog());
+void _createRoom(BuildContext context) => showDialog<void>(
+    context: context, builder: (_) => const CreateRoomDialog());
 
 void _joinRoom(BuildContext context) =>
     showDialog<void>(context: context, builder: (_) => const JoinRoomDialog());
@@ -66,7 +66,8 @@ class SocialHubScreen extends StatelessWidget {
           ? RoomMessage(
               title: l10n.socialFeaturesTitle,
               message: l10n.socialFeaturesGuestMessage,
-              world: RoomWorld.heath,
+              // The world closest to the place of the theme.
+              world: RoomWorld.at(context),
               actions: [
                 GameButton(
                   label: l10n.signInWithGoogle,

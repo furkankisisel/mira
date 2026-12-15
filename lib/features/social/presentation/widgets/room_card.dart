@@ -48,7 +48,7 @@ class RoomCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
-    final world = RoomWorld.of(room);
+    final world = RoomWorld.at(context);
     return Semantics(
       button: true,
       child: GestureDetector(

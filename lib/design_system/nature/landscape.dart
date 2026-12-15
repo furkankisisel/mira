@@ -2,17 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../features/rhythm/presentation/widgets/sky_painter.dart';
-import 'nature.dart';
+import 'biome.dart';
 
 /// A landscape at a certain [hour]: sky, sun or moon, hills and a tree.
 ///
-/// The [sun] runs from 0 on the left to 1 on the right, and the tree is a
-/// seedling at a [grown] of 0 and has a full crown at 1.
+/// It stands in the place of the theme whose colour is [seed]. The [sun] runs from 0 on the left to 1 on the right, and the tree is a
+/// seedling at a [grown] of 0 and has a full crown at 1. [more] trees stand
+/// behind it.
 void paintLandscape(
   Canvas canvas,
   Rect box, {
   required double hour,
+  required Color seed,
   required double sun,
   required double grown,
   required double wind,
@@ -20,8 +21,9 @@ void paintLandscape(
   double treeSize = 1,
   double horizonAt = .76,
   double arch = 1,
+  List<(double at, double grown, double size)> more = const [],
 }) {
-  final tone = SkyTone.at(hour);
+  final tone = Biome.of(seed).tone(hour);
   final t = wind * 2 * math.pi;
   final h = hour % 24;
   final night = h >= 20 || h < 6;
@@ -75,10 +77,7 @@ void paintLandscape(
           Paint()..color = const Color(0x44FFF0C4))
       ..drawCircle(body, 12 * unit, Paint()..color = const Color(0xFFF5CB73));
     final cloud = Paint()..color = Colors.white.withValues(alpha: .5);
-    for (final (x, y, s, way) in const [
-      (.42, .08, .75, 1),
-      (.66, .1, .55, -1)
-    ]) {
+    for (final (x, y, s, way) in const [(.42, .08, .75, 1)]) {
       canvas
         ..save()
         ..translate(box.left + box.width * x + math.sin(t) * 7 * way * unit,
@@ -96,59 +95,37 @@ void paintLandscape(
     }
   }
 
-  double hill(double u, double top, double height, double phase) =>
-      top +
-      math.sin(u * 4.4 + phase) * height * .6 +
-      math.sin(u * 9 + phase * 2) * height * .22;
-  void range(double top, double height, double phase, Color color) {
+  final biome = Biome.of(seed);
+  void range(double top, double height, double phase, Color color,
+      double Function(double, double, double, double) line) {
     final path = Path()..moveTo(box.left, box.bottom);
-    for (var i = 0; i <= 48; i++) {
+    for (var i = 0; i <= 64; i++) {
       path.lineTo(
-          box.left + box.width * i / 48, hill(i / 48, top, height, phase));
+          box.left + box.width * i / 64, line(i / 64, top, height, phase));
     }
     canvas.drawPath(
         path..lineTo(box.right, box.bottom), Paint()..color = color);
   }
 
-  range(horizon - 6 * unit, 13 * unit, .9, tone.hillBack);
+  final far = horizon - 6 * unit;
+  range(far, 13 * unit, .9, tone.hillBack, biome.farLine);
+  biome.paintFarDetails(
+      canvas, box, far, 13 * unit, .9, tone, hour, wind, unit);
   final near = horizon + 11 * unit;
-  range(near, 8 * unit, 2.6, tone.hillFront);
+  range(near, 8 * unit, 2.6, tone.hillFront, biome.nearLine);
+  biome.paintNearDetails(
+      canvas, box, near, 8 * unit, 2.6, tone, hour, wind, unit);
 
-  // The tree starts as a seedling and ends with a full crown.
-  final foot = Offset(box.left + box.width * treeAt,
-      hill(treeAt, near, 8 * unit, 2.6) + 4 * unit);
-  final size = Curves.easeOut.transform(grown.clamp(0.0, 1.0));
-  final sway = math.sin(t * 2) * .035;
-  final leaf = Color.lerp(tone.hillFront,
-      tone.isDark ? const Color(0xFF8FAE86) : const Color(0xFF466A45), .72)!;
-  final height = (9 + 27 * size) * unit * treeSize;
-  canvas
-    ..save()
-    ..translate(foot.dx, foot.dy)
-    ..rotate(sway);
-  if (size < .22) {
-    drawSprout(canvas, Offset.zero, 1, height * 1.1, leaf, leaf);
-  } else {
-    canvas.drawLine(
-        Offset.zero,
-        Offset(0, -height * .7),
-        Paint()
-          ..color = Color.lerp(tone.hillFront, const Color(0xFF5B4636), .75)!
-          ..strokeWidth = (1.8 + 2.2 * size) * unit * treeSize
-          ..strokeCap = StrokeCap.round);
-    final crown = height * .36;
-    final paint = Paint()..color = leaf;
-    canvas
-      ..drawCircle(Offset(-crown * .72, -height * .72), crown * .8, paint)
-      ..drawCircle(Offset(crown * .74, -height * .74), crown * .76, paint)
-      ..drawCircle(Offset(0, -height), crown, paint);
-    if (size > .8) {
-      final fruit = Paint()..color = const Color(0xFFE0896A);
-      for (final (x, y) in const [(-.75, -.68), (.1, -1.05), (.72, -.8)]) {
-        canvas.drawCircle(Offset(crown * x, height * y),
-            2.6 * unit * treeSize * ((size - .8) / .2), fruit);
-      }
-    }
+  // The plant of the place starts small and ends full grown.
+  void tree(double at, double grown, double scale) {
+    final foot = Offset(box.left + box.width * at,
+        biome.nearLine(at, near, 8 * unit, 2.6) + 4 * unit);
+    final sway = math.sin(t * 2 + (at - treeAt) * 9) * .035;
+    biome.paintPlant(canvas, foot, grown, 36 * unit * scale, tone, hour, sway);
   }
-  canvas.restore();
+
+  for (final (at, grown, size) in more) {
+    tree(at, grown, size);
+  }
+  tree(treeAt, grown, treeSize);
 }

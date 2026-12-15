@@ -86,7 +86,7 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
     final cs = theme.colorScheme;
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final l10n = AppLocalizations.of(context);
-    final world = RoomWorld.forEmoji(_selectedEmoji);
+    final world = RoomWorld.at(context);
 
     return Dialog(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -98,7 +98,7 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The symbol decides where the room climbs.
+            // The mountain of the theme's place.
             SizedBox(
               height: 150,
               child: AnimatedSwitcher(
@@ -132,9 +132,7 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    isTr
-                        ? 'Simgen rotanı belirler: ${world.title(isTr)}'
-                        : 'Your symbol sets the route: ${world.title(isTr)}',
+                    isTr ? 'Simgen' : 'Your symbol',
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: cs.onSurfaceVariant),
                   ),

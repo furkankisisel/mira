@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'place_marks.dart';
+import 'biome.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/onboarding/presentation/onboarding_landscape.dart';
@@ -27,10 +29,14 @@ class LakeScene extends StatelessWidget {
   /// What stands in the sky.
   final Widget? child;
 
+  static Color skyOf(NaturePalette p) => Biome.of(p.seed).skyOf(Color.lerp(
+      SideColors.of(p, p.water).field, p.background, p.dark ? .25 : .35)!);
+
   @override
   Widget build(BuildContext context) {
     final p = NaturePalette(context);
     final colors = SideColors.of(p, p.water);
+    final place = Biome.of(p.seed);
     return RepaintBoundary(
       child: NatureClock(
         builder: (context, time) => TweenAnimationBuilder<double>(
@@ -42,12 +48,17 @@ class LakeScene extends StatelessWidget {
               level: filled,
               time: time,
               sun: sun,
-              sky: Color.lerp(colors.field, p.background, p.dark ? .25 : .35)!,
-              farHill: Color.lerp(colors.hill, p.leaf, .45)!,
+              sky: skyOf(p),
+              farHill: place.farOf(Color.lerp(colors.hill, p.leaf, .45)!),
               shore: Color.lerp(p.sun, p.background, p.dark ? .62 : .45)!,
-              water: p.dark ? Color.lerp(p.water, p.background, .35)! : p.water,
+              // It stays water in every place.
+              water: p.dark
+                  ? Color.lerp(place.water, p.background, .35)!
+                  : place.water,
               sunColor: p.sun,
-              leaf: p.dark ? Color.lerp(p.leaf, p.background, .25)! : p.leaf,
+              leaf: p.dark
+                  ? Color.lerp(place.plant, p.background, .25)!
+                  : place.plant,
             ),
             child: child,
           ),
@@ -93,9 +104,9 @@ class _LakePainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, Paint()..color = sky);
 
     if (sun case final s?) {
-      // Right of the text, so that nothing is written over it.
-      final at = Offset(size.width * (.56 + .36 * s),
-          bank - 12 - math.sin(s * math.pi) * math.max(0, bank - 84));
+      // Low over the hills, so that nothing is written over it.
+      final at = Offset(
+          size.width * (.1 + .8 * s), bank - 8 - math.sin(s * math.pi) * 24);
       final breath = math.sin(t * 2) * 1.5;
       canvas.drawCircle(
           at, 25 + breath, Paint()..color = sunColor.withValues(alpha: .18));
@@ -254,7 +265,10 @@ class LeafWreath extends StatelessWidget {
                   colors: [for (final i in owner) parts[i].color],
                   grown: grown,
                   time: time,
-                  stem: p.leaf.withValues(alpha: p.dark ? .5 : .45),
+                  place: Biome.of(p.seed),
+                  stem: Biome.of(p.seed)
+                      .trackOn(p.dark)
+                      .withValues(alpha: p.dark ? .5 : .45),
                 ),
                 child: child,
               ),
@@ -275,7 +289,9 @@ class _WreathPainter extends CustomPainter {
     required this.grown,
     required this.time,
     required this.stem,
+    required this.place,
   }) : super(repaint: time);
+  final Biome place;
   final List<Color> colors;
   final double grown;
   final Animation<double> time;
@@ -285,31 +301,77 @@ class _WreathPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centre = size.center(Offset.zero);
     final radius = size.width * .375;
-    canvas.drawArc(
-        Rect.fromCircle(center: centre, radius: radius),
-        -math.pi / 2,
-        2 * math.pi * grown,
-        false,
-        Paint()
-          ..color = stem
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4);
+    final ring = Paint()
+      ..color = stem
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4;
+    if (place == Biome.ocean) {
+      // The sea runs round in waves.
+      final wave = Path();
+      final steps = (120 * grown).ceil();
+      for (var k = 0; k <= steps; k++) {
+        final a = -math.pi / 2 + 2 * math.pi * grown * k / math.max(1, steps);
+        final r = radius +
+            math.sin(a * 14 + time.value * 2 * math.pi * 2) * size.width * .008;
+        final p = centre + Offset.fromDirection(a, r);
+        k == 0 ? wave.moveTo(p.dx, p.dy) : wave.lineTo(p.dx, p.dy);
+      }
+      canvas.drawPath(wave, ring);
+    } else {
+      canvas.drawArc(Rect.fromCircle(center: centre, radius: radius),
+          -math.pi / 2, 2 * math.pi * grown, false, ring);
+    }
     final n = colors.length;
+    final length = size.width * .125;
+    final width = size.width * .062;
     for (var i = 0; i < n; i++) {
       final open = Curves.easeOutBack
           .transform(((grown * 1.35 - i / n) / .35).clamp(0.0, 1.0));
       final at = -math.pi / 2 + (i + .5) / n * 2 * math.pi;
       final wind = math.sin(time.value * 4 * math.pi + i * .6) * .07;
-      // Leaves point along the stem, in turn outwards and inwards.
-      final side = i.isEven ? -.62 : .62;
-      drawLeaf(
-        canvas,
-        centre + Offset.fromDirection(at - .05, radius),
-        at + math.pi / 2 + side + wind,
-        size.width * .125 * open,
-        colors[i],
-        width: size.width * .062 * open,
-      );
+      switch (place) {
+        case Biome.meadow:
+        case Biome.autumn:
+          // Leaves point along the stem, in turn outwards and inwards. In
+          // autumn they tremble in the wind.
+          final side = i.isEven ? -.62 : .62;
+          paintPlaceToken(
+              canvas,
+              place,
+              centre + Offset.fromDirection(at - .05, radius),
+              at + math.pi / 2 + side + wind * (place == Biome.autumn ? 3 : 1),
+              length * open,
+              width * open,
+              colors[i],
+              time.value);
+        case Biome.ocean:
+          // Fish swim round the ring, one behind the other, alternately
+          // just inside and just outside it.
+          final room = 2 * math.pi * radius / n * .8;
+          final fish = math.min(length, room);
+          paintPlaceToken(
+              canvas,
+              place,
+              centre +
+                  Offset.fromDirection(at - fish / radius * .5,
+                      radius + (i.isEven ? 1 : -1) * fish * .18),
+              at + math.pi / 2 + wind,
+              fish * open,
+              fish * .42 * open,
+              colors[i],
+              time.value);
+        default:
+          // Pines, pads, shells, petals and stones stand out from the ring.
+          paintPlaceToken(
+              canvas,
+              place,
+              centre + Offset.fromDirection(at, radius - length * .45 * open),
+              at + wind * .5,
+              length * open,
+              width * open,
+              colors[i],
+              time.value);
+      }
     }
   }
 
@@ -317,6 +379,7 @@ class _WreathPainter extends CustomPainter {
   bool shouldRepaint(_WreathPainter old) =>
       old.grown != grown ||
       old.stem != stem ||
+      old.place != place ||
       !identical(old.colors, colors) && '${old.colors}' != '$colors';
 }
 
@@ -331,8 +394,12 @@ class MeadowChart extends StatefulWidget {
     required this.ticks,
     required this.hint,
     this.height = 190,
+    this.until,
   });
   final List<double> values;
+
+  /// The last column that has happened; the ones after it are still to come.
+  final int? until;
 
   /// The full name of a column, such as "12 March".
   final String Function(int index) titleOf;
@@ -421,10 +488,13 @@ class _MeadowChartState extends State<MeadowChart> {
                     values: widget.values,
                     grown: grown,
                     picked: picked,
+                    until: widget.until,
+                    veil: p.background,
+                    place: Biome.of(p.seed),
+                    dark: p.dark,
                     gain: p.leaf,
                     loss: p.clay,
-                    soil: Color.lerp(p.card, p.clay, p.dark ? .12 : .1)!,
-                    line: Color.lerp(p.card, p.ink, .22)!,
+                    line: Color.lerp(p.card, p.ink, .3)!,
                   ),
                 ),
               ),
@@ -469,108 +539,174 @@ class _MeadowChartState extends State<MeadowChart> {
   }
 }
 
+/// The month as a piece of land in the theme's place. The running balance
+/// is the height of the land: what is kept rises into hills, where more went
+/// out than came in the land sinks below the water line and a lake forms.
 class _MeadowPainter extends CustomPainter {
   _MeadowPainter({
     required this.values,
     required this.grown,
     required this.picked,
+    required this.until,
+    required this.veil,
+    required this.place,
+    required this.dark,
     required this.gain,
     required this.loss,
-    required this.soil,
     required this.line,
   });
   final List<double> values;
   final double grown;
   final int? picked;
+  final int? until;
+  final Color veil;
+  final Biome place;
+  final bool dark;
   final Color gain;
   final Color loss;
-  final Color soil;
   final Color line;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final up = values.fold<double>(0, math.max);
-    final down = -values.fold<double>(0, math.min);
-    // The ground lies where both sides fit at the same scale.
-    final share = up + down == 0 ? .6 : (up / (up + down)).clamp(.2, .8);
-    final ground = size.height * share;
-    final scale = math.min(up == 0 ? double.infinity : (ground - 12) / up,
-        down == 0 ? double.infinity : (size.height - ground - 12) / down);
-
-    canvas.drawRRect(
-        RRect.fromRectAndCorners(
-            Rect.fromLTRB(0, ground, size.width, size.height),
-            bottomLeft: const Radius.circular(14),
-            bottomRight: const Radius.circular(14)),
-        Paint()..color = soil);
-
-    final slot = size.width / values.length;
-    if (picked case final i?) {
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(slot * i, 0, slot, size.height),
-              Radius.circular(math.min(8, slot / 2))),
-          Paint()..color = line.withValues(alpha: .28));
-    }
-    canvas.drawLine(
-        Offset(0, ground),
-        Offset(size.width, ground),
+    final box =
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16));
+    canvas
+      ..save()
+      ..clipRRect(box);
+    final tone = place.tone(dark ? 21 : 13);
+    canvas.drawRect(
+        Offset.zero & size,
         Paint()
-          ..color = line
-          ..strokeWidth = 1.6
-          ..strokeCap = StrokeCap.round);
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              tone.top.withValues(alpha: .55),
+              tone.bottom.withValues(alpha: .35),
+            ],
+          ).createShader(Offset.zero & size));
 
-    final wide = math.min(5.0, slot * .4);
-    final head = math.min(15.0, slot * 1.05);
-    for (var i = 0; i < values.length; i++) {
-      final v = values[i];
-      final x = slot * (i + .5);
-      if (v == 0) {
-        canvas.drawCircle(Offset(x, ground), 1.8, Paint()..color = line);
-        continue;
-      }
-      final open = Curves.easeOutCubic
-          .transform(((grown * 1.5 - i / values.length * .5)).clamp(0.0, 1.0));
-      final length = math.max(5.0, v.abs() * scale) * open;
-      final color = (v > 0 ? gain : loss)
-          .withValues(alpha: picked == null || picked == i ? 1 : .5);
-      final stroke = Paint()
-        ..color = color
-        ..strokeWidth = wide
-        ..strokeCap = StrokeCap.round;
-      if (v > 0) {
-        final tip = Offset(x, ground - length);
-        canvas.drawLine(Offset(x, ground), tip, stroke);
-        if (length > 12) {
-          final low = Offset(x, ground - length * .55);
-          drawLeaf(canvas, low, -.7, head * open, color, width: head * .5);
-          drawLeaf(canvas, low, math.pi + .7, head * open, color,
-              width: head * .5);
-        }
-        drawLeaf(canvas, tip + Offset(0, wide), -math.pi / 2, wide * 2.6, color,
-            width: wide * 2);
-      } else {
-        // A root is thick at the ground and thin at its end.
-        final path = Path()
-          ..moveTo(x - wide * .8, ground)
-          ..quadraticBezierTo(
-              x - wide * .7, ground + length * .6, x, ground + length)
-          ..quadraticBezierTo(
-              x + wide * .7, ground + length * .6, x + wide * .8, ground)
-          ..close();
-        canvas.drawPath(path, Paint()..color = color);
-        if (length > 22) {
-          final side = Paint()
-            ..color = color
-            ..strokeWidth = math.max(1.1, wide * .34)
-            ..strokeCap = StrokeCap.round;
-          for (final (at, dir) in const [(.3, 1.0), (.5, -1.0)]) {
-            final from = Offset(x, ground + length * at);
-            canvas.drawLine(
-                from, from + Offset(dir * slot * .42, slot * .36), side);
+    var sum = 0.0;
+    final level = [for (final v in values) sum += v];
+    final up = level.fold<double>(0, math.max);
+    final down = -level.fold<double>(0, math.min);
+    final share = up + down == 0 ? .62 : (up / (up + down)).clamp(.3, .75);
+    final water = size.height * share;
+    final room = math.max(up, down);
+    final scale = room == 0
+        ? 0.0
+        : math.min(up == 0 ? double.infinity : (water - 26) / up,
+            down == 0 ? double.infinity : (size.height - water - 14) / down);
+    final slot = size.width / values.length;
+    final rise = Curves.easeOutCubic.transform(grown);
+    // The land is drawn a little softened, so that a big day is a slope and
+    // not a wall.
+    final soft = [
+      for (var i = 0; i < level.length; i++)
+        () {
+          var total = 0.0, weight = 0.0;
+          for (var k = -2; k <= 2; k++) {
+            final j = (i + k).clamp(0, level.length - 1);
+            final w = 3.0 - k.abs();
+            total += level[j] * w;
+            weight += w;
           }
-        }
+          return total / weight;
+        }()
+    ];
+    Offset at(int i) => Offset(slot * (i + .5), water - soft[i] * scale * rise);
+
+    // A low far range gives the land its place.
+    final far = Path()..moveTo(0, size.height);
+    for (var k = 0; k <= 40; k++) {
+      final u = k / 40;
+      far.lineTo(size.width * u, place.farLine(u, water - 18, 10, .6));
+    }
+    canvas.drawPath(far..lineTo(size.width, size.height),
+        Paint()..color = tone.hillBack.withValues(alpha: .55));
+
+    // The water line, and the lake below it.
+    canvas.drawRect(Rect.fromLTRB(0, water, size.width, size.height),
+        Paint()..color = place.water.withValues(alpha: dark ? .55 : .7));
+
+    // The land, smooth from day to day.
+    final points = [
+      Offset(0, at(0).dy),
+      for (var i = 0; i < values.length; i++) at(i),
+      Offset(size.width, at(values.length - 1).dy),
+    ];
+    final land = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(0, points.first.dy);
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1], b = points[i];
+      final mid = (a.dx + b.dx) / 2;
+      land.cubicTo(mid, a.dy, mid, b.dy, b.dx, b.dy);
+    }
+    land
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(land, Paint()..color = tone.hillFront);
+
+    // Small waves on the open water.
+    final wave = Paint()
+      ..color = Colors.white.withValues(alpha: .55)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 1.4;
+    for (var i = 0; i < values.length; i += 3) {
+      final p = at(i);
+      if (p.dy > water + 10) {
+        final y = water + (p.dy - water) * .45;
+        canvas.drawArc(
+            Rect.fromCenter(center: Offset(p.dx, y), width: 10, height: 5),
+            math.pi * 1.1,
+            math.pi * .8,
+            false,
+            wave);
       }
     }
+
+    // The plant of the place on the highest hill.
+    if (up > 0 && rise > .3) {
+      var top = 0;
+      for (var i = 1; i < level.length; i++) {
+        if (level[i] > level[top]) top = i;
+      }
+      place.paintPlant(canvas, at(top) + const Offset(0, 2), rise, 26, tone,
+          dark ? 21 : 13, 0);
+    }
+
+    // Days on which money moved.
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] == 0) continue;
+      final p = at(i);
+      canvas
+        ..drawCircle(p, picked == i ? 6 : 4, Paint()..color = Colors.white)
+        ..drawCircle(p, picked == i ? 4 : 2.6,
+            Paint()..color = values[i] > 0 ? gain : loss);
+    }
+
+    // What is still to come lies under a light mist.
+    if (until case final last? when last < values.length - 1) {
+      canvas.drawRect(
+          Rect.fromLTRB(slot * (last + 1), 0, size.width, size.height),
+          Paint()..color = veil.withValues(alpha: .6));
+    }
+
+    if (picked case final i?) {
+      final p = at(i);
+      canvas.drawLine(
+          Offset(p.dx, 0),
+          Offset(p.dx, size.height),
+          Paint()
+            ..color = line
+            ..strokeWidth = 1.2);
+      if (values[i] == 0) {
+        canvas.drawCircle(p, 3.5, Paint()..color = line);
+      }
+    }
+    canvas.restore();
   }
 
   @override
@@ -578,5 +714,7 @@ class _MeadowPainter extends CustomPainter {
       old.grown != grown ||
       old.picked != picked ||
       old.values != values ||
-      old.gain != gain;
+      old.until != until ||
+      old.place != place ||
+      old.dark != dark;
 }

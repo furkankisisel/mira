@@ -14,6 +14,7 @@ import '../../../core/language_manager.dart';
 import '../../profile/profile_repository.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_types.dart';
+import '../../knitting/knitting_repository.dart';
 import '../../notifications/services/notification_service.dart';
 
 /// Business-logic service for social rooms with real-time reactive sync.
@@ -720,6 +721,13 @@ class RoomService extends ChangeNotifier {
     );
 
     if (isToday) {
+      final wasCompleted = prev?.isCompletedToday ?? false;
+      if (newCompleted != wasCompleted) {
+        final knitting = KnittingRepository.instance;
+        unawaited(newCompleted
+            ? knitting.habitDone(progressKey, now)
+            : knitting.habitUndone(progressKey, now));
+      }
       // 1. Optimistically update local memory immediately (0 ms UI response)
       _memberProgressMap[progressKey] = progress;
       final currentList =

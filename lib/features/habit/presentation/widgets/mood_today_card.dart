@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:mira/l10n/app_localizations.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../mood/data/detailed_mood_repository.dart';
 import '../../../mood/data/mood_models.dart';
-import '../../../mood/presentation/mood_face.dart';
+import '../../../mood/presentation/mood_tone.dart';
+import '../../../mood/presentation/mood_weather.dart';
+import 'today_widgets.dart';
 
 /// One tap records how today feels; the last seven days sit underneath.
 class MoodTodayCard extends StatefulWidget {
@@ -14,7 +14,18 @@ class MoodTodayCard extends StatefulWidget {
     super.key,
     required this.onOpenDetails,
     required this.onOpenAnalysis,
+    this.weather,
+    this.inset = EdgeInsets.zero,
   });
+
+  /// The weather of a day that has no mood yet.
+  static const calm = 3.0;
+
+  /// Is told the weather of today's mood.
+  final ValueNotifier<double>? weather;
+
+  /// What the page needs of the scene for itself.
+  final EdgeInsets inset;
 
   /// Opens the full mood screen, where a note and emotions can be added.
   final VoidCallback onOpenDetails;
@@ -32,6 +43,14 @@ class _MoodTodayCardState extends State<MoodTodayCard> {
 
   DateTime get _today => DateUtils.dateOnly(DateTime.now());
   MoodEntry? get _entry => _byDay[_today];
+
+  /// Where the finger is while the strip is moved.
+  double? _live;
+  double? get _tone => _live ?? _entry?.value;
+  double get _level => switch (_tone) {
+        final tone? => MoodTone.weather(tone),
+        null => MoodTodayCard.calm,
+      };
 
   @override
   void initState() {
@@ -55,25 +74,34 @@ class _MoodTodayCardState extends State<MoodTodayCard> {
         for (final e in entries.reversed) DateUtils.dateOnly(e.timestamp): e,
       };
     });
+    widget.weather?.value = _level;
   }
 
-  Future<void> _pick(MoodLevel mood) async {
+  void _slide(double tone) {
+    setState(() => _live = tone);
+    widget.weather?.value = _level;
+  }
+
+  Future<void> _pick(double tone) async {
     final old = _entry;
-    if (old?.mood == mood) {
-      widget.onOpenAnalysis();
+    _live = null;
+    if (old != null && (old.value - tone).abs() < .005) {
+      setState(() {});
       return;
     }
-    HapticFeedback.selectionClick();
+    final mood = MoodTone.level(tone);
     final entry = MoodEntry(
       id: old?.id ?? const Uuid().v4(),
       timestamp: DateTime.now(),
       mood: mood,
+      tone: tone,
       // Emotions belong to the mood they were chosen for; the note stays.
-      subEmotions: const [],
+      subEmotions: old?.mood == mood ? old!.subEmotions : const [],
       reason: old?.reason ?? ReasonCategory.other,
       journalText: old?.journalText ?? '',
     );
     setState(() => _byDay = {..._byDay, _today: entry});
+    widget.weather?.value = _level;
     await _repo.saveForDay(entry);
   }
 
@@ -81,11 +109,9 @@ class _MoodTodayCardState extends State<MoodTodayCard> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final isTr = l10n.localeName.startsWith('tr');
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final today = _today;
-    final picked = _entry?.mood;
-    final still = MediaQuery.disableAnimationsOf(context);
+    final tone = _tone;
+    final picked = tone == null ? null : MoodTone.level(tone);
 
     String name(MoodLevel m) => switch (m) {
           MoodLevel.terrible => l10n.moodTerrible,
@@ -95,139 +121,77 @@ class _MoodTodayCardState extends State<MoodTodayCard> {
           MoodLevel.excellent => l10n.moodExcellent,
         };
 
-    return Material(
-      color: cs.surface,
-      child: InkWell(
-        onTap: widget.onOpenAnalysis,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onOpenAnalysis,
+      child: MoodWeatherScene(
+        level: _level,
+        ground: widget.inset.bottom + 64,
+        shore: false,
+        clear: widget.inset.top,
+        builder: (context, weather) => Padding(
+          padding: widget.inset + const EdgeInsets.fromLTRB(24, 8, 14, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Flexible(
-                    child: Text(
-                      picked == null
-                          ? (isTr ? 'Bugün nasılsın?' : 'How are you today?')
-                          : '${isTr ? 'Bugün' : 'Today'}: ${name(picked)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.3,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 24,
-                    color: cs.onSurfaceVariant,
-                    semanticLabel: l10n.moodAnalytics,
-                  ),
-                ],
-              ),
-              Expanded(
-                child: Row(
-                  children: [
-                    for (final mood in MoodLevel.values)
-                      Expanded(
-                        child: Semantics(
-                          button: true,
-                          selected: mood == picked,
-                          label: name(mood),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _pick(mood),
-                            child: Center(
-                              child: AnimatedScale(
-                                scale: picked == null
-                                    ? 1
-                                    : mood == picked
-                                        ? 1.14
-                                        : .8,
-                                duration:
-                                    Duration(milliseconds: still ? 0 : 320),
-                                curve: Curves.easeOutBack,
-                                child: AnimatedOpacity(
-                                  opacity: picked == null || mood == picked
-                                      ? 1
-                                      : .45,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: MoodFace(mood, size: 46),
-                                ),
-                              ),
-                            ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            picked == null
+                                ? (isTr
+                                    ? 'Bugün nasılsın?'
+                                    : 'How are you today?')
+                                : '${isTr ? 'Bugün' : 'Today'}: ${name(picked)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: sceneTitle(weather.ink),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              Row(
-                children: [
-                  for (var i = 6; i >= 0; i--)
-                    _Day(
-                      date: DateTime(today.year, today.month, today.day - i),
-                      mood: _byDay[
-                              DateTime(today.year, today.month, today.day - i)]
-                          ?.mood,
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 24,
+                          color: weather.ink.withValues(alpha: .7),
+                          semanticLabel: l10n.moodAnalytics,
+                        ),
+                      ],
                     ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: widget.onOpenDetails,
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      textStyle: theme.textTheme.labelLarge
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    child: Text(_entry?.journalText.isNotEmpty ?? false
-                        ? (isTr ? 'Notu aç' : 'Open note')
-                        : (isTr ? 'Not ekle' : 'Add note')),
                   ),
+                  if (picked != null)
+                    TextButton(
+                      onPressed: widget.onOpenDetails,
+                      style: TextButton.styleFrom(
+                        foregroundColor: weather.ink,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: Text(
+                        _entry?.journalText.isNotEmpty ?? false
+                            ? (isTr ? 'Notu aç' : 'Open note')
+                            : (isTr ? 'Not ekle' : 'Add note'),
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                    ),
                 ],
+              ),
+              const Spacer(),
+              Padding(
+                padding: const EdgeInsets.only(right: 10, bottom: 6),
+                child: MoodToneBar(
+                  value: tone,
+                  ink: weather.ink,
+                  semanticLabel: isTr ? 'Bugünkü ruh halin' : 'Today\'s mood',
+                  valueLabel: (tone) => name(MoodTone.level(tone)),
+                  onChanged: _slide,
+                  onChangeEnd: _pick,
+                ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Day extends StatelessWidget {
-  const _Day({required this.date, required this.mood});
-  final DateTime date;
-  final MoodLevel? mood;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final locale = Localizations.localeOf(context).toString();
-    return Padding(
-      padding: const EdgeInsets.only(right: 9),
-      child: Column(
-        children: [
-          Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: mood?.faceColor ?? cs.surfaceContainerHighest,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            DateFormat.E(locale).format(date).characters.first,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontSize: 10.5,
-              height: 1.1,
-              color: cs.onSurfaceVariant,
-            ),
-          ),
-        ],
       ),
     );
   }

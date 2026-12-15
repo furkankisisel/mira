@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -113,7 +115,8 @@ Future<void> showQuickCreateSheet(
         final description = (result['description'] as String?)?.trim() ?? '';
         if (title.isEmpty) return;
 
-        final now = DateTime.now();
+        final now = DateTime.now()
+            .add(Duration(days: (result['dayOffset'] as int?) ?? 0));
         final dayKey =
             '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
         final task = DailyTask(
@@ -167,8 +170,7 @@ Future<void> showQuickCreateSheet(
       if (!context.mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) =>
-              VisionWizardScreen(repo: VisionRepository.instance),
+          builder: (_) => VisionWizardScreen(repo: VisionRepository.instance),
         ),
       );
       break;
@@ -326,31 +328,30 @@ class _QuickCreateSheetState extends State<QuickCreateSheet> {
             ],
           ),
           const SizedBox(height: 12),
-          _Rows(children: [
-            _Row(
-              icon: Icons.format_list_bulleted_rounded,
-              title: isTr ? 'Liste' : 'List',
-              subtitle: isTr
-                  ? 'İlgili işleri bir arada tut'
-                  : 'Keep related items together',
-              onTap: () => _pick(QuickCreateAction.newList),
-            ),
-            _Row(
-              icon: Icons.account_balance_wallet_outlined,
-              title: isTr ? 'Gelir veya gider' : 'Income or expense',
-              subtitle: isTr ? 'Bütçene kaydet' : 'Add it to your budget',
-              onTap: () => _pick(QuickCreateAction.finance),
-            ),
-            _Row(
-              icon: Icons.landscape_outlined,
-              title: isTr ? 'Vizyon' : 'Vision',
-              subtitle: isTr
-                  ? 'Büyük hedefini bir görselle sabitle'
-                  : 'Pin a big goal with a picture',
-              plus: true,
-              onTap: () => _pick(QuickCreateAction.vision),
-            ),
-          ]),
+          Row(
+            children: [
+              Expanded(
+                child: _BigTile(
+                  title: isTr ? 'Gelir, gider' : 'Money',
+                  subtitle: isTr ? 'Bütçene kaydet' : 'Into your budget',
+                  picture: const _JarPainter(),
+                  color: const Color(0xFFDCE6EC),
+                  onTap: () => _pick(QuickCreateAction.finance),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _BigTile(
+                  title: isTr ? 'Vizyon' : 'Vision',
+                  subtitle: isTr ? 'Büyük bir hayal' : 'A big dream',
+                  picture: const _DreamPainter(),
+                  color: const Color(0xFF34405E),
+                  plus: true,
+                  onTap: () => _pick(QuickCreateAction.vision),
+                ),
+              ),
+            ],
+          ),
         ],
       );
 
@@ -394,12 +395,16 @@ class _BigTile extends StatelessWidget {
     required this.picture,
     required this.color,
     required this.onTap,
+    this.plus = false,
   });
   final String title;
   final String subtitle;
   final CustomPainter picture;
   final Color color;
   final VoidCallback onTap;
+
+  /// Part of Mira Plus; only said to those who do not have it.
+  final bool plus;
 
   @override
   Widget build(BuildContext context) {
@@ -429,7 +434,32 @@ class _BigTile extends StatelessWidget {
                 color: isDark
                     ? Color.lerp(color, const Color(0xFF1B201C), .72)
                     : color,
-                child: ClipRect(child: CustomPaint(painter: picture)),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRect(child: CustomPaint(painter: picture)),
+                    if (plus && !PremiumManager.instance.isPremium)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .85),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'Plus',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF34405E)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
@@ -447,8 +477,8 @@ class _BigTile extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 13, color: cs.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(fontSize: 13, color: cs.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -627,10 +657,10 @@ class _NotePainter extends CustomPainter {
     canvas.rotate(-.06);
     RRect box(double l, double t, double r, double b, double radius) =>
         RRect.fromLTRBR(l, t, r, b, Radius.circular(radius));
-    canvas.drawRRect(box(-31, -80, 37, 20, 8),
-        Paint()..color = const Color(0xFFD9B978));
-    canvas.drawRRect(box(-35, -84, 33, 20, 8),
-        Paint()..color = const Color(0xFFFFFCF5));
+    canvas.drawRRect(
+        box(-31, -80, 37, 20, 8), Paint()..color = const Color(0xFFD9B978));
+    canvas.drawRRect(
+        box(-35, -84, 33, 20, 8), Paint()..color = const Color(0xFFFFFCF5));
     final line = Paint()..color = const Color(0xFFD8CDB8);
     final tick = Paint()
       ..color = Colors.white
@@ -676,4 +706,115 @@ class _NotePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_NotePainter old) => false;
+}
+
+/// A glass jar with coins in it and one more falling in.
+class _JarPainter extends CustomPainter {
+  const _JarPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.height / 104;
+    canvas
+      ..translate(size.width / 2, size.height)
+      ..scale(s);
+    const gold = Color(0xFFE2B455);
+    const goldDark = Color(0xFFC9963A);
+    // Coins at the bottom of the jar.
+    for (final (x, y) in const [
+      (-14.0, -12.0), (0.0, -12.0), (14.0, -12.0), //
+      (-7.0, -20.0), (7.0, -20.0), (0.0, -28.0),
+    ]) {
+      canvas
+        ..drawOval(Rect.fromCenter(center: Offset(x, y), width: 16, height: 7),
+            Paint()..color = goldDark)
+        ..drawOval(
+            Rect.fromCenter(center: Offset(x, y - 2), width: 16, height: 7),
+            Paint()..color = gold);
+    }
+    // The glass.
+    final jar = RRect.fromLTRBR(-26, -62, 26, -4, const Radius.circular(12));
+    canvas
+      ..drawRRect(jar, Paint()..color = Colors.white.withValues(alpha: .35))
+      ..drawRRect(
+          jar,
+          Paint()
+            ..color = const Color(0xFF7FA6B8)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4)
+      ..drawRRect(RRect.fromLTRBR(-20, -70, 20, -62, const Radius.circular(3)),
+          Paint()..color = const Color(0xFF8A6A52))
+      ..drawLine(
+          const Offset(-18, -52),
+          const Offset(-18, -22),
+          Paint()
+            ..color = Colors.white.withValues(alpha: .8)
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round);
+    // A coin on its way in.
+    canvas
+      ..drawCircle(const Offset(6, -86), 8, Paint()..color = goldDark)
+      ..drawCircle(const Offset(5, -87), 7, Paint()..color = gold)
+      ..drawLine(
+          const Offset(5, -91),
+          const Offset(5, -83),
+          Paint()
+            ..color = goldDark
+            ..strokeWidth = 1.6
+            ..strokeCap = StrokeCap.round);
+  }
+
+  @override
+  bool shouldRepaint(_JarPainter old) => false;
+}
+
+/// A dream: a few stars joined into a path up to a large one, above a hill.
+class _DreamPainter extends CustomPainter {
+  const _DreamPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final dot = Paint()..color = Colors.white.withValues(alpha: .45);
+    for (final (x, y) in const [
+      (.12, .18), (.3, .1), (.55, .2), (.9, .14), (.78, .5), (.2, .45), //
+    ]) {
+      canvas.drawCircle(Offset(w * x, h * y), 1.2, dot);
+    }
+    final stars = [
+      for (final (x, y) in const [(.2, .72), (.36, .6), (.5, .64), (.62, .45)])
+        Offset(w * x, h * y)
+    ];
+    final big = Offset(w * .76, h * .3);
+    final line = Paint()
+      ..color = const Color(0xFFF2C76B).withValues(alpha: .8)
+      ..strokeWidth = 1.6;
+    for (var i = 0; i < stars.length; i++) {
+      canvas.drawLine(
+          stars[i], i + 1 < stars.length ? stars[i + 1] : big, line);
+      canvas.drawCircle(stars[i], 3, Paint()..color = Colors.white);
+    }
+    canvas.drawCircle(big, 15,
+        Paint()..color = const Color(0xFFF2C76B).withValues(alpha: .25));
+    final sparkle = Path();
+    for (var i = 0; i < 8; i++) {
+      final p = big +
+          Offset.fromDirection(
+              i * math.pi / 4 - math.pi / 2, i.isEven ? 11 : 3.5);
+      i == 0 ? sparkle.moveTo(p.dx, p.dy) : sparkle.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(sparkle..close(), Paint()..color = const Color(0xFFF2C76B));
+    canvas.drawPath(
+        Path()
+          ..moveTo(0, h)
+          ..lineTo(0, h * .86)
+          ..quadraticBezierTo(w * .3, h * .74, w * .55, h * .84)
+          ..quadraticBezierTo(w * .8, h * .92, w, h * .8)
+          ..lineTo(w, h)
+          ..close(),
+        Paint()..color = const Color(0xFF232C44));
+  }
+
+  @override
+  bool shouldRepaint(_DreamPainter old) => false;
 }

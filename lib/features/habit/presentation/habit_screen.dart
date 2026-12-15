@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../../../design_system/nature/nature.dart';
 import '../../mood/data/mood_models.dart';
 import '../../mood/mood_screen.dart';
 import '../../mood/presentation/mood_analytics_screen.dart';
@@ -12,7 +13,7 @@ import '../../../design_system/tokens/colors.dart';
 import 'widgets/daily_task_dialog.dart';
 import 'widgets/list_creation_dialog.dart';
 import 'widgets/habit_card.dart';
-import 'widgets/today_top_dashboard.dart';
+import 'widgets/today_more.dart';
 import 'widgets/today_widgets.dart';
 import 'widgets/timeline_habit_row.dart';
 import 'widgets/habit_value_dialog.dart';
@@ -39,6 +40,7 @@ import '../domain/daily_task_model.dart';
 
 import '../../vision/data/vision_repository.dart';
 import '../../vision/data/vision_model.dart';
+import '../../vision/presentation/vision_wizard_screen.dart';
 import '../../../ui/premium_gate.dart';
 import '../../rhythm/domain/live_rhythm_repository.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
@@ -92,8 +94,12 @@ class HabitScreen extends StatefulWidget {
     this.onViewModeChanged,
     this.onDateChanged,
     this.onOpenGoals,
+    this.titleBar,
   });
   final ThemeVariant variant;
+
+  /// Stands above the tabs, in the colour that is readable there.
+  final Widget Function(Color ink)? titleBar;
   final ValueChanged<HabitScreenViewMode>? onViewModeChanged;
   final ValueChanged<DateTime>? onDateChanged;
   final VoidCallback? onOpenGoals;
@@ -1165,48 +1171,6 @@ class HabitScreenState extends State<HabitScreen>
                       ),
                     ),
                     GestureDetector(
-                      onTap: () async {
-                        Navigator.of(context).pop();
-                        await openManageListsSheet();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(
-                              alpha: isDark ? 0.08 : 0.9,
-                            ),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.folder_open_rounded,
-                              size: 15,
-                              color: colorScheme.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              l10n.manageLists,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
                       onTap: () => Navigator.of(context).pop(),
                       child: Container(
                         width: 34,
@@ -1282,77 +1246,6 @@ class HabitScreenState extends State<HabitScreen>
                       Icons.checklist_rounded,
                     ),
                   ],
-                ),
-
-                const SizedBox(height: 18),
-
-                // List section
-                Text(
-                  l10n.listLabel.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.onSurface.withValues(alpha: 0.5),
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Colors.white.withValues(
-                        alpha: isDark ? 0.08 : 0.95,
-                      ),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: isDark ? 0.15 : 0.03,
-                        ),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String?>(
-                      value: localListId,
-                      isExpanded: true,
-                      icon: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        color: colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                      items: [
-                        DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text(
-                            l10n.allLabel,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        ..._listRepo.lists.map(
-                          (l) => DropdownMenuItem<String?>(
-                            value: l.id,
-                            child: Text(
-                              l.title,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                      onChanged: (v) => setModalState(() => localListId = v),
-                    ),
-                  ),
                 ),
 
                 const SizedBox(height: 18),
@@ -2425,7 +2318,11 @@ class HabitScreenState extends State<HabitScreen>
       onEdit: () async {
         final res = await showDialog<Map<String, dynamic>>(
           context: context,
-          builder: (ctx) => DailyTaskDialog(),
+          builder: (ctx) => DailyTaskDialog(
+            initialTitle: task.title,
+            initialDescription: task.description,
+            isEditing: true,
+          ),
         );
         if (res != null) {
           final newTitle = (res['title'] as String?)?.trim() ?? task.title;
@@ -3108,8 +3005,10 @@ class HabitScreenState extends State<HabitScreen>
       final String description =
           (result['description'] as String?)?.trim() ?? '';
       if (title.isEmpty) return;
+      final day = _selected
+          .add(Duration(days: (result['dayOffset'] as int?) ?? 0));
       final String dayKey =
-          '${_selected.year}-${_selected.month.toString().padLeft(2, '0')}-${_selected.day.toString().padLeft(2, '0')}';
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
       final task = DailyTask(
         id: UniqueKey().toString(),
         title: title,
@@ -3677,250 +3576,57 @@ class HabitScreenState extends State<HabitScreen>
     );
   }
 
-  Widget _buildViewSwitcher(
-    ThemeData theme,
-    ColorScheme colorScheme,
-    AppLocalizations l10n,
-  ) {
-    final isDark = theme.brightness == Brightness.dark;
+  static const _headerHeight = 58.0;
 
-    // Translucent frosted glass background matching CottonBottomBar
-    final capsuleBgColor = isDark
-        ? Color.alphaBlend(
-            colorScheme.primary.withValues(alpha: 0.08),
-            colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
-          )
-        : Color.alphaBlend(
-            colorScheme.primary.withValues(alpha: 0.07),
-            Color.alphaBlend(
-              Colors.black.withValues(alpha: 0.04),
-              theme.scaffoldBackgroundColor,
-            ),
-          );
+  /// The title of the day. The week is one of the scenes below it.
+  Widget _header(Color ink) => SizedBox(
+        height: _headerHeight,
+        child: widget.titleBar?.call(ink),
+      );
 
-    final capsuleBorderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : Colors.white.withValues(alpha: 0.75);
-
-    final activePillColor = isDark
-        ? colorScheme.surfaceContainerHigh
-        : Colors.white;
-
-    final activeTextColor = colorScheme.onSurface;
-
-    final inactiveTextColor = isDark
-        ? colorScheme.onSurfaceVariant.withValues(alpha: 0.6)
-        : colorScheme.onSurfaceVariant;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
+  /// The week leads back to the day.
+  Widget _weekHeader(Color ink) {
+    final l10n = AppLocalizations.of(context);
+    return SizedBox(
+      height: _headerHeight,
+      child: Row(
+        children: [
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: () => switchToToday(DateTime.now()),
+            icon: Icon(Icons.arrow_back_rounded, color: ink),
           ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.6),
-              blurRadius: 4,
-              offset: const Offset(0, -1),
-            ),
+          const SizedBox(width: 4),
+          Text(
+            l10n.weeklySchedule,
+            style: TextStyle(
+                fontSize: 24, fontWeight: FontWeight.w600, color: ink),
+          ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: capsuleBgColor,
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(
-                color: capsuleBorderColor,
-                width: 1.5,
-              ),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final pillWidth = (constraints.maxWidth - 4) / 2;
+    );
+  }
 
-                return Stack(
-                  children: [
-                    // Animated elevated white sliding indicator matching active tab pill
-                    AnimatedAlign(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOutCubic,
-                      alignment: !isWeeklyView
-                          ? Alignment.centerLeft
-                          : Alignment.centerRight,
-                      child: Container(
-                        width: pillWidth,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: activePillColor,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.12)
-                                : Colors.white.withValues(alpha: 0.95),
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(
-                                alpha: isDark ? 0.28 : 0.08,
-                              ),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
-                              onTap: () {
-                                if (isWeeklyView ||
-                                    !_isSameDay(_selected, DateTime.now())) {
-                                  HapticFeedback.selectionClick();
-                                  switchToToday(DateTime.now());
-                                }
-                              },
-                              child: Container(
-                                height: 42,
-                                alignment: Alignment.center,
-                                child: AnimatedDefaultTextStyle(
-                                  duration: const Duration(milliseconds: 200),
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontFamily:
-                                        theme.textTheme.bodyMedium?.fontFamily,
-                                    fontWeight: !isWeeklyView
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: !isWeeklyView
-                                        ? activeTextColor
-                                        : inactiveTextColor,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        !isWeeklyView
-                                            ? Icons.wb_sunny_rounded
-                                            : Icons.wb_sunny_outlined,
-                                        size: 18,
-                                        color: !isWeeklyView
-                                            ? colorScheme.primary
-                                            : inactiveTextColor,
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Text(
-                                        l10n.localeName.startsWith('tr')
-                                            ? 'Günlük'
-                                            : 'Daily',
-                                      ),
-                                      if (_activeTasksAndHabitsCount > 0) ...[
-                                        const SizedBox(width: 6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: !isWeeklyView
-                                                ? colorScheme.primary
-                                                    .withValues(alpha: 0.12)
-                                                : colorScheme
-                                                    .surfaceContainerHigh,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            '$_activeTasksAndHabitsCount',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: !isWeeklyView
-                                                  ? colorScheme.primary
-                                                  : inactiveTextColor,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
-                              onTap: () {
-                                if (!isWeeklyView) {
-                                  HapticFeedback.selectionClick();
-                                  switchToWeekly();
-                                }
-                              },
-                              child: Container(
-                                height: 42,
-                                alignment: Alignment.center,
-                                child: AnimatedDefaultTextStyle(
-                                  duration: const Duration(milliseconds: 200),
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontFamily:
-                                        theme.textTheme.bodyMedium?.fontFamily,
-                                    fontWeight: isWeeklyView
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isWeeklyView
-                                        ? activeTextColor
-                                        : inactiveTextColor,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        isWeeklyView
-                                            ? Icons.calendar_view_week_rounded
-                                            : Icons.calendar_view_week_outlined,
-                                        size: 18,
-                                        color: isWeeklyView
-                                            ? colorScheme.primary
-                                            : inactiveTextColor,
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Text(l10n.weeklySchedule),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
+  void _openGoals() {
+    final open = widget.onOpenGoals;
+    if (open != null) return open();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => VisionWizardScreen(repo: VisionRepository.instance)));
+  }
+
+  /// A page without a scene at the top.
+  Widget _plain(Widget child, {bool week = false}) {
+    final p = NaturePalette(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: p.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            week ? _weekHeader(p.ink) : _header(p.ink),
+            Expanded(child: child)
+          ],
         ),
       ),
     );
@@ -3929,24 +3635,11 @@ class HabitScreenState extends State<HabitScreen>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final l10n = AppLocalizations.of(context);
-
     return Scaffold(
-      body: Stack(
-        children: [
-          // Main content
-          Column(
-            children: [
-              // ── Aesthetic Segmented View Switcher: [ ☀️ Bugün | 📅 Haftalık ] ──
-              _buildViewSwitcher(theme, colorScheme, l10n),
-
-              // Swipeable view content between Today and Weekly
-              Expanded(
-                child: PageView(
+      body: PageView(
                   controller: _viewModePageController,
-                  physics: const ClampingScrollPhysics(),
+                  // The week opens from its scene, not with a swipe.
+                  physics: const NeverScrollableScrollPhysics(),
                   onPageChanged: (index) {
                     if (index == 0 && _viewMode != HabitScreenViewMode.today) {
                       HapticFeedback.selectionClick();
@@ -3974,69 +3667,58 @@ class HabitScreenState extends State<HabitScreen>
                     final bool canShowTopDashboard = isToday && !isWeeklyView;
                     final listTasks = canShowTopDashboard ? const <DailyTask>[] : tasks;
 
-                    final isDark = theme.brightness == Brightness.dark;
-
                     if (habits.isEmpty && listTasks.isEmpty) {
-                      return ListView(
-                        padding: const EdgeInsets.only(top: 4, bottom: 40),
-                        children: [
-                          TodayWidgets(
-                                onOpenMood: openMoodScreen,
-                                onOpenMoodAnalysis: openMoodAnalysis,
+                      return TodayPage(
+                        header: _header,
+                        headerHeight: _headerHeight,
+                        onOpenMood: openMoodScreen,
+                        onOpenMoodAnalysis: openMoodAnalysis,
+                        onOpenGoals: _openGoals,
+                        onOpenWeek: switchToWeekly,
+                        itemCount: canShowTopDashboard ? 2 : 1,
+                        itemBuilder: (context, index) => index == 0
+                            ? _buildEmptyState(
+                                context, AppLocalizations.of(context))
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: TodayMore(
+                                  date: _selected,
+                                  onAddTask: _showDailyTaskDialog,
+                                ),
                               ),
-                          _buildEmptyState(
-                            context,
-                            AppLocalizations.of(context),
-                          ),
-                          if (canShowTopDashboard) ...[
-                            const SizedBox(height: 12),
-                            TodayTopDashboard(
-                              date: _selected,
-                              onOpenGoals: widget.onOpenGoals,
-                              onAddTask: _showDailyTaskDialog,
-                            ),
-                          ],
-                        ],
                       );
                     }
 
                     // If no list is selected, show restored rhythm timeline view
                     if (_selectedListId == null) {
-                      // Items in the scrollable timeline:
-                      // 0: TodayWidgets
-                      // Followed by each habit in habits rendered with TimelineHabitRow
-                      // Last item (if canShowTopDashboard): TodayTopDashboard (scrolls with habits)
-                      const int headerCount = 1;
-                      final int dashboardCount = canShowTopDashboard ? 1 : 0;
-                      final int totalCount =
-                          headerCount + habits.length + dashboardCount;
+                      // The habits, and what else belongs to today at the end.
+                      final totalCount =
+                          habits.length + (canShowTopDashboard ? 1 : 0);
 
                       return AnimationLimiter(
                         key: _listAnimationKey,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.only(top: 4, bottom: 32),
+                        child: TodayPage(
+                          header: _header,
+                          headerHeight: _headerHeight,
+                          onOpenMood: openMoodScreen,
+                          onOpenMoodAnalysis: openMoodAnalysis,
+                          onOpenGoals: _openGoals,
+                          onOpenWeek: switchToWeekly,
                           itemCount: totalCount,
                           itemBuilder: (context, index) {
                             Widget childWidget;
-                            if (index == 0) {
-                              childWidget = TodayWidgets(
-                                onOpenMood: openMoodScreen,
-                                onOpenMoodAnalysis: openMoodAnalysis,
-                              );
-                            } else if (canShowTopDashboard &&
-                                index == totalCount - 1) {
+                            if (index == habits.length) {
                               // Vision & Daily Tasks card scrolling naturally with habits
                               childWidget = Padding(
                                 padding: const EdgeInsets.only(
                                     top: 8.0, bottom: 16.0),
-                                child: TodayTopDashboard(
+                                child: TodayMore(
                                   date: _selected,
-                                  onOpenGoals: widget.onOpenGoals,
                                   onAddTask: _showDailyTaskDialog,
                                 ),
                               );
                             } else {
-                              final habitIndex = index - headerCount;
+                              final habitIndex = index;
                               final habit = habits[habitIndex];
                               final String dayKey =
                                   '${_selected.year}-${_selected.month.toString().padLeft(2, '0')}-${_selected.day.toString().padLeft(2, '0')}';
@@ -4146,7 +3828,7 @@ class HabitScreenState extends State<HabitScreen>
                         (habits.isNotEmpty ? (1 + habits.length) : 0) +
                         dashboardCount;
 
-                    return AnimationLimiter(
+                    return _plain(AnimationLimiter(
                       key: _listAnimationKey,
                       child: ListView.builder(
                         padding: const EdgeInsets.only(top: 4, bottom: 32),
@@ -4157,9 +3839,8 @@ class HabitScreenState extends State<HabitScreen>
                             childWidget = Padding(
                               padding: const EdgeInsets.only(
                                   top: 8.0, bottom: 16.0),
-                              child: TodayTopDashboard(
+                              child: TodayMore(
                                 date: _selected,
-                                onOpenGoals: widget.onOpenGoals,
                                 onAddTask: _showDailyTaskDialog,
                               ),
                             );
@@ -4217,7 +3898,10 @@ class HabitScreenState extends State<HabitScreen>
                                     final res =
                                         await showDialog<Map<String, dynamic>>(
                                       context: context,
-                                      builder: (ctx) => DailyTaskDialog(),
+                                      builder: (ctx) => DailyTaskDialog(
+                                        initialTitle: task.title,
+                                        initialDescription: task.description,
+                                        isEditing: true),
                                     );
                                     if (res != null) {
                                       final newTitle =
@@ -4974,13 +4658,18 @@ class HabitScreenState extends State<HabitScreen>
                           );
                         },
                       ),
-                    );
+                    ));
                   },
                 ),
               ),
               KeyedSubtree(
                 key: const ValueKey('weekly_content_view'),
-                child: WeeklyScheduleScreen(
+                child: PopScope(
+                  canPop: !isWeeklyView,
+                  onPopInvokedWithResult: (didPop, _) {
+                    if (!didPop) switchToToday(DateTime.now());
+                  },
+                  child: _plain(week: true, WeeklyScheduleScreen(
                   variant: widget.variant,
                   isEmbedded: true,
                   weekStart: _weeklyStartDate,
@@ -4993,23 +4682,18 @@ class HabitScreenState extends State<HabitScreen>
                   onDaySelected: (date) {
                     switchToToday(date);
                   },
+                )),
                 ),
               ),
             ],
           ),
-        ),
-      ],
-    ),
-    // Repository dinleyicisi setState ile çalıştığı için ek gizli AnimatedBuilder'a gerek yok
-        ],
-      ),
     );
   }
 
   void openMoodAnalysis() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => MoodAnalyticsScreen(variant: widget.variant),
+        builder: (_) => const MoodAnalyticsScreen(),
       ),
     );
   }
@@ -5017,7 +4701,7 @@ class HabitScreenState extends State<HabitScreen>
   void openMoodScreen() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => MoodScreen(variant: widget.variant),
+        builder: (_) => const MoodScreen(),
       ),
     );
   }

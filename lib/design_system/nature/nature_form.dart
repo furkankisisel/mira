@@ -27,9 +27,11 @@ Color inkOn(Color color) =>
 
 /// Text whose lines are about equally long, so that no word is left alone.
 class BalancedText extends StatelessWidget {
-  const BalancedText(this.text, {super.key, required this.style});
+  const BalancedText(this.text,
+      {super.key, required this.style, this.center = false});
   final String text;
   final TextStyle style;
+  final bool center;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -59,11 +61,13 @@ class BalancedText extends StatelessWidget {
         }
         painter.dispose();
         return Align(
-          alignment: AlignmentDirectional.topStart,
+          alignment:
+              center ? Alignment.topCenter : AlignmentDirectional.topStart,
           heightFactor: 1,
           child: SizedBox(
             width: math.min(high + 1, box.maxWidth),
-            child: Text(text, style: style),
+            child: Text(text,
+                textAlign: center ? TextAlign.center : null, style: style),
           ),
         );
       });
@@ -752,7 +756,7 @@ class DayBand extends StatelessWidget {
           _thumb / 2 + 5 + (width - _thumb - 10) * minutes / (24 * 60);
       void at(double dx) => _set(
           ((dx - _thumb / 2 - 5) / (width - _thumb - 10) * 24 * 60).round());
-      final sky = SkyTone.at(_minutes / 60);
+      final sky = SkyTone.of(context, _minutes / 60);
 
       return Column(
         children: [
@@ -775,8 +779,8 @@ class DayBand extends StatelessWidget {
                     Positioned.fill(
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(22),
-                        child: const RepaintBoundary(
-                          child: CustomPaint(painter: _DayPainter()),
+                        child: RepaintBoundary(
+                          child: CustomPaint(painter: _DayPainter(p.seed)),
                         ),
                       ),
                     ),
@@ -838,12 +842,13 @@ class DayBand extends StatelessWidget {
 }
 
 class _DayPainter extends CustomPainter {
-  const _DayPainter();
+  const _DayPainter(this.seed);
+  final Color seed;
 
   @override
   void paint(Canvas canvas, Size size) {
     final box = Offset.zero & size;
-    final hours = [for (var h = 0.0; h <= 24; h++) SkyTone.at(h)];
+    final hours = [for (var h = 0.0; h <= 24; h++) SkyTone.at(h).tinted(seed)];
     canvas.drawRect(
         box,
         Paint()
@@ -877,7 +882,7 @@ class _DayPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DayPainter old) => false;
+  bool shouldRepaint(_DayPainter old) => old.seed != seed;
 }
 
 /// The large time of a reminder with its switch; below it the day.
@@ -991,7 +996,7 @@ class NatureSwitch extends StatelessWidget {
               },
         thumbColor: WidgetStatePropertyAll(value ? p.card : p.muted),
         trackColor:
-            WidgetStatePropertyAll(value ? p.text(color ?? p.leaf) : p.empty),
+            WidgetStatePropertyAll(value ? p.text(color ?? p.accent) : p.empty),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
     );

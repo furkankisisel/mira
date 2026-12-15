@@ -2,9 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/nature/biome.dart';
 import '../../domain/room_model.dart';
 
-enum _Plant { pine, palm, cactus, snowPine, lavender }
+enum _Plant { pine, palm, cactus, snowPine, lavender, fern, maple }
 
 /// The place a room plays in. It follows from the room's emoji, so every
 /// member sees the same one and nothing new has to be stored.
@@ -58,6 +59,26 @@ enum RoomWorld {
     ground: Color(0xFF6C6A82),
     accent: Color(0xFFE3A24F),
     plant: _Plant.lavender,
+  ),
+  autumn(
+    skyTop: Color(0xFFE9C7A0),
+    skyBottom: Color(0xFFF8EBD8),
+    ridge: Color(0xFFD9AE84),
+    mountain: Color(0xFFB9845A),
+    mountainShade: Color(0xFFA2704B),
+    ground: Color(0xFF8C6A3F),
+    accent: Color(0xFF3F6D7A),
+    plant: _Plant.maple,
+  ),
+  volcano(
+    skyTop: Color(0xFFB8AFAA),
+    skyBottom: Color(0xFFEEDFD3),
+    ridge: Color(0xFF9A9496),
+    mountain: Color(0xFF5E5C63),
+    mountainShade: Color(0xFF4A484F),
+    ground: Color(0xFF424047),
+    accent: Color(0xFFE2724E),
+    plant: _Plant.fern,
   );
 
   const RoomWorld({
@@ -89,12 +110,28 @@ enum RoomWorld {
 
   static RoomWorld of(Room room) => forEmoji(room.emoji);
 
+  /// The mountain of the theme's place: a glacier by the sea, a red rock in
+  /// the desert, a smoking cone among the basalt.
+  static RoomWorld forBiome(Biome place) => switch (place) {
+        Biome.meadow || Biome.forest => forest,
+        Biome.desert => canyon,
+        Biome.dunes => coast,
+        Biome.ocean => snow,
+        Biome.heath => heath,
+        Biome.autumn => autumn,
+        Biome.volcano => volcano,
+      };
+
+  static RoomWorld at(BuildContext context) => forBiome(Biome.at(context));
+
   String title(bool isTr) => switch (this) {
         RoomWorld.forest => isTr ? 'Orman zirvesi' : 'Forest peak',
         RoomWorld.coast => isTr ? 'Sahil tepesi' : 'Coast hill',
         RoomWorld.canyon => isTr ? 'Kızıl kanyon' : 'Red canyon',
-        RoomWorld.snow => isTr ? 'Karlı zirve' : 'Snowy summit',
+        RoomWorld.snow => isTr ? 'Buzul zirve' : 'Glacier peak',
         RoomWorld.heath => isTr ? 'Mor yayla' : 'Purple heath',
+        RoomWorld.autumn => isTr ? 'Güz tepesi' : 'Autumn hill',
+        RoomWorld.volcano => isTr ? 'Yanardağ' : 'Volcano',
       };
 }
 
@@ -154,8 +191,7 @@ class RoomWorldPainter extends CustomPainter {
   final bool isDark;
   final Animation<double>? wind;
 
-  Color _c(Color c) =>
-      isDark ? Color.lerp(c, const Color(0xFF1A2230), .5)! : c;
+  Color _c(Color c) => isDark ? Color.lerp(c, const Color(0xFF1A2230), .5)! : c;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -229,6 +265,54 @@ class RoomWorldPainter extends CustomPainter {
         ..close(),
       Paint()..color = _c(world.mountainShade),
     );
+
+    if (world == RoomWorld.snow) {
+      // A glacier cap on the summit.
+      canvas.drawPath(
+          Path()
+            ..moveTo(peak.dx - w * .022, peak.dy)
+            ..lineTo(peak.dx + w * .035, peak.dy)
+            ..lineTo(w * .722, h * .3)
+            ..lineTo(w * .695, h * .285)
+            ..lineTo(w * .665, h * .32)
+            ..lineTo(w * .628, h * .285)
+            ..lineTo(w * .597, h * .3)
+            ..close(),
+          Paint()..color = _c(const Color(0xFFF4F8FA)));
+    }
+    if (world == RoomWorld.volcano) {
+      // Lava runs down the slope and smoke rises from the crater.
+      final lava = Path()
+        ..moveTo(peak.dx, peak.dy + h * .01)
+        ..quadraticBezierTo(w * .62, h * .36, w * .6, h * .47)
+        ..quadraticBezierTo(w * .58, h * .58, w * .53, h * .7);
+      canvas
+        ..drawPath(
+            lava,
+            Paint()
+              ..color = const Color(0xFFE2724E).withValues(alpha: .35)
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeWidth = h * .035)
+        ..drawPath(
+            lava,
+            Paint()
+              ..color = const Color(0xFFF2A65A)
+              ..style = PaintingStyle.stroke
+              ..strokeCap = StrokeCap.round
+              ..strokeWidth = h * .012);
+      for (var i = 0; i < 4; i++) {
+        final rise = (t + i / 4) % 1;
+        canvas.drawCircle(
+            peak +
+                Offset(-w * .03 * rise + math.sin(rise * 6 + i) * w * .01,
+                    -h * (.04 + rise * .2)),
+            h * (.025 + rise * .04),
+            Paint()
+              ..color = _c(const Color(0xFF8D878A))
+                  .withValues(alpha: .55 * (1 - rise)));
+      }
+    }
 
     // Ground
     final ground = Path()..moveTo(0, h);
@@ -331,8 +415,8 @@ class RoomWorldPainter extends CustomPainter {
       case _Plant.snowPine:
         final snow = world.plant == _Plant.snowPine;
         canvas.drawLine(base, base - Offset(0, s * .25), trunk);
-        final green =
-            Paint()..color = _c(Color(snow ? 0xFF6F8C8E : 0xFF446B54));
+        final green = Paint()
+          ..color = _c(Color(snow ? 0xFF6F8C8E : 0xFF446B54));
         canvas
           ..drawPath(tier(.72, .18, .27), green)
           ..drawPath(tier(1, .48, .2), green);
@@ -394,6 +478,32 @@ class RoomWorldPainter extends CustomPainter {
             canvas.drawCircle(
                 tip + Offset(0, s * .09 * i), s * (.05 + .012 * i), bloom);
           }
+        }
+      case _Plant.fern:
+        final frond = Paint()
+          ..color = _c(const Color(0xFF6F8B62))
+          ..strokeWidth = s * .06
+          ..strokeCap = StrokeCap.round
+          ..style = PaintingStyle.stroke;
+        for (final a in const [-.9, -.45, 0, .45, .9]) {
+          final tip =
+              base + Offset(math.sin(a) * s * .5, -math.cos(a) * s * .6);
+          canvas.drawPath(
+              Path()
+                ..moveTo(base.dx, base.dy)
+                ..quadraticBezierTo(base.dx + (tip.dx - base.dx) * .2, tip.dy,
+                    tip.dx, tip.dy + s * .08),
+              frond);
+        }
+      case _Plant.maple:
+        canvas.drawLine(base, base - Offset(0, s * .45), trunk);
+        for (final (dx, dy, r, c) in const [
+          (-.14, .62, .2, 0xFFD9783E),
+          (.14, .6, .19, 0xFFE2A04A),
+          (0, .8, .22, 0xFFC9603A),
+        ]) {
+          canvas.drawCircle(base + Offset(s * dx, -s * dy), s * r,
+              Paint()..color = _c(Color(c)));
         }
     }
   }

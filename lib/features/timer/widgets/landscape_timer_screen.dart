@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../../design_system/theme/theme_tint.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../core/timer/timer_controller.dart';
 import '../../../design_system/theme/theme_variations.dart';
@@ -65,14 +66,14 @@ class _LandscapeTimerScreenState extends State<LandscapeTimerScreen>
 
   // Either black and white, or the colours that can be read on the landscape.
   Color _onBg(BuildContext context) =>
-      _useOledTheme ? Colors.white : SkyTone.at(_scene.hour).ink;
+      _useOledTheme ? Colors.white : SkyTone.of(context, _scene.hour).ink;
   Color _onBgMuted(BuildContext context) =>
       _onBg(context).withValues(alpha: _useOledTheme ? 0.7 : 0.85);
   Color _outline(BuildContext context) =>
       _onBg(context).withValues(alpha: _useOledTheme ? .24 : .4);
   Color _primaryFill(BuildContext context) => _onBg(context);
   Color _onPrimaryFill(BuildContext context) =>
-      _useOledTheme || SkyTone.at(_scene.hour).isDark
+      _useOledTheme || SkyTone.of(context, _scene.hour).isDark
           ? const Color(0xFF1B2325)
           : Colors.white;
   Color _inactiveFill(BuildContext context) =>
@@ -160,7 +161,7 @@ class _LandscapeTimerScreenState extends State<LandscapeTimerScreen>
       child: Scaffold(
         backgroundColor: Colors.black,
         body: CustomPaint(
-          painter: _useOledTheme ? null : _DeskPainter(_scene, _driftCtl),
+          painter: _useOledTheme ? null : _DeskPainter(_scene, ThemeTint.of(context), _driftCtl),
           child: SafeArea(
             // Leave top/bottom padding minimal in immersive mode
             top: false,
@@ -634,8 +635,9 @@ class _LandscapeTimerScreenState extends State<LandscapeTimerScreen>
 
 /// The landscape of the timer over the whole screen.
 class _DeskPainter extends CustomPainter {
-  _DeskPainter(this.scene, this.wind) : super(repaint: wind);
+  _DeskPainter(this.scene, this.seed, this.wind) : super(repaint: wind);
   final TimerScene scene;
+  final Color seed;
   final Animation<double> wind;
 
   @override
@@ -644,6 +646,7 @@ class _DeskPainter extends CustomPainter {
         canvas,
         Offset.zero & size,
         hour: scene.hour,
+        seed: seed,
         sun: scene.day,
         grown: scene.day,
         wind: wind.value * 5 % 1,
@@ -652,5 +655,6 @@ class _DeskPainter extends CustomPainter {
       );
 
   @override
-  bool shouldRepaint(_DeskPainter old) => old.scene.hour != scene.hour;
+  bool shouldRepaint(_DeskPainter old) => 
+      old.scene.hour != scene.hour || old.seed != seed;
 }

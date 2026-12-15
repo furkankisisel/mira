@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../knitting/knitting_repository.dart';
+import '../presentation/mood_tone.dart';
 import 'mood_models.dart';
 
 class DetailedMoodRepository {
@@ -25,6 +27,7 @@ class DetailedMoodRepository {
     ]);
     await _updateMoodStats(entry);
     changes.value++;
+    await KnittingRepository.instance.moodOn(entry.timestamp, entry.value);
   }
 
   /// Save a new mood entry
@@ -41,9 +44,8 @@ class DetailedMoodRepository {
     final entriesToSave = existingEntries.take(_maxStoredEntries).toList();
 
     // Convert to JSON strings
-    final jsonStrings = entriesToSave
-        .map((e) => jsonEncode(e.toJson()))
-        .toList();
+    final jsonStrings =
+        entriesToSave.map((e) => jsonEncode(e.toJson())).toList();
 
     // Save to SharedPreferences
     await prefs.setStringList(_moodEntriesKey, jsonStrings);
@@ -107,15 +109,17 @@ class DetailedMoodRepository {
     final allEntries = await getAllMoodEntries();
 
     // Remove the entry with the specified ID
-    final updatedEntries = allEntries
-        .where((entry) => entry.id != entryId)
-        .toList();
+    final updatedEntries =
+        allEntries.where((entry) => entry.id != entryId).toList();
 
     // Save back to storage
-    final jsonStrings = updatedEntries
-        .map((e) => jsonEncode(e.toJson()))
-        .toList();
+    final jsonStrings =
+        updatedEntries.map((e) => jsonEncode(e.toJson())).toList();
     await prefs.setStringList(_moodEntriesKey, jsonStrings);
+    changes.value++;
+    for (final gone in allEntries.where((entry) => entry.id == entryId)) {
+      await KnittingRepository.instance.moodOn(gone.timestamp, null);
+    }
   }
 
   /// Update an existing mood entry
@@ -131,10 +135,12 @@ class DetailedMoodRepository {
       allEntries[entryIndex] = updatedEntry;
 
       // Save back to storage
-      final jsonStrings = allEntries
-          .map((e) => jsonEncode(e.toJson()))
-          .toList();
+      final jsonStrings =
+          allEntries.map((e) => jsonEncode(e.toJson())).toList();
       await prefs.setStringList(_moodEntriesKey, jsonStrings);
+      changes.value++;
+      await KnittingRepository.instance
+          .moodOn(updatedEntry.timestamp, updatedEntry.value);
     }
   }
 
@@ -173,9 +179,8 @@ class DetailedMoodRepository {
     final averageMoodScore = totalMoodScore / entries.length;
 
     // Find most common mood, sub-emotion, and reason
-    final mostCommonMood = moodCounts.entries
-        .reduce((a, b) => a.value > b.value ? a : b)
-        .key;
+    final mostCommonMood =
+        moodCounts.entries.reduce((a, b) => a.value > b.value ? a : b).key;
 
     final mostCommonSubEmotion = subEmotionCounts.isEmpty
         ? null
@@ -183,9 +188,8 @@ class DetailedMoodRepository {
             .reduce((a, b) => a.value > b.value ? a : b)
             .key;
 
-    final mostCommonReason = reasonCounts.entries
-        .reduce((a, b) => a.value > b.value ? a : b)
-        .key;
+    final mostCommonReason =
+        reasonCounts.entries.reduce((a, b) => a.value > b.value ? a : b).key;
 
     return MoodStatistics(
       totalEntries: entries.length,
@@ -327,6 +331,7 @@ class MoodStatistics {
   final int totalEntries;
   final double averageMoodScore;
   final MoodLevel mostCommonMood;
+
   /// Null when no entry in the period names an emotion.
   final SubEmotion? mostCommonSubEmotion;
   final ReasonCategory mostCommonReason;

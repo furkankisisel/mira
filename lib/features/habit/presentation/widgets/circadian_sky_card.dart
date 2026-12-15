@@ -3,18 +3,27 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../design_system/theme/theme_tint.dart';
 import '../../../rhythm/domain/live_rhythm_model.dart';
 import '../../../rhythm/domain/live_rhythm_repository.dart';
 import '../../../rhythm/presentation/rhythm_onboarding_screen.dart';
 import '../../../rhythm/presentation/rhythm_results_screen.dart';
 import '../../../rhythm/presentation/rhythm_style.dart';
 import '../../../rhythm/presentation/widgets/sky_painter.dart';
+import 'today_widgets.dart';
 
 /// Where the day stands right now, told by a small living landscape.
 class CircadianSkyCard extends StatefulWidget {
-  const CircadianSkyCard({super.key, this.now = DateTime.now});
+  const CircadianSkyCard({
+    super.key,
+    this.now = DateTime.now,
+    this.inset = EdgeInsets.zero,
+  });
 
   final DateTime Function() now;
+
+  /// What the page needs of the scene for itself.
+  final EdgeInsets inset;
 
   @override
   State<CircadianSkyCard> createState() => _CircadianSkyCardState();
@@ -86,12 +95,11 @@ class _CircadianSkyCardState extends State<CircadianSkyCard>
   @override
   Widget build(BuildContext context) {
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
-    final theme = Theme.of(context).textTheme;
     return ListenableBuilder(
       listenable: LiveRhythmRepository.instance,
       builder: (context, _) {
         final profile = LiveRhythmRepository.instance.profile;
-        final ink = SkyTone.at(_clock).ink;
+        final ink = SkyTone.of(context, _clock).ink;
         final String title;
         final String body;
         if (profile == null) {
@@ -124,38 +132,25 @@ class _CircadianSkyCardState extends State<CircadianSkyCard>
               children: [
                 RepaintBoundary(
                   child: CustomPaint(
-                    painter: SkyPainter(hour: _hour, drift: _drift),
+                    painter: SkyPainter(
+                      hour: _hour,
+                      drift: _drift,
+                      seed: ThemeTint.of(context),
+                      groundHeight: widget.inset.bottom + 42,
+                      clear: widget.inset.top,
+                    ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 13),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.titleLarge?.copyWith(
-                          color: ink,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -.3,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      SizedBox(
-                        width: 225,
-                        child: Text(
-                          body,
-                          maxLines: 2,
-                          style: theme.bodyMedium?.copyWith(
-                            color: ink.withValues(alpha: .82),
-                            height: 1.25,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      if (profile != null)
-                        _DayBar(profile: profile, hour: _clock),
-                    ],
+                  padding:
+                      widget.inset + const EdgeInsets.fromLTRB(24, 14, 24, 6),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: .62,
+                      alignment: Alignment.topLeft,
+                      child: Text(title, maxLines: 3, style: sceneTitle(ink)),
+                    ),
                   ),
                 ),
               ],
@@ -163,65 +158,6 @@ class _CircadianSkyCardState extends State<CircadianSkyCard>
           ),
         );
       },
-    );
-  }
-}
-
-/// The whole day in one line, with a marker at the current time.
-class _DayBar extends StatelessWidget {
-  const _DayBar({required this.profile, required this.hour});
-  final RhythmProfile profile;
-  final double hour;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 14,
-      child: LayoutBuilder(
-        builder: (context, box) => Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.centerLeft,
-          children: [
-            Row(
-              children: [
-                for (final part in profile.day)
-                  Expanded(
-                    flex: ((part.end - part.start) * 60).round(),
-                    child: Container(
-                      height: 6,
-                      margin: const EdgeInsets.symmetric(horizontal: 1),
-                      decoration: BoxDecoration(
-                        color: Color.lerp(
-                            part.window.color,
-                            Colors.white,
-                            hour >= part.start && hour < part.end ? .55 : .12),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            Positioned(
-              left: (box.maxWidth - 12) * hour / 24,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: profile
-                        .getCurrentWindow(DateTime(
-                            2024, 1, 1, hour.floor(), (hour % 1 * 60).floor()))
-                        .color,
-                    width: 3,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

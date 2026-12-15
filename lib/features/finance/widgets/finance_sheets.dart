@@ -49,7 +49,7 @@ Future<double?> showBudgetSheet(BuildContext context, double? initial) {
               LengthLimitingTextInputFormatter(9),
             ],
             style: number,
-            cursorColor: p.text(p.leaf),
+            cursorColor: p.text(p.accent),
             decoration: InputDecoration(
               isDense: true,
               filled: false,
@@ -77,7 +77,7 @@ Future<double?> showBudgetSheet(BuildContext context, double? initial) {
               for (final step in const [1000, 5000, 10000])
                 ChoicePill(
                   label: '+${NumberFormat('#,##0', locale).format(step)}',
-                  color: p.leaf,
+                  color: p.accent,
                   onTap: () =>
                       setState(() => amount.text = '${value() + step}'),
                 ),

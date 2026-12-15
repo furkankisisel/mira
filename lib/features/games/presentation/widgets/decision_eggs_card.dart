@@ -1,15 +1,25 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../../../design_system/nature/biome.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../design_system/nature/nature.dart';
+import '../../../habit/presentation/widgets/today_widgets.dart';
 import 'decision_egg_painter.dart';
 
 /// Think of a question, pick an egg, see what hatches. With options of your
 /// own, each hatch is one of them instead of a general answer.
 class DecisionEggsCard extends StatefulWidget {
-  const DecisionEggsCard({super.key, this.random});
+  const DecisionEggsCard(
+      {super.key, this.random, this.inset = EdgeInsets.zero});
   final math.Random? random;
+
+  /// What the page needs of the scene for itself.
+  final EdgeInsets inset;
+
+  static Color sky(NaturePalette p) => Biome.of(p.seed)
+      .skyOf(p.dark ? const Color(0xFF2E2921) : const Color(0xFFF0DFBE));
 
   @override
   State<DecisionEggsCard> createState() => _DecisionEggsCardState();
@@ -186,19 +196,17 @@ class _DecisionEggsCardState extends State<DecisionEggsCard>
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = NaturePalette(context);
     final compactButton = TextButton.styleFrom(
-      visualDensity: VisualDensity.compact,
+      foregroundColor: p.ink,
+      disabledForegroundColor: p.ink.withValues(alpha: .4),
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+      textStyle: Theme.of(context)
+          .textTheme
+          .labelLarge
+          ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
     );
-    final heading = text.titleLarge?.copyWith(
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.3,
-      height: 1.2,
-    );
+    final heading = sceneTitle(p.ink);
 
     final intro = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,16 +220,16 @@ class _DecisionEggsCardState extends State<DecisionEggsCard>
                 Text(_isTr ? 'Karar yumurtaları' : 'Decision eggs',
                     style: heading),
                 const SizedBox(height: 2),
-                Text(
-                  _options.length > 1
-                      ? _options.join(', ')
-                      : _isTr
-                          ? 'Sorunu düşün, bir yumurta seç.'
-                          : 'Think of a question, pick an egg.',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                if (_options.length > 1)
+                  Text(
+                    _options.join(', '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 15,
+                        height: 1.35,
+                        color: p.ink.withValues(alpha: .84)),
+                  ),
               ],
             ),
           ),
@@ -261,59 +269,113 @@ class _DecisionEggsCardState extends State<DecisionEggsCard>
       ],
     );
 
-    return ColoredBox(
-      color: isDark ? const Color(0xFF25221D) : const Color(0xFFF7F0E4),
-      child: LayoutBuilder(
-        builder: (context, box) => AnimatedBuilder(
-          animation: Listenable.merge([_idle, _hatch]),
-          builder: (context, _) {
-            final t = _hatch.value;
-            final introOpacity = 1 - _part(t, 0, .2);
-            final reveal = Curves.easeOutCubic.transform(_part(t, .72, 1));
-            return Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 34,
-                  child: ColoredBox(
-                    color: isDark
-                        ? const Color(0xFF302B23)
-                        : const Color(0xFFECE0CC),
-                  ),
-                ),
-                if (introOpacity > 0)
-                  Positioned(
-                    left: 18,
-                    right: 6,
-                    top: 10,
-                    child: Opacity(opacity: introOpacity, child: intro),
-                  ),
-                for (var i = 0; i < EggLook.all.length; i++)
-                  if (i != _picked) _buildEgg(i, box.biggest),
-                if (_picked != null) _buildEgg(_picked!, box.biggest),
-                if (reveal > 0)
-                  Positioned(
-                    left: 136,
-                    right: 16,
-                    top: 14,
-                    bottom: 14,
-                    child: Opacity(
-                      opacity: reveal,
-                      child: Transform.translate(
-                        offset: Offset(0, 10 * (1 - reveal)),
-                        child: result,
+    return CustomPaint(
+      painter: _StrawPainter(p, widget.inset.bottom + 40),
+      child: Padding(
+        padding: widget.inset,
+        child: LayoutBuilder(
+          builder: (context, box) => AnimatedBuilder(
+            animation: Listenable.merge([_idle, _hatch]),
+            builder: (context, _) {
+              final t = _hatch.value;
+              final introOpacity = 1 - _part(t, 0, .2);
+              final reveal = Curves.easeOutCubic.transform(_part(t, .72, 1));
+              return Stack(
+                children: [
+                  if (introOpacity > 0)
+                    Positioned(
+                      left: 24,
+                      right: 14,
+                      top: 8,
+                      child: Opacity(opacity: introOpacity, child: intro),
+                    ),
+                  for (var i = 0; i < EggLook.all.length; i++)
+                    if (i != _picked) _buildEgg(i, box.biggest),
+                  if (_picked != null) _buildEgg(_picked!, box.biggest),
+                  if (reveal > 0)
+                    Positioned(
+                      left: 136,
+                      right: 16,
+                      top: 14,
+                      bottom: 14,
+                      child: Opacity(
+                        opacity: reveal,
+                        child: Transform.translate(
+                          offset: Offset(0, 10 * (1 - reveal)),
+                          child: result,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
+}
+
+/// A barn floor with straw, where the eggs lie.
+class _StrawPainter extends CustomPainter {
+  const _StrawPainter(this.p, this.floor);
+  final NaturePalette p;
+
+  /// The height of the floor.
+  final double floor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = Offset.zero & size;
+    final dark = p.dark;
+    // Straw is straw in every place.
+    Color tint(Color color) => color;
+    canvas.drawRect(
+        box,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              DecisionEggsCard.sky(p),
+              tint(dark ? const Color(0xFF3B3427) : const Color(0xFFFBF3E2)),
+            ],
+          ).createShader(box));
+
+    void heap(double top, double phase, Color color) {
+      final path = Path()..moveTo(0, size.height);
+      for (var i = 0; i <= 40; i++) {
+        final u = i / 40;
+        path.lineTo(size.width * u, top + math.sin(u * 5.2 + phase) * 5);
+      }
+      canvas.drawPath(
+          path..lineTo(size.width, size.height), Paint()..color = color);
+    }
+
+    final top = size.height - floor;
+    final back = tint(dark ? const Color(0xFF4A4130) : const Color(0xFFEBD6AB));
+    final front =
+        tint(dark ? const Color(0xFF554A35) : const Color(0xFFE2C78F));
+    heap(top - 12, .4, back);
+    heap(top + 4, 2.6, front);
+    final straw = Paint()
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 64; i++) {
+      final at = Offset((i * .618 % 1) * size.width,
+          top + 12 + (i * .377 % 1) * (floor - 12));
+      final angle = (i * .271 % 1 - .5) * 1.1;
+      final reach = 7.0 + i % 5 * 2;
+      final way = Offset(math.cos(angle), math.sin(angle)) * reach;
+      straw.color = (i.isEven ? back : const Color(0xFFB99654))
+          .withValues(alpha: i.isEven ? .8 : .34);
+      canvas.drawLine(at - way, at + way, straw);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StrawPainter old) =>
+      old.p.dark != p.dark || old.p.seed != p.seed || old.floor != floor;
 }
 
 class _OptionsSheet extends StatefulWidget {

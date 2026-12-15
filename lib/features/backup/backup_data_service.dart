@@ -12,6 +12,7 @@ import '../habit/domain/daily_task_repository.dart';
 import '../habit/domain/focus_repository.dart';
 import '../habit/domain/habit_repository.dart';
 import '../habit/domain/list_repository.dart';
+import '../knitting/knitting_repository.dart';
 import '../notifications/data/notification_settings_repository.dart';
 import '../profile/profile_repository.dart';
 import '../rhythm/domain/live_rhythm_repository.dart';
@@ -121,6 +122,7 @@ class BackupDataService {
       'dailyTasks': DailyTaskRepository.instance.reload,
       'focus': FocusRepository.instance.reload,
       'gamification': GamificationRepository.instance.reload,
+      'knitting': KnittingRepository.instance.reload,
       'schedule': WeeklyScheduleRepository.instance.reload,
       'visions': VisionRepository.instance.initialize,
       'visionImages': FreeformImageRepository.instance.initialize,

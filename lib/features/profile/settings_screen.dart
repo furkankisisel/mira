@@ -7,6 +7,7 @@ import '../../services/premium_manager.dart';
 import '../../design_system/nature/landscape.dart';
 import '../../design_system/nature/nature.dart';
 import '../../design_system/nature/nature_form.dart';
+import '../../design_system/nature/nature_page.dart';
 import '../../design_system/nature/nature_sheet.dart';
 import '../rhythm/presentation/widgets/sky_painter.dart';
 import '../../design_system/components/language_selector.dart';
@@ -26,6 +27,7 @@ import '../../ui/manage_subscription_screen.dart';
 import 'package:provider/provider.dart';
 import '../../providers/premium_provider.dart';
 import '../../ui/premium_gate.dart';
+import 'widgets/theme_picker.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -79,9 +81,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showNatureSheet<void>(
       context,
       title: AppLocalizations.of(context).themeSelection,
-      builder: (context, _) => ChoiceList<ThemeVariant>(
-        color: NaturePalette(context).leaf,
+      builder: (context, _) => ThemePicker(
         selected: widget.currentVariant ?? ThemeVariant.cotton,
+        locked: (variant) => variant.isPremium && !premium,
         onSelected: (variant) async {
           if (variant.isPremium && !premium && !await requirePremium(context)) {
             return;
@@ -90,26 +92,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           widget.onVariantChanged?.call(variant);
           Navigator.pop(context);
         },
-        choices: [
-          for (final variant in ThemeVariations.variants)
-            FormChoice(
-              variant,
-              variant.getDisplayName(context),
-              detail: variant.isPremium && !premium ? 'Premium' : null,
-              leading: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: variant.config.primary,
-                ),
-                child: variant.isPremium && !premium
-                    ? const Icon(Icons.lock_outline_rounded,
-                        size: 17, color: Colors.white)
-                    : null,
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -212,21 +194,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       backgroundColor: p.background,
-      appBar: AppBar(
-        backgroundColor: p.background,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        shape: const Border(),
-        centerTitle: false,
-        titleSpacing: 4,
-        title: Text(l10n.settings,
-            style: FormText.heading(p).copyWith(fontSize: 20)),
-      ),
-      body: ListView(
-        padding: EdgeInsets.only(
-            bottom: 40 + MediaQuery.viewPaddingOf(context).bottom),
+      body: ScenePage(
+        sky: SkyTone.of(context, _ProfileGarden.hour(p)).top,
+        darkSky: SkyTone.of(context, _ProfileGarden.hour(p)).isDark,
+        sceneHeight: 240,
         children: [
-          const _ProfileGarden(),
+          ListenableBuilder(
+            listenable: Listenable.merge(
+                [ProfileRepository.instance, GamificationRepository.instance]),
+            builder: (context, _) => _ProfileGarden(title: l10n.settings),
+          ),
           _SettingsSection(
             title: l10n.appearance,
             children: [
@@ -346,7 +323,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 /// Who is here, under the sky of this hour. The tree grows with the points of
 /// the level.
 class _ProfileGarden extends StatelessWidget {
-  const _ProfileGarden();
+  const _ProfileGarden({required this.title});
+  final String title;
+
+  static double hour(NaturePalette p) {
+    final now = DateTime.now();
+    return p.dark ? 22.5 : (now.hour + now.minute / 60).clamp(7.5, 18.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -354,9 +337,8 @@ class _ProfileGarden extends StatelessWidget {
     final game = GamificationRepository.instance;
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final p = NaturePalette(context);
-    final now = DateTime.now();
-    final hour = p.dark ? 22.5 : (now.hour + now.minute / 60).clamp(7.5, 18.0);
-    final ink = SkyTone.at(hour).ink;
+    final hour = _ProfileGarden.hour(p);
+    final ink = SkyTone.of(context, hour).ink;
     final path = profile.avatarPath ?? '', url = profile.avatarUrl ?? '';
     final ImageProvider? avatar = path.isNotEmpty
         ? FileImage(io.File(path))
@@ -365,7 +347,7 @@ class _ProfileGarden extends StatelessWidget {
             : null;
     final name = profile.name.trim().isNotEmpty
         ? profile.name.trim()
-        : (isTr ? 'Gezgin' : 'User');
+        : (isTr ? 'Misafir' : 'Guest');
     final grown =
         .25 + .75 * (game.xpIntoLevel / game.xpPerLevel).clamp(0.0, 1.0);
 
@@ -373,23 +355,30 @@ class _ProfileGarden extends StatelessWidget {
       button: true,
       child: GestureDetector(
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: Text(isTr ? 'Profil' : 'Profile')),
-              body: const ProfileScreen(),
-            ),
-          ),
+          MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
         ),
         child: ClipPath(
           clipper: const ShoreClipper(),
           child: RepaintBoundary(
             child: NatureClock(
               builder: (context, wind) => CustomPaint(
-                painter: _GardenPainter(hour, grown, wind),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 212),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 22, 24, 104),
+                painter: _GardenPainter(hour, grown, p.seed, wind),
+                child: Column(children: [
+                  SceneBar(
+                    ink: ink,
+                    title: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.3,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 112),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -399,7 +388,7 @@ class _ProfileGarden extends StatelessWidget {
                           backgroundImage: avatar,
                           child: avatar == null
                               ? Icon(Icons.person_rounded,
-                                  size: 34, color: p.text(p.leaf))
+                                  size: 34, color: p.text(p.accent))
                               : null,
                         ),
                         const SizedBox(width: 16),
@@ -438,7 +427,7 @@ class _ProfileGarden extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
+                ]),
               ),
             ),
           ),
@@ -449,8 +438,10 @@ class _ProfileGarden extends StatelessWidget {
 }
 
 class _GardenPainter extends CustomPainter {
-  _GardenPainter(this.hour, this.grown, this.wind) : super(repaint: wind);
+  _GardenPainter(this.hour, this.grown, this.seed, this.wind)
+      : super(repaint: wind);
   final double hour;
+  final Color seed;
   final double grown;
   final Animation<double> wind;
 
@@ -459,7 +450,9 @@ class _GardenPainter extends CustomPainter {
         canvas,
         Offset.zero & size,
         hour: hour,
+        seed: seed,
         sun: .9,
+        arch: .3,
         grown: grown,
         wind: wind.value,
         treeAt: .74,
@@ -469,7 +462,7 @@ class _GardenPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GardenPainter old) =>
-      old.hour != hour || old.grown != grown;
+      old.grown != grown || old.hour != hour || old.seed != seed;
 }
 
 class _SettingsSection extends StatelessWidget {
@@ -548,7 +541,7 @@ class _SettingsRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
           child: Row(
             children: [
-              Icon(icon, size: 24, color: color ?? p.text(p.leaf)),
+              Icon(icon, size: 24, color: color ?? p.text(p.accent)),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(

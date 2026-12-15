@@ -1,21 +1,34 @@
 import 'package:flutter/material.dart';
+import '../../../design_system/theme/theme_tint.dart';
 import '../../../l10n/app_localizations.dart';
 import 'onboarding_art.dart';
 import 'onboarding_landscape.dart';
 
 class OnboardingPalette {
   OnboardingPalette(BuildContext context)
-      : dark = Theme.of(context).brightness == Brightness.dark;
+      : dark = Theme.of(context).brightness == Brightness.dark,
+        seed = ThemeTint.of(context);
   final bool dark;
-  Color get background =>
-      dark ? const Color(0xFF1D2423) : const Color(0xFFF8FAF9);
-  Color get ink => dark ? const Color(0xFFF0F2ED) : const Color(0xFF252C29);
-  Color get muted => dark ? const Color(0xFFB3BDB7) : const Color(0xFF717A74);
-  Color get line => dark ? const Color(0xFF3D4741) : const Color(0xFFE2E7E2);
-  Color get selected =>
-      dark ? const Color(0xFF3C4A3F) : const Color(0xFFE9EFE6);
-  Color get card => dark ? const Color(0xFF252D2B) : Colors.white;
-  Color get accent => dark ? const Color(0xFFC5D6B9) : const Color(0xFF5C7355);
+
+  /// The colour of the chosen theme. Scenes are pulled towards it.
+  final Color seed;
+
+  /// A neutral colour with [amount] of the theme in it.
+  Color _mix(int day, int night, double amount, [double? atNight]) =>
+      Color.lerp(
+          Color(dark ? night : day), seed, dark ? atNight ?? amount : amount)!;
+
+  Color get background => _mix(0xFFFCFBF9, 0xFF181B1A, .07);
+  Color get ink => _mix(0xFF232624, 0xFFF6F5F1, .14, .07);
+  Color get muted => _mix(0xFF616562, 0xFFBBBFBB, .14, .12);
+  Color get line => _mix(0xFFF2F1EE, 0xFF303432, .12, .14);
+  Color get selected => _mix(0xFFFCFBF9, 0xFF262A28, .17, .24);
+  Color get card => _mix(0xFFFFFFFF, 0xFF1F2322, .015, .12);
+
+  /// What can be tapped, what is chosen and how far something has come.
+  Color get accent => dark
+      ? Color.lerp(seed, Colors.white, .42)!
+      : Color.lerp(seed, const Color(0xFF232624), .1)!;
 }
 
 class OnboardingScene extends StatefulWidget {

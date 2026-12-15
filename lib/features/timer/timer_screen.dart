@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../design_system/nature/place_marks.dart';
+import '../../design_system/nature/biome.dart';
 import 'package:flutter/services.dart';
 
+import '../../design_system/theme/theme_tint.dart';
 import '../../core/timer/timer_controller.dart';
 import '../../design_system/nature/landscape.dart';
 import '../../design_system/nature/nature.dart';
@@ -22,9 +25,8 @@ import 'widgets/timer_scene.dart';
 /// The whole screen is the place where the time passes: the numbers stand in
 /// the sky, the tree grows on the hill and the buttons lie on the ground.
 class TimerScreen extends StatefulWidget {
-  const TimerScreen({super.key, this.variant, this.showAppBar = true});
+  const TimerScreen({super.key, this.variant});
   final ThemeVariant? variant;
-  final bool showAppBar;
   @override
   State<TimerScreen> createState() => _TimerScreenState();
 }
@@ -90,9 +92,9 @@ class _TimerScreenState extends State<TimerScreen> {
       duration: growTime(context, 900),
       curve: Curves.easeInOutCubic,
       builder: (context, hour, _) {
-        final tone = SkyTone.at(hour);
+        final tone = SkyTone.of(context, hour);
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: widget.showAppBar && tone.isDark
+          value: tone.isDark
               ? SystemUiOverlayStyle.light
               : SystemUiOverlayStyle.dark,
           child: Scaffold(
@@ -106,10 +108,10 @@ class _TimerScreenState extends State<TimerScreen> {
                 onHorizontalDragEnd: (drag) {
                   final speed = drag.primaryVelocity ?? 0;
                   if (speed.abs() < 250) return;
-                  final next =
-                      controller.activeMode.index + (speed < 0 ? 1 : -1);
-                  if (next >= 0 && next < TimerMode.values.length) {
-                    _setMode(TimerMode.values[next]);
+                  final next = _modeOrder.indexOf(controller.activeMode) +
+                      (speed < 0 ? 1 : -1);
+                  if (next >= 0 && next < _modeOrder.length) {
+                    _setMode(_modeOrder[next]);
                   }
                 },
                 child: Stack(
@@ -123,16 +125,25 @@ class _TimerScreenState extends State<TimerScreen> {
                           day: scene.day,
                           wind: wind,
                           horizon: horizon,
+                          seed: ThemeTint.of(context),
                         ),
                       ),
                     ),
                     SafeArea(
-                      top: widget.showAppBar,
                       bottom: false,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (widget.showAppBar) _header(tone),
+                          if (ModalRoute.canPopOf(context) ?? false)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: BackButton(color: tone.ink),
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 12),
                           _modes(tone),
                           Expanded(child: _reading(tone, scene)),
                           SizedBox(
@@ -164,114 +175,28 @@ class _TimerScreenState extends State<TimerScreen> {
 
   // ─── Sky ──────────────────────────────────────────────────────────────
 
-  Widget _header(SkyTone tone) {
+  Widget _modes(SkyTone tone) {
     final l10n = AppLocalizations.of(context);
-    return SizedBox(
-      height: 56,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: IconTheme(
-          data: IconThemeData(color: tone.ink, size: 24),
-          child: Row(
-            children: [
-              if (Navigator.canPop(context))
-                IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  color: tone.ink,
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                ),
-              const Spacer(),
-              IconButton(
-                tooltip: l10n.hardMode,
-                color: tone.ink,
-                isSelected: controller.hardMode,
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  controller.toggleHardMode();
-                },
-                icon: const Icon(Icons.lock_open_rounded),
-                selectedIcon: const Icon(Icons.lock_rounded),
-              ),
-              IconButton(
-                tooltip: l10n.fullScreen,
-                color: tone.ink,
-                onPressed: () async {
-                  if (!await requirePremium(context)) return;
-                  if (!mounted) return;
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          LandscapeTimerScreen(variant: widget.variant),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.stay_current_landscape_rounded),
-              ),
-            ],
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: TextTabs(
+        color: tone.ink,
+        labels: [
+          l10n.timerTabStopwatch,
+          l10n.timerTabCountdown,
+          l10n.timerTabPomodoro,
+        ],
+        selected: _modeOrder.indexOf(controller.activeMode),
+        onSelected: (i) => _setMode(_modeOrder[i]),
       ),
     );
   }
 
-  Widget _modes(SkyTone tone) {
-    final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, widget.showAppBar ? 0 : 10, 12, 0),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          children: [
-            for (final (mode, label) in [
-              (TimerMode.stopwatch, l10n.timerTabStopwatch),
-              (TimerMode.countdown, l10n.timerTabCountdown),
-              (TimerMode.pomodoro, l10n.timerTabPomodoro),
-            ])
-              Semantics(
-                button: true,
-                selected: controller.activeMode == mode,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _setMode(mode),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 17,
-                            height: 1.3,
-                            fontWeight: FontWeight.w600,
-                            color: tone.ink.withValues(
-                                alpha: controller.activeMode == mode ? 1 : .62),
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        AnimatedContainer(
-                          duration: growTime(context, 240),
-                          curve: Curves.easeOutCubic,
-                          width: controller.activeMode == mode ? 22 : 0,
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: tone.ink,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  static const _modeOrder = [
+    TimerMode.stopwatch,
+    TimerMode.countdown,
+    TimerMode.pomodoro,
+  ];
 
   static String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -311,15 +236,16 @@ class _TimerScreenState extends State<TimerScreen> {
     return LayoutBuilder(
       builder: (context, box) => FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.topLeft,
+        alignment: Alignment.topCenter,
         child: SizedBox(
           width: box.maxWidth,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 26, 24, 8),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: small.copyWith(fontSize: 18)),
+                Text(label,
+                    textAlign: TextAlign.center,
+                    style: small.copyWith(fontSize: 18)),
                 Semantics(
                   button: edit != null,
                   child: GestureDetector(
@@ -328,7 +254,6 @@ class _TimerScreenState extends State<TimerScreen> {
                     child: SizedBox(
                       width: double.infinity,
                       child: FittedBox(
-                        alignment: Alignment.centerLeft,
                         child: Text(
                           _clock(_time),
                           textScaler: TextScaler.noScaling,
@@ -348,9 +273,7 @@ class _TimerScreenState extends State<TimerScreen> {
                 VineProgress(
                   value: scene.ring,
                   alive: running,
-                  color: tone.isDark
-                      ? const Color(0xFFA9C6A0)
-                      : const Color(0xFF45664A),
+                  color: Biome.at(context).trackOn(tone.isDark),
                   empty: tone.ink.withValues(alpha: .2),
                 ),
                 const SizedBox(height: 10),
@@ -382,13 +305,15 @@ class _TimerScreenState extends State<TimerScreen> {
     final rounds = math.max(1, controller.pomodoroLongBreakInterval);
     final all = controller.pomodoroCompletedWorkSessions;
     final done = all % rounds;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      runSpacing: 6,
       children: [
         for (var i = 0; i < math.min(rounds, 8); i++)
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: GrowthMark(
+            child: PlaceMark(
               size: 34,
               grown: i < done
                   ? 1
@@ -397,16 +322,13 @@ class _TimerScreenState extends State<TimerScreen> {
                       : 0,
               color: tone.ink,
               seed: tone.ink.withValues(alpha: .5),
-              bloom: i < done
-                  ? (tone.isDark
-                      ? const Color(0xFFE0A288)
-                      : const Color(0xFFB9603F))
-                  : null,
+              bloom: i < done ? Biome.at(context).bloom : null,
             ),
           ),
-        const SizedBox(width: 6),
-        Flexible(
-            child: Text(l10n.timerPomodoroCompletedWork(all), style: style)),
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Text(l10n.timerPomodoroCompletedWork(all), style: style),
+        ),
       ],
     );
   }
@@ -418,6 +340,7 @@ class _TimerScreenState extends State<TimerScreen> {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
+      alignment: WrapAlignment.center,
       children: [
         for (final value in const [5, 15, 25, 45])
           ChoicePill(
@@ -487,7 +410,7 @@ class _TimerScreenState extends State<TimerScreen> {
     return Column(
       children: [
         SizedBox(
-          height: 88 + 20 * MediaQuery.textScalerOf(context).scale(1),
+          height: 96,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(
@@ -552,23 +475,61 @@ class _TimerScreenState extends State<TimerScreen> {
           ),
         ),
         Expanded(
-          child: sessions == 0
-              ? const SizedBox.shrink()
-              : Center(
-                  child: TextButton(
-                    onPressed: _showHistory,
-                    child: Text(
-                      '${l10n.historyTitle} ($sessions)',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: tone.ink,
-                      ),
-                    ),
-                  ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: l10n.hardMode,
+                  color: tone.ink,
+                  isSelected: controller.hardMode,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    controller.toggleHardMode();
+                  },
+                  icon: const Icon(Icons.lock_open_rounded),
+                  selectedIcon: const Icon(Icons.lock_rounded),
                 ),
+                Expanded(
+                  child: sessions == 0
+                      ? const SizedBox.shrink()
+                      : Center(
+                          child: TextButton(
+                            onPressed: _showHistory,
+                            child: Text(
+                              '${l10n.historyTitle} ($sessions)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: tone.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+                IconButton(
+                  tooltip: l10n.fullScreen,
+                  color: tone.ink,
+                  onPressed: _openLandscape,
+                  icon: const Icon(Icons.stay_current_landscape_rounded),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
+    );
+  }
+
+  Future<void> _openLandscape() async {
+    if (!await requirePremium(context)) return;
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LandscapeTimerScreen(variant: widget.variant),
+      ),
     );
   }
 
@@ -792,7 +753,7 @@ class _TimerScreenState extends State<TimerScreen> {
     _sheet(
       title,
       (context, setState) => ChoiceList<String>(
-        color: NaturePalette(context).leaf,
+        color: NaturePalette(context).accent,
         selected: selected,
         onSelected: (id) => setState(() => selected = id),
         choices: [
@@ -841,13 +802,13 @@ class _TimerScreenState extends State<TimerScreen> {
               child: Row(
                 children: [
                   // The longer the session, the larger its plant.
-                  GrowthMark(
+                  PlaceMark(
                     size: 46,
                     grown: .6 +
                         .4 * (session.duration.inSeconds / 2700).clamp(0, 1),
-                    color: p.leaf,
-                    seed: p.leaf,
-                    bloom: session.assigned ? p.clay : null,
+                    color: Biome.of(p.seed).plantOn(p.dark),
+                    seed: Biome.of(p.seed).plantOn(p.dark),
+                    bloom: session.assigned ? Biome.of(p.seed).bloom : null,
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -887,7 +848,7 @@ class _TimerScreenState extends State<TimerScreen> {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: p.text(p.leaf),
+                          color: p.text(p.accent),
                         ),
                       ),
                     ),
@@ -927,7 +888,9 @@ class _ScenePainter extends CustomPainter {
     required this.day,
     required this.wind,
     required this.horizon,
+    required this.seed,
   }) : super(repaint: wind);
+  final Color seed;
   final double hour;
   final double day;
   final Animation<double> wind;
@@ -938,6 +901,7 @@ class _ScenePainter extends CustomPainter {
         canvas,
         Offset.zero & size,
         hour: hour,
+        seed: seed,
         sun: day,
         grown: day,
         wind: wind.value,
@@ -950,7 +914,10 @@ class _ScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScenePainter old) =>
-      old.hour != hour || old.day != day || old.horizon != horizon;
+      old.hour != hour ||
+      old.day != day ||
+      old.seed != seed ||
+      old.horizon != horizon;
 }
 
 /// A round button on the ground with its name below.
@@ -969,25 +936,29 @@ class _GroundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final on = onPressed != null;
+    // The icon says it; the name is read aloud and shown on a long press.
     return Semantics(
       button: true,
       enabled: on,
-      child: AnimatedOpacity(
-        duration: growTime(context, 200),
-        opacity: on ? 1 : .42,
-        child: InkResponse(
-          radius: 48,
-          onTap: !on
-              ? null
-              : () {
-                  HapticFeedback.lightImpact();
-                  onPressed!();
-                },
-          child: Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Column(
-              children: [
-                Container(
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: AnimatedOpacity(
+          duration: growTime(context, 200),
+          opacity: on ? 1 : .42,
+          child: InkResponse(
+            radius: 48,
+            onTap: !on
+                ? null
+                : () {
+                    HapticFeedback.lightImpact();
+                    onPressed!();
+                  },
+            child: Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Container(
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
@@ -996,23 +967,7 @@ class _GroundButton extends StatelessWidget {
                   ),
                   child: Icon(icon, size: 26, color: ink),
                 ),
-                const SizedBox(height: 5),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: 14,
-                          height: 1.25,
-                          fontWeight: FontWeight.w500,
-                          color: ink),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

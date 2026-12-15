@@ -10,7 +10,14 @@ import 'package:mira/features/finance/finance_screen.dart';
 import 'package:mira/features/finance/finance_wizard_screen.dart';
 import 'package:mira/features/habit/presentation/advanced_habit_wizard_screen.dart';
 import 'package:mira/features/habit/presentation/simple_habit_wizard_screen.dart';
+import 'package:mira/features/habit/presentation/widgets/today_widgets.dart';
+import 'package:mira/features/knitting/knitting_repository.dart';
+import 'package:mira/features/knitting/presentation/knitting_screen.dart';
+import 'package:mira/features/mood/mood_screen.dart';
+import 'package:mira/features/mood/presentation/mood_analytics_screen.dart';
+import 'package:mira/features/mood/presentation/mood_tone.dart';
 import 'package:mira/features/onboarding/presentation/onboarding_story_widgets.dart';
+import 'package:mira/features/profile/profile_screen.dart';
 import 'package:mira/features/profile/settings_screen.dart';
 import 'package:mira/features/schedule/presentation/weekly_schedule_screen.dart';
 import 'package:mira/features/schedule/presentation/widgets/event_sheet.dart';
@@ -38,6 +45,22 @@ void main() {
     'weekly': () =>
         const Scaffold(body: WeeklyScheduleScreen(isEmbedded: true)),
     'timer': () => const TimerScreen(),
+    'mood': () => const MoodScreen(),
+    'mood analysis': () => const MoodAnalyticsScreen(),
+    'profile': () => const ProfileScreen(),
+    'today': () => Scaffold(
+          body: TodayPage(
+            header: (ink) => Text('title', style: TextStyle(color: ink)),
+            headerHeight: 106,
+            onOpenMood: () {},
+            onOpenMoodAnalysis: () {},
+            onOpenGoals: () {},
+            onOpenWeek: () {},
+            itemCount: 12,
+            itemBuilder: (_, i) => SizedBox(height: 80, child: Text('$i')),
+          ),
+        ),
+    'knitting': () => const KnittingScreen(),
     'settings': () => SettingsScreen(
           onToggleTheme: () {},
           themeMode: ThemeMode.light,
@@ -96,10 +119,30 @@ void main() {
           (tester) async {
         await show(tester, entry.value(),
             size: size, text: text, language: language, dark: dark);
+        if (entry.key == 'knitting') {
+          await _knitSome(tester);
+        }
         if (entry.key == 'event sheet') {
           await tester.tap(find.text('open'));
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
+        }
+        if (entry.key == 'mood') {
+          // Along the strip of colours, and let go.
+          await tester.drag(find.byType(MoodToneBar), const Offset(120, 0));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 2));
+        }
+        if (entry.key == 'today') {
+          // All four scenes, and back to the first.
+          for (final way in [-1, -1, -1, 1, 1, 1]) {
+            expect(tester.takeException(), isNull);
+            await tester.fling(
+                find.byType(PageView), Offset(way * 200, 0), 1200);
+            for (var i = 0; i < 4; i++) {
+              await tester.pump(const Duration(milliseconds: 400));
+            }
+          }
         }
         expect(tester.takeException(), isNull);
         // Whatever a lazy list builds only further down.
@@ -150,4 +193,46 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
+}
+
+/// Two pieces, one of them waiting to be hung up, and the sheet for the next.
+Future<void> _knitSome(WidgetTester tester) async {
+  final basket = KnittingRepository.instance;
+  final start = DateTime(2026, 12, 1);
+  basket.clock = () => start;
+  await basket.reload();
+  addTearDown(() => basket.clock = DateTime.now);
+  Future<void> days(int from, int to) async {
+    for (var i = from; i < to; i++) {
+      basket.clock = () => start.add(Duration(days: i));
+      await basket.habitDone('a', basket.clock());
+      await basket.habitDone('b', basket.clock());
+      // Mood first: the stitches of the day take its colour.
+      await basket.moodOn(basket.clock(), i % 5 / 4);
+      await basket.financeEntry(null);
+      await basket.focused(const Duration(minutes: 50));
+    }
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+  }
+
+  await days(0, 3);
+  expect(basket.waiting, isNotNull);
+  await tester.ensureVisible(find.byType(OnboardingAction));
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byType(OnboardingAction));
+  await tester.pump(const Duration(milliseconds: 500));
+  expect(basket.waiting, isNull);
+  expect(tester.takeException(), isNull);
+  await tester.ensureVisible(find.byIcon(Icons.checkroom_outlined));
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(find.byIcon(Icons.checkroom_outlined));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  expect(tester.takeException(), isNull);
+  tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await days(3, 9);
 }

@@ -9,6 +9,7 @@ import 'data/finance_category_repository.dart';
 import 'data/transaction_model.dart';
 import 'data/transaction_repository.dart';
 import '../../design_system/nature/nature.dart';
+import '../../design_system/nature/nature_page.dart';
 import '../../design_system/nature/nature_form.dart';
 import '../../design_system/nature/nature_sheet.dart';
 import 'widgets/finance_sheets.dart';
@@ -112,25 +113,18 @@ class _FinanceAnalysisScreenState extends State<FinanceAnalysisScreen> {
     final p = NaturePalette(context);
     return Scaffold(
       backgroundColor: p.background,
-      appBar: AppBar(
-        backgroundColor: p.background,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        shape: const Border(),
-        centerTitle: false,
-        titleSpacing: 4,
-        title: Text(
-          isTr ? 'Finansal Analiz' : 'Finance Analytics',
-          style: FormText.heading(p).copyWith(fontSize: 20),
-        ),
-      ),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: p.leaf))
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 48),
+          ? Center(child: CircularProgressIndicator(color: p.accent))
+          : ScenePage(
+              sky: SavingsTreeCard.tone(p).top,
+              darkSky: SavingsTreeCard.tone(p).isDark,
+              sceneHeight: 330,
               children: [
-                _buildPeriod(p, locale, isTr),
-                SavingsTreeCard(income: incomeTotal, expense: expenseTotal),
+                SavingsTreeCard(
+                  income: incomeTotal,
+                  expense: expenseTotal,
+                  header: (ink) => _buildPeriod(ink, locale, isTr),
+                ),
                 if (_mode == PeriodMode.month)
                   BudgetPlanCard(
                     month: _selectedPeriod,
@@ -200,49 +194,27 @@ class _FinanceAnalysisScreenState extends State<FinanceAnalysisScreen> {
     });
   }
 
-  /// Month or year on the left, which one on the right.
-  Widget _buildPeriod(NaturePalette p, String locale, bool isTr) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 8, 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextTabs(
-                  labels: [
-                    isTr ? 'Aylık' : 'Monthly',
-                    isTr ? 'Yıllık' : 'Yearly'
-                  ],
-                  selected: _mode.index,
-                  onSelected: (i) =>
-                      setState(() => _mode = PeriodMode.values[i]),
-                ),
-              ),
+  Widget _buildPeriod(Color ink, String locale, bool isTr) => Column(
+        children: [
+          SceneBar(
+            ink: ink,
+            title: PeriodBar(
+              label: (_mode == PeriodMode.month
+                      ? DateFormat.yMMMM(locale)
+                      : DateFormat.y(locale))
+                  .format(_selectedPeriod),
+              color: ink,
+              onMove: _changePeriod,
+              onPick: _pickPeriod,
             ),
-            IconButton(
-              tooltip: isTr ? 'Önceki' : 'Previous',
-              onPressed: () => _changePeriod(-1),
-              icon: Icon(Icons.chevron_left_rounded, size: 26, color: p.ink),
-            ),
-            TextButton(
-              onPressed: _pickPeriod,
-              style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero, minimumSize: const Size(48, 48)),
-              child: Text(
-                (_mode == PeriodMode.month
-                        ? DateFormat.yMMM(locale)
-                        : DateFormat.y(locale))
-                    .format(_selectedPeriod),
-                style: FormText.option(p),
-              ),
-            ),
-            IconButton(
-              tooltip: isTr ? 'Sonraki' : 'Next',
-              onPressed: () => _changePeriod(1),
-              icon: Icon(Icons.chevron_right_rounded, size: 26, color: p.ink),
-            ),
-          ],
-        ),
+          ),
+          TextTabs(
+            labels: [isTr ? 'Aylık' : 'Monthly', isTr ? 'Yıllık' : 'Yearly'],
+            selected: _mode.index,
+            color: ink,
+            onSelected: (i) => setState(() => _mode = PeriodMode.values[i]),
+          ),
+        ],
       );
 
   void _showCategoryDetails(

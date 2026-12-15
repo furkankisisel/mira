@@ -185,7 +185,6 @@ class TextTabs extends StatelessWidget {
     final ink = color ?? NaturePalette(context).ink;
     return FittedBox(
       fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -212,7 +211,7 @@ class TextTabs extends StatelessWidget {
                           fontSize: 17,
                           height: 1.3,
                           fontWeight: FontWeight.w600,
-                          color: ink.withValues(alpha: i == selected ? 1 : .6),
+                          color: ink.withValues(alpha: i == selected ? 1 : .72),
                         ),
                       ),
                       const SizedBox(height: 5),
@@ -233,6 +232,68 @@ class TextTabs extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The month or year that is shown, with the ones before and after it. A tap on
+/// the name opens the choice of all.
+class PeriodBar extends StatelessWidget {
+  const PeriodBar({
+    super.key,
+    required this.label,
+    required this.onMove,
+    required this.onPick,
+    this.color,
+  });
+  final String label;
+
+  /// Gets -1 for the period before and 1 for the one after.
+  final ValueChanged<int> onMove;
+  final VoidCallback onPick;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = color ?? NaturePalette(context).ink;
+    final l10n = MaterialLocalizations.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          tooltip: l10n.previousMonthTooltip,
+          onPressed: () => onMove(-1),
+          icon: Icon(Icons.chevron_left_rounded, size: 26, color: ink),
+        ),
+        Flexible(
+          child: TextButton(
+            onPressed: onPick,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(48, 48),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 18,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -.3,
+                  color: ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: l10n.nextMonthTooltip,
+          onPressed: () => onMove(1),
+          icon: Icon(Icons.chevron_right_rounded, size: 26, color: ink),
+        ),
+      ],
     );
   }
 }

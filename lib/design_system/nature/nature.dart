@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'place_marks.dart';
+import 'biome.dart';
 
 import '../../features/onboarding/domain/personality_report.dart';
 import '../../features/onboarding/presentation/onboarding_landscape.dart';
@@ -19,8 +21,9 @@ class NaturePalette extends OnboardingPalette {
   @override
   Color get background => _background;
   @override
-  Color get card => dark ? _scheme.surfaceContainerHigh : Colors.white;
+  Color get card => dark ? _scheme.surfaceContainerHigh : _scheme.surface;
 
+  /// Plants, and money that comes in. What can be tapped is [accent].
   Color get leaf => SideColors(this, PersonalitySide.structure).strong;
   Color get clay => SideColors(this, PersonalitySide.people).strong;
   Color get sun => SideColors(this, PersonalitySide.curiosity).strong;
@@ -43,7 +46,7 @@ BoxDecoration natureBox(
   double radius = 20,
 }) {
   final p = NaturePalette(context);
-  final strong = color ?? p.leaf;
+  final strong = color ?? p.accent;
   return BoxDecoration(
     color: selected
         ? Color.alphaBlend(strong.withValues(alpha: p.dark ? .24 : .2), p.card)
@@ -210,6 +213,7 @@ class VineProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = NaturePalette(context);
+    final place = Biome.at(context);
     return Semantics(
       value: '${(value.clamp(0.0, 1.0) * 100).round()}%',
       child: RepaintBoundary(
@@ -221,14 +225,26 @@ class VineProgress extends StatelessWidget {
             curve: Curves.easeOutCubic,
             builder: (context, grown, _) => CustomPaint(
               size: Size(double.infinity, height),
-              painter: _VinePainter(
-                grown: grown,
-                time: time,
-                color: color ?? p.leaf,
-                empty: empty ?? p.empty,
-                bloom: p.sun,
-                heart: p.card,
-              ),
+              // The meadow grows a vine; every other place has its own
+              // journey along the line.
+              painter: place == Biome.meadow
+                  ? _VinePainter(
+                      grown: grown,
+                      time: time,
+                      color: color ?? place.plantOn(p.dark),
+                      empty: empty ?? p.empty,
+                      bloom: place.bloom,
+                      heart: p.card,
+                    )
+                  : PlaceTrackPainter(
+                      place: place,
+                      grown: grown,
+                      time: time,
+                      color: color ?? place.trackOn(p.dark),
+                      empty: empty ?? p.empty,
+                      bloom: place.bloom,
+                      heart: p.card,
+                    ),
             ),
           ),
         ),
@@ -304,7 +320,10 @@ class _VinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_VinePainter old) =>
-      old.grown != grown || old.color != color || old.empty != empty;
+      old.grown != grown ||
+      old.color != color ||
+      old.empty != empty ||
+      old.bloom != bloom;
 }
 
 /// The steps of a form as a row of plants: each finished step has grown, the

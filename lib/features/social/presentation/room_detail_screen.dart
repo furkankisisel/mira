@@ -282,7 +282,7 @@ class _RoomBodyState extends State<RoomBody> {
       builder: (context, today) {
         final isTr = Localizations.localeOf(context).languageCode == 'tr';
         final myUid = FirebaseAuth.instance.currentUser?.uid;
-        final world = RoomWorld.of(widget.room);
+        final world = RoomWorld.at(context);
         final habits =
             today.allHabits.where((h) => h.isScheduledForDate(_date)).toList();
 

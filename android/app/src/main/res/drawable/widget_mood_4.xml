@@ -1,27 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The colour 4 of 5 of the mood strip (mood_tone.dart), as a ball of yarn. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="64dp"
     android:height="64dp"
     android:viewportWidth="100"
     android:viewportHeight="100">
+    <clip-path android:pathData="M0,50a50,50 0,1 0,100 0a50,50 0,1 0,-100 0z" />
     <path
-        android:fillColor="#EBCB7E"
+        android:fillColor="#F0B04A"
         android:pathData="M0,50a50,50 0,1 0,100 0a50,50 0,1 0,-100 0z" />
-    <path
-        android:fillColor="#3B3A3F"
-        android:pathData="M29.2,42a4.3,4.3 0,1 0,8.6 0a4.3,4.3 0,1 0,-8.6 0z" />
-    <path
-        android:fillColor="#55D9785F"
-        android:pathData="M15.5,56a6.5,4 0,1 0,13 0a6.5,4 0,1 0,-13 0z" />
-    <path
-        android:fillColor="#3B3A3F"
-        android:pathData="M62.2,42a4.3,4.3 0,1 0,8.6 0a4.3,4.3 0,1 0,-8.6 0z" />
-    <path
-        android:fillColor="#55D9785F"
-        android:pathData="M71.5,56a6.5,4 0,1 0,13 0a6.5,4 0,1 0,-13 0z" />
-    <path
-        android:pathData="M36,61.5Q50,72.5 64,61.5"
-        android:strokeColor="#3B3A3F"
-        android:strokeLineCap="round"
-        android:strokeWidth="5.5" />
+    <group android:pivotX="50" android:pivotY="50" android:rotation="28.6">
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M-16,50a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M6,50a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M28,50a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M50,50a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M72,50a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+    </group>
+    <group android:pivotX="50" android:pivotY="50" android:rotation="-45.8">
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M-16,59a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M6,59a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M28,59a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M50,59a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M72,59a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+    </group>
+    <group android:pivotX="50" android:pivotY="50" android:rotation="97.4">
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M-16,68a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M6,68a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M28,68a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M50,68a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+        <path android:strokeColor="#B68538" android:strokeWidth="6" android:fillColor="#00000000" android:pathData="M72,68a22,115 0,1 0,44 0a22,115 0,1 0,-44 0z" />
+    </group>
 </vector>

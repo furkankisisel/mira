@@ -11,6 +11,8 @@ import '../../features/notifications/services/notification_service.dart';
 import '../language_manager.dart';
 import 'package:vibration/vibration.dart';
 
+import '../../features/knitting/knitting_repository.dart';
+
 /// Zamanlayıcı modları
 enum TimerMode { stopwatch, countdown, pomodoro }
 
@@ -766,6 +768,7 @@ class TimerController extends ChangeNotifier with WidgetsBindingObserver {
     bool addToPending = true,
   }) {
     if (duration <= Duration.zero) return;
+    unawaited(KnittingRepository.instance.focused(duration));
     final end = DateTime.now();
     final start = _currentStart ?? end.subtract(duration);
     _sessions.insert(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../design_system/theme/theme_tint.dart';
 import 'sky_painter.dart';
 
 /// A landscape at the top of the rhythm test and its result. When [hour]
@@ -83,14 +84,17 @@ class _RhythmSkyState extends State<RhythmSky> with TickerProviderStateMixin {
               child: RepaintBoundary(
                 child: CustomPaint(
                   painter: SkyPainter(
-                      hour: _hour, drift: _drift, groundHeight: 58),
+                      hour: _hour,
+                      drift: _drift,
+                      seed: ThemeTint.of(context),
+                      groundHeight: 58),
                 ),
               ),
             ),
             AnimatedBuilder(
               animation: _hour,
               builder: (context, _) =>
-                  widget.builder(context, SkyTone.at(_hour.value).ink),
+                  widget.builder(context, SkyTone.of(context, _hour.value).ink),
             ),
           ],
         ),

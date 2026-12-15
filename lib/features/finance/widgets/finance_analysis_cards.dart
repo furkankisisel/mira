@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../design_system/nature/place_marks.dart';
+import '../../../design_system/nature/biome.dart';
 
 import '../../../design_system/nature/landscape.dart';
 import '../../../design_system/nature/nature.dart';
@@ -28,9 +30,18 @@ bool _isTr(BuildContext context) =>
 /// What stayed of the income: the more, the larger the tree.
 class SavingsTreeCard extends StatelessWidget {
   const SavingsTreeCard(
-      {super.key, required this.income, required this.expense});
+      {super.key,
+      required this.income,
+      required this.expense,
+      required this.header});
   final double income;
   final double expense;
+
+  /// Stands in the sky, in the colour that is readable there.
+  final Widget Function(Color ink) header;
+
+  static double _hour(NaturePalette p) => p.dark ? 22.5 : 11.0;
+  static SkyTone tone(NaturePalette p) => SkyTone.at(_hour(p)).tinted(p.seed);
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +49,8 @@ class SavingsTreeCard extends StatelessWidget {
     final isTr = _isTr(context);
     final net = income - expense;
     final rate = income <= 0 ? 0.0 : (net / income).clamp(0.0, 1.0);
-    final hour = p.dark ? 22.5 : 11.0;
-    final ink = SkyTone.at(hour).ink;
+    final hour = _hour(p);
+    final ink = tone(p).ink;
     final percent = _percent(context, rate);
     final caption = income <= 0
         ? (isTr
@@ -65,48 +76,50 @@ class SavingsTreeCard extends StatelessWidget {
                 duration: growTime(context, 1800),
                 curve: Curves.easeOutCubic,
                 builder: (context, grown, child) => CustomPaint(
-                  painter: _SavingsPainter(grown, hour, wind),
+                  painter: _SavingsPainter(grown, hour, p.seed, wind),
                   child: child,
                 ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 264),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 120),
-                    child: FractionallySizedBox(
-                      alignment: Alignment.topLeft,
-                      widthFactor: .58,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isTr
-                                ? 'Net bakiye'
-                                : AppLocalizations.of(context).financeNet,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                              color: ink.withValues(alpha: .82),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '${net < 0 ? '-' : ''}${_money(context, net)}',
-                              style: TextStyle(
-                                fontSize: 46,
-                                height: 1.15,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -1.8,
-                                color: ink,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header(ink),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 120),
+                        child: FractionallySizedBox(
+                          alignment: Alignment.topLeft,
+                          widthFactor: .58,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isTr
+                                    ? 'Net bakiye'
+                                    : AppLocalizations.of(context).financeNet,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: ink.withValues(alpha: .82),
+                                ),
                               ),
-                            ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '${net < 0 ? '-' : ''}${_money(context, net)}',
+                                  style: TextStyle(
+                                    fontSize: 46,
+                                    height: 1.15,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -1.8,
+                                    color: ink,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
+                    ]),
               ),
             ),
           ),
@@ -123,9 +136,11 @@ class SavingsTreeCard extends StatelessWidget {
 }
 
 class _SavingsPainter extends CustomPainter {
-  _SavingsPainter(this.grown, this.hour, this.wind) : super(repaint: wind);
+  _SavingsPainter(this.grown, this.hour, this.seed, this.wind)
+      : super(repaint: wind);
   final double grown;
   final double hour;
+  final Color seed;
   final Animation<double> wind;
 
   @override
@@ -133,7 +148,9 @@ class _SavingsPainter extends CustomPainter {
         canvas,
         Offset.zero & size,
         hour: hour,
-        sun: .72,
+        seed: seed,
+        sun: .62,
+        arch: .24,
         grown: grown,
         wind: wind.value,
         treeAt: .78,
@@ -143,7 +160,7 @@ class _SavingsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SavingsPainter old) =>
-      old.grown != grown || old.hour != hour;
+      old.grown != grown || old.hour != hour || old.seed != seed;
 }
 
 /// The budget of the month, or the way to set one.
@@ -221,6 +238,12 @@ class CashFlowMeadow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: MeadowChart(
         values: values,
+        until: () {
+          final now = DateTime.now();
+          if (now.year != period.year) return null;
+          if (yearly) return now.month - 1;
+          return now.month == period.month ? now.day - 1 : null;
+        }(),
         titleOf: (i) => yearly
             ? DateFormat.yMMMM(locale).format(DateTime(period.year, i + 1))
             : DateFormat.MMMMd(locale)
@@ -236,8 +259,8 @@ class CashFlowMeadow extends StatelessWidget {
               },
         hint: Text(
           isTr
-              ? 'Filizler artıda, kökler ekside kapanan ${yearly ? 'ayları' : 'günleri'} gösterir'
-              : 'Sprouts are ${yearly ? 'months' : 'days'} that ended in plus, roots in minus',
+              ? 'Tepeler biriken, göl eksiye düşen parayı gösterir'
+              : 'Hills are money kept, the lake is where you went below zero',
           style: FormText.detail(p),
         ),
       ),
@@ -259,12 +282,8 @@ class _Part {
 /// The largest first; every category gets a colour of its own.
 List<_Part> _parts(BuildContext context, List<FinanceTransaction> transactions,
     List<FinanceCategory> categories) {
-  const colors = [
-    Color(0xFF6F9069), Color(0xFFCB7556), Color(0xFFE0B04C), //
-    Color(0xFF6C97BF), Color(0xFF9C8BC4), Color(0xFFD790A6),
-    Color(0xFF5FA096), Color(0xFFDE9A5A), Color(0xFF8A7B6C),
-    Color(0xFFA6AE62),
-  ];
+  // The colours of the theme's place.
+  final colors = Biome.at(context).palette;
   final known = {for (final c in categories) c.id: c};
   final sums = <String?, double>{};
   for (final tx in transactions) {
@@ -309,7 +328,11 @@ class CategoryWreath extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Row(
           children: [
-            GrowthMark(size: 34, grown: .6, color: p.leaf, seed: p.leaf),
+            PlaceMark(
+                size: 34,
+                grown: .6,
+                color: Biome.of(p.seed).trackOn(p.dark),
+                seed: Biome.of(p.seed).trackOn(p.dark)),
             const SizedBox(width: 14),
             Expanded(
               child: Text(

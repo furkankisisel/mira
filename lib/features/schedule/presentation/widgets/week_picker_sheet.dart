@@ -66,7 +66,7 @@ Future<DateTime?> showWeekPickerSheet({
     trailing: Builder(
       builder: (context) => ChoicePill(
         label: isTr ? 'Bu hafta' : 'This week',
-        color: NaturePalette(context).leaf,
+        color: NaturePalette(context).accent,
         onTap: () => Navigator.pop(context, now),
       ),
     ),
@@ -107,7 +107,7 @@ Future<DateTime?> showWeekPickerSheet({
           ),
           const SizedBox(height: 8),
           ChoiceList<DateTime>(
-            color: p.leaf,
+            color: p.accent,
             selected: chosen,
             onSelected: (week) => Navigator.pop(context, week),
             choices: [

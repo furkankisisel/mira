@@ -1,19 +1,26 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../l10n/app_localizations.dart';
+import '../nature/biome.dart';
+import '../nature/nature.dart';
+import '../nature/place_marks.dart';
 
-/// Ultra-modern, tactile, and aesthetic XP celebration banner with
-/// spring physics, glowing claymorphic capsule, and subtle particle sparkles.
+/// Experience that was earned: a small stone of the page drops in from the
+/// top, the plant of the theme's place grows in it, and a few pieces of the
+/// place (leaves, fish, sparks of lava) rise from it before it goes again.
 class XpCelebrationToast extends StatefulWidget {
-  final int amount;
-  final Color primaryColor;
-
   const XpCelebrationToast({
     super.key,
     required this.amount,
     required this.primaryColor,
   });
+  final int amount;
+
+  /// Kept for callers; the colours come from the theme's place.
+  final Color primaryColor;
 
   @override
   State<XpCelebrationToast> createState() => _XpCelebrationToastState();
@@ -21,108 +28,15 @@ class XpCelebrationToast extends StatefulWidget {
 
 class _XpCelebrationToastState extends State<XpCelebrationToast>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _scaleAnimation;
-  late final Animation<double> _slideAnimation;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<double> _particleAnimation;
-
-  final List<_SparkleParticle> _particles = [];
-  final math.Random _random = math.Random();
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  )..forward();
 
   @override
   void initState() {
     super.initState();
-
-    // Trigger crisp tactical haptic feedback
-    HapticFeedback.mediumImpact();
-
-    // Generate random particle trajectories
-    for (int i = 0; i < 8; i++) {
-      final angle = (i * (2 * math.pi / 8)) + (_random.nextDouble() * 0.4 - 0.2);
-      final distance = 36.0 + _random.nextDouble() * 24.0;
-      final size = 4.0 + _random.nextDouble() * 4.0;
-      _particles.add(
-        _SparkleParticle(
-          dx: math.cos(angle) * distance,
-          dy: math.sin(angle) * distance,
-          size: size,
-          icon: i % 2 == 0 ? '✦' : '★',
-        ),
-      );
-    }
-
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2600),
-    );
-
-    // Spring entrance scale (0.0 -> 1.08 -> 1.0)
-    _scaleAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 0.2, end: 1.06)
-            .chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 25,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.06, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
-        weight: 15,
-      ),
-      TweenSequenceItem(
-        tween: ConstantTween<double>(1.0),
-        weight: 45,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 0.85)
-            .chain(CurveTween(curve: Curves.easeInBack)),
-        weight: 15,
-      ),
-    ]).animate(_controller);
-
-    // Slide down from top, hold, then exit upwards
-    _slideAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(begin: -40.0, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 25,
-      ),
-      TweenSequenceItem(
-        tween: ConstantTween<double>(0.0),
-        weight: 60,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 0.0, end: -40.0)
-            .chain(CurveTween(curve: Curves.easeInCubic)),
-        weight: 15,
-      ),
-    ]).animate(_controller);
-
-    // Fade in quickly, hold, fade out at the very end
-    _fadeAnimation = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 0.0, end: 1.0)
-            .chain(CurveTween(curve: Curves.easeOut)),
-        weight: 15,
-      ),
-      TweenSequenceItem(
-        tween: ConstantTween<double>(1.0),
-        weight: 70,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
-        weight: 15,
-      ),
-    ]).animate(_controller);
-
-    // Particle burst timing (bursts out early and fades)
-    _particleAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.05, 0.45, curve: Curves.easeOutQuad),
-    );
-
-    _controller.forward();
+    HapticFeedback.lightImpact();
   }
 
   @override
@@ -133,129 +47,64 @@ class _XpCelebrationToastState extends State<XpCelebrationToast>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = NaturePalette(context);
+    final place = Biome.at(context);
     final l10n = AppLocalizations.of(context);
-
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) {
+      builder: (context, _) {
+        final t = _controller.value;
+        // In for a fifth, still for most of the time, out for the last.
+        final come = Curves.easeOutBack.transform((t / .18).clamp(0.0, 1.0));
+        final go =
+            Curves.easeInCubic.transform(((t - .84) / .16).clamp(0.0, 1.0));
+        final shown = (come - go).clamp(0.0, 1.0);
+        final grow =
+            Curves.easeOutCubic.transform(((t - .1) / .4).clamp(0.0, 1.0));
         return Opacity(
-          opacity: _fadeAnimation.value.clamp(0.0, 1.0),
+          opacity: shown,
           child: Transform.translate(
-            offset: Offset(0, _slideAnimation.value),
-            child: Transform.scale(
-              scale: _scaleAnimation.value,
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
+            offset: Offset(0, reduce ? 0 : -28 * (1 - come) - 20 * go),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 6, 18, 6),
+              decoration: BoxDecoration(
+                color: p.card,
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: p.dark ? .35 : .12),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Sparkle particle burst
-                  if (_particleAnimation.value < 1.0)
-                    ..._particles.map((p) {
-                      final pProgress = _particleAnimation.value;
-                      final currentDx = p.dx * pProgress;
-                      final currentDy = p.dy * pProgress;
-                      final pOpacity = (1.0 - pProgress).clamp(0.0, 1.0);
-
-                      return Positioned(
-                        left: currentDx,
-                        top: currentDy,
-                        child: Opacity(
-                          opacity: pOpacity,
-                          child: Text(
-                            p.icon,
-                            style: TextStyle(
-                              fontSize: p.size,
-                              color: const Color(0xFFFFD700),
-                              shadows: [
-                                Shadow(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.8),
-                                  blurRadius: 6,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-
-                  // Glowing claymorphic capsule
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFFF59E0B), // Vibrant Gold
-                          Color(0xFFD97706), // Amber
-                          Color(0xFFB45309), // Deep Amber
-                        ],
+                  SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: CustomPaint(
+                      painter: _GainPainter(
+                        place: place,
+                        grow: reduce ? 1 : grow,
+                        rise: reduce ? 0 : t,
+                        dark: p.dark,
+                        disc: Color.lerp(p.card, place.trackOn(p.dark), .16)!,
                       ),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
-                        width: 1.3,
-                      ),
-                      boxShadow: [
-                        // Ambient Gold Glow
-                        BoxShadow(
-                          color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.45 : 0.35),
-                          blurRadius: 18,
-                          spreadRadius: 1,
-                          offset: const Offset(0, 4),
-                        ),
-                        // Soft Depth Shadow
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.20),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Animated Star Badge
-                        Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.22),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.50),
-                              width: 1,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Text(
-                            '⚡',
-                            style: TextStyle(fontSize: 14),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-
-                        // Points text
-                        Text(
-                          l10n.xpEarned(widget.amount),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.4,
-                            decoration: TextDecoration.none,
-                            shadows: [
-                              Shadow(
-                                color: Color(0x66000000),
-                                blurRadius: 4,
-                                offset: Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                      ],
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    l10n.xpEarned(widget.amount),
+                    // Above the pages there is no text style to take after.
+                    style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+                      color: p.ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.none,
+                      letterSpacing: 0,
                     ),
                   ),
                 ],
@@ -268,16 +117,52 @@ class _XpCelebrationToastState extends State<XpCelebrationToast>
   }
 }
 
-class _SparkleParticle {
-  final double dx;
-  final double dy;
-  final double size;
-  final String icon;
-
-  _SparkleParticle({
-    required this.dx,
-    required this.dy,
-    required this.size,
-    required this.icon,
+class _GainPainter extends CustomPainter {
+  _GainPainter({
+    required this.place,
+    required this.grow,
+    required this.rise,
+    required this.dark,
+    required this.disc,
   });
+  final Biome place;
+  final double grow;
+  final double rise;
+  final bool dark;
+  final Color disc;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    canvas.drawCircle(c, size.width / 2, Paint()..color = disc);
+    canvas
+      ..save()
+      ..clipPath(Path()..addOval(Offset.zero & size));
+    final hour = dark ? 21.0 : 13.0;
+    place.paintPlant(canvas, Offset(c.dx, size.height - 6), grow,
+        size.height * .62, place.tone(hour), hour, 0);
+    canvas.restore();
+
+    // Pieces of the place rise out of the stone and fade.
+    final palette = place.palette;
+    for (var i = 0; i < 4; i++) {
+      final k = ((rise - .15 - i * .06) / .55).clamp(0.0, 1.0);
+      if (k <= 0 || k >= 1) continue;
+      final side = (i.isEven ? -1 : 1) * (6 + i * 3.0);
+      final at = c + Offset(side * k, -size.height * .2 - k * 24);
+      paintPlaceToken(
+          canvas,
+          place,
+          at,
+          -math.pi / 2 + side * .04,
+          8 * (1 - k * .4),
+          4 * (1 - k * .4),
+          palette[i % palette.length].withValues(alpha: 1 - k),
+          rise);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GainPainter old) =>
+      old.grow != grow || old.rise != rise || old.place != place;
 }

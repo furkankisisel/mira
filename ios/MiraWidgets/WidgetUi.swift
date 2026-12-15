@@ -274,7 +274,8 @@ struct HabitPill: View {
     }
 }
 
-/// The faces of mood_face.dart, `score` 1 (worst) to 5.
+/// The colours of the mood strip in mood_tone.dart, as balls of yarn:
+/// `score` 1 (worst) to 5.
 struct MoodFace: View {
     let score: Int
     let size: CGFloat
@@ -288,76 +289,29 @@ struct MoodFace: View {
         .frame(width: size, height: size)
     }
 
+    private static let stops: [UInt32] = [0xFF34304F, 0xFF4F6FA6, 0xFF79AE86, 0xFFF0B04A, 0xFFE0577E]
+    private static let threads: [UInt32] = [0xFF6A6590, 0xFF3C547E, 0xFF5B8465, 0xFFB68538, 0xFFAA425F]
+
     private func draw(in layer: GraphicsContext) {
         var layer = layer
-        let skins: [UInt32] = [0xFFA79BBE, 0xFF9DB5C6, 0xFFDCCFB2, 0xFFEBCB7E, 0xFFA9C495]
-        let skin = isFlat ? Tint.white : Tint(skins[score - 1])
-        layer.fill(circle(50, 50, 50, 50), with: .color(skin.color))
-        if score >= 4 && !isFlat {
-            let blush = GraphicsContext.Shading.color(Tint(0x55D9785F).color)
-            layer.fill(circle(22, 56, 6.5, 4), with: blush)
-            layer.fill(circle(78, 56, 6.5, 4), with: blush)
-        }
-        // On a tinted home screen only the shape is left: cut the features out.
+        let i = min(max(score, 1), 5) - 1
+        let ball = Path(ellipseIn: CGRect(x: 0, y: 0, width: 100, height: 100))
+        layer.fill(ball, with: .color(isFlat ? Tint.white.color : Tint(Self.stops[i]).color))
+        layer.clip(to: ball)
+        // On a tinted home screen only the shape is left: cut the threads out.
         if isFlat { layer.blendMode = .destinationOut }
-        let ink = GraphicsContext.Shading.color(Tint(0xFF3B3A3F).color)
-        let pen = StrokeStyle(lineWidth: 5.5, lineCap: .round)
-        switch score {
-        case 1:  // closed, sunken
-            layer.stroke(eyelid(33.5, 42, down: 4.5), with: ink, style: pen)
-            layer.stroke(eyelid(66.5, 42, down: 4.5), with: ink, style: pen)
-        case 5:  // closed with joy
-            layer.stroke(eyelid(33.5, 44, down: -6), with: ink, style: pen)
-            layer.stroke(eyelid(66.5, 44, down: -6), with: ink, style: pen)
-        default:
-            layer.fill(circle(33.5, 42, 4.3, 4.3), with: ink)
-            layer.fill(circle(66.5, 42, 4.3, 4.3), with: ink)
+        let thread = GraphicsContext.Shading.color(Tint(Self.threads[i]).color)
+        let pen = StrokeStyle(lineWidth: isFlat ? 5 : 6, lineCap: .round)
+        for (turn, shift) in [(0.5, 0.0), (-0.8, 9.0), (1.7, 18.0)] {
+            var wound = layer
+            wound.translateBy(x: 50, y: 50)
+            wound.rotate(by: .radians(turn))
+            for k in -2...2 {
+                let x = CGFloat(k) * 22 - 22
+                wound.stroke(
+                    Path(ellipseIn: CGRect(x: x, y: -115 + shift, width: 44, height: 230)),
+                    with: thread, style: pen)
+            }
         }
-        switch score {
-        case 1: layer.stroke(mouth(35, 69, bend: 47), with: ink, style: pen)
-        case 2: layer.stroke(mouth(36, 66.5, bend: 55.5), with: ink, style: pen)
-        case 3: layer.stroke(mouth(37, 64, bend: 64), with: ink, style: pen)
-        case 4: layer.stroke(mouth(36, 61.5, bend: 72.5), with: ink, style: pen)
-        default: layer.fill(laugh, with: ink)
-        }
-    }
-
-    private func circle(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> Path {
-        Path(ellipseIn: CGRect(x: x - rx, y: y - ry, width: 2 * rx, height: 2 * ry))
-    }
-
-    /// Half an ellipse, hanging down or, with a negative `down`, arching up.
-    private func eyelid(_ x: CGFloat, _ y: CGFloat, down: CGFloat) -> Path {
-        let k: CGFloat = 0.5523  // a quarter circle as a curve
-        var path = Path()
-        path.move(to: CGPoint(x: x - 6.5, y: y))
-        path.addCurve(
-            to: CGPoint(x: x, y: y + down),
-            control1: CGPoint(x: x - 6.5, y: y + down * k),
-            control2: CGPoint(x: x - 6.5 * k, y: y + down)
-        )
-        path.addCurve(
-            to: CGPoint(x: x + 6.5, y: y),
-            control1: CGPoint(x: x + 6.5 * k, y: y + down),
-            control2: CGPoint(x: x + 6.5, y: y + down * k)
-        )
-        return path
-    }
-
-    private func mouth(_ x: CGFloat, _ y: CGFloat, bend: CGFloat) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: x, y: y))
-        path.addQuadCurve(to: CGPoint(x: 100 - x, y: y), control: CGPoint(x: 50, y: bend))
-        return path
-    }
-
-    private var laugh: Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 35, y: 58))
-        path.addQuadCurve(to: CGPoint(x: 65, y: 58), control: CGPoint(x: 50, y: 60))
-        path.addQuadCurve(to: CGPoint(x: 50, y: 77), control: CGPoint(x: 62, y: 77))
-        path.addQuadCurve(to: CGPoint(x: 35, y: 58), control: CGPoint(x: 38, y: 77))
-        path.closeSubpath()
-        return path
     }
 }

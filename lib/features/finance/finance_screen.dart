@@ -13,7 +13,9 @@ import 'data/transaction_repository.dart';
 import 'finance_analysis_screen.dart';
 import 'finance_wizard_screen.dart';
 import '../../design_system/nature/nature.dart';
+import '../../design_system/nature/nature_charts.dart';
 import '../../design_system/nature/nature_form.dart';
+import '../../design_system/nature/nature_page.dart';
 import '../../design_system/nature/nature_sheet.dart';
 import 'widgets/finance_sheets.dart';
 import '../onboarding/presentation/onboarding_story_widgets.dart';
@@ -35,8 +37,7 @@ class FinanceScreen extends StatefulWidget {
   State<FinanceScreen> createState() => FinanceScreenState();
 }
 
-class FinanceScreenState extends State<FinanceScreen>
-    with SingleTickerProviderStateMixin {
+class FinanceScreenState extends State<FinanceScreen> {
   late final TransactionRepository _repo;
   late final FinanceCategoryRepository _catRepo;
   late final BudgetRepository _budgetRepo;
@@ -44,38 +45,12 @@ class FinanceScreenState extends State<FinanceScreen>
   bool _loading = true;
   double? _plannedMonthlySpend;
 
-  // Selected filter tab: 0 = All, 1 = Income, 2 = Expense
-  int _selectedFilterIndex = 0;
-  int _swipeDirection = 0;
-  double _horizontalDragDistance = 0;
+  /// Lists only what came in or only what went out; null lists everything.
+  TransactionType? _only;
 
-  void _nextFilterTab() {
-    if (_selectedFilterIndex < 2) {
-      HapticFeedback.selectionClick();
-      setState(() {
-        _swipeDirection = 1;
-        _selectedFilterIndex++;
-      });
-    }
-  }
-
-  void _prevFilterTab() {
-    if (_selectedFilterIndex > 0) {
-      HapticFeedback.selectionClick();
-      setState(() {
-        _swipeDirection = -1;
-        _selectedFilterIndex--;
-      });
-    }
-  }
-
-  void _setFilterTab(int index) {
-    if (_selectedFilterIndex == index) return;
+  void _show(TransactionType? only) {
     HapticFeedback.selectionClick();
-    setState(() {
-      _swipeDirection = index > _selectedFilterIndex ? 1 : -1;
-      _selectedFilterIndex = index;
-    });
+    setState(() => _only = only);
   }
 
   DateTime get currentMonth => _currentMonth;
@@ -234,109 +209,93 @@ class FinanceScreenState extends State<FinanceScreen>
     final expenseTotal =
         monthExpenses.fold<double>(0, (sum, e) => sum + e.amount);
 
-    // Filter items based on active tab: 0 = All, 1 = Income, 2 = Expense
-    List<FinanceTransaction> displayItems;
-    if (_selectedFilterIndex == 1) {
-      displayItems = monthIncomes;
-    } else if (_selectedFilterIndex == 2) {
-      displayItems = monthExpenses;
-    } else {
-      displayItems = _loading
-          ? const <FinanceTransaction>[]
-          : _repo.forMonth(_currentMonth);
-    }
+    final displayItems = switch (_only) {
+      TransactionType.income => monthIncomes,
+      TransactionType.expense => monthExpenses,
+      null =>
+        _loading ? const <FinanceTransaction>[] : _repo.forMonth(_currentMonth),
+    };
+    final p = NaturePalette(context);
 
     final catMap = {for (final c in _catRepo.all()) c.id: c};
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+          : ScenePage(
+              sky: LakeScene.skyOf(p),
+              darkSky: p.dark,
+              bottom: 28,
               onRefresh: _initializeData,
-              child: SafeArea(
-                bottom: false,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
-                  onHorizontalDragUpdate: (details) {
-                    _horizontalDragDistance += details.primaryDelta ?? 0;
-                  },
-                  onHorizontalDragEnd: (details) {
-                    final velocity = details.primaryVelocity ?? 0;
-                    if (_horizontalDragDistance < -35 || velocity < -120) {
-                      _nextFilterTab();
-                    } else if (_horizontalDragDistance > 35 || velocity > 120) {
-                      _prevFilterTab();
-                    }
-                    _horizontalDragDistance = 0;
-                  },
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    padding: const EdgeInsets.only(bottom: 110),
-                    children: [
-                      // ── 1. The lake: balance, income, expense and budget ──
-                      FinanceLakeCard(
-                        month: _currentMonth,
-                        income: incomeTotal,
-                        expense: expenseTotal,
-                        budget: _plannedMonthlySpend,
-                        onMonth: changeMonth,
-                        onBudget: _editBudget,
-                      ),
-
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 20, 12, 0),
-                        child: TextTabs(
-                          labels: [
-                            isTr ? 'Tümü' : 'All',
-                            isTr ? 'Gelirler' : 'Incomes',
-                            isTr ? 'Giderler' : 'Expenses',
-                          ],
-                          selected: _selectedFilterIndex,
-                          onSelected: _setFilterTab,
-                        ),
-                      ),
-
-                      // ── 5. Transactions List (Grouped by Day) ──
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, animation) {
-                          final inFromRight = _swipeDirection >= 0;
-                          final beginOffset = inFromRight
-                              ? const Offset(0.08, 0.0)
-                              : const Offset(-0.08, 0.0);
-                          return SlideTransition(
-                            position: Tween<Offset>(
-                              begin: beginOffset,
-                              end: Offset.zero,
-                            ).animate(animation),
-                            child: FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: ValueKey('tx_tab_$_selectedFilterIndex'),
-                          child: displayItems.isEmpty
-                              ? _buildEmptyState(isTr)
-                              : Column(
-                                  children: _days(displayItems, catMap, locale),
-                                ),
-                        ),
-                      ),
-                    ],
+              children: [
+                FinanceLakeCard(
+                  month: _currentMonth,
+                  income: incomeTotal,
+                  expense: expenseTotal,
+                  budget: _plannedMonthlySpend,
+                  onMonth: changeMonth,
+                  onPickMonth: showMonthPicker,
+                  onThisMonth: selectCurrentMonth,
+                  onAnalysis: openAnalysisScreen,
+                  onBudget: _editBudget,
+                  only: _only,
+                  onOnly: _show,
+                ),
+                if (displayItems.isNotEmpty || _only != null)
+                  _listTitle(p, isTr),
+                AnimatedSwitcher(
+                  duration: growTime(context, 220),
+                  child: KeyedSubtree(
+                    key: ValueKey((_only, _currentMonth)),
+                    child: displayItems.isEmpty
+                        ? _buildEmptyState(isTr)
+                        : Column(children: _days(displayItems, catMap, locale)),
                   ),
                 ),
-              ),
+              ],
             ),
     );
   }
+
+  /// What is listed, and the way back to everything.
+  Widget _listTitle(NaturePalette p, bool isTr) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 14, 12, 0),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  switch (_only) {
+                    null => isTr ? 'Hareketler' : 'Activity',
+                    TransactionType.income => isTr ? 'Gelirler' : 'Income',
+                    TransactionType.expense => isTr ? 'Giderler' : 'Expenses',
+                  },
+                  style: TextStyle(
+                    fontSize: 24,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -.6,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              if (_only != null)
+                TextButton(
+                  onPressed: () => _show(null),
+                  child: Text(
+                    isTr ? 'Tümünü göster' : 'Show all',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: p.text(p.accent),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 
   /// The transactions of a day share one card.
   List<Widget> _days(List<FinanceTransaction> items,
@@ -359,12 +318,12 @@ class FinanceScreenState extends State<FinanceScreen>
     return [
       for (final day in days.keys.toList()..sort((a, b) => b.compareTo(a))) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 10),
+          padding: const EdgeInsets.fromLTRB(24, 10, 24, 10),
           child: Row(
             children: [
               Expanded(
                 child: Text(DateFormat('d MMMM, EEEE', locale).format(day),
-                    style: FormText.heading(p)),
+                    style: FormText.option(p)),
               ),
               // The sum says something new only when there is more than one.
               if (days[day]!.length > 1)
@@ -432,23 +391,28 @@ class FinanceScreenState extends State<FinanceScreen>
 
   Widget _buildEmptyState(bool isTr) {
     final p = NaturePalette(context);
+    if (_only case final only?) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            isTr ? 'Henüz yok' : 'None yet',
+            style: FormText.detail(p).copyWith(fontSize: 16),
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            isTr ? 'Bu ay henüz kayıt yok' : 'Nothing recorded this month',
+            isTr ? 'Bu ay boş' : 'An empty month',
             style: FormText.heading(p).copyWith(fontSize: 22),
           ),
-          const SizedBox(height: 8),
-          Text(
-            isTr
-                ? 'İlk gelirini ya da harcamanı ekle, göl hareketlensin.'
-                : 'Add your first income or expense and the lake comes alive.',
-            style: FormText.detail(p).copyWith(fontSize: 16, height: 1.4),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           OnboardingAction(
             label: isTr ? 'İlk kaydını ekle' : 'Add first record',
             onPressed: () => _openAddTransaction(TransactionType.expense),

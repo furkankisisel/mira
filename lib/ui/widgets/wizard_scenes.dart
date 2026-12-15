@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../design_system/theme/theme_tint.dart';
 import '../../design_system/nature/nature.dart';
 import '../../features/rhythm/presentation/widgets/sky_painter.dart';
 
@@ -55,7 +56,7 @@ class SummitScene extends WizardScene {
           ? 4.4 + 1.2 * done
           : done < .5
               ? 4.6 + 3.6 * done
-              : 6.4 + 4 * (done - .5));
+              : 6.4 + 4 * (done - .5)).tinted(ThemeTint.of(context));
 
   double _done(double step) => (step / math.max(1, steps - 1)).clamp(0.0, 1.0);
 

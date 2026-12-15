@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../tokens/typography.dart';
 import '../tokens/radii.dart';
+import 'theme_tint.dart';
 import 'package:mira/l10n/app_localizations.dart';
 
 /// Theme variations based on different accent colors from our design system
@@ -28,17 +29,19 @@ class ThemeVariations {
     final base = ThemeData.light(useMaterial3: true);
     final config = variant.config;
 
-    final scheme = _withNeutralSurfaces(
+    final scheme = _withThemeSurfaces(
       ColorScheme.fromSeed(
         seedColor: config.primary,
         surface: config.lightSurface,
         surfaceContainerHighest: config.lightBackground,
       ),
+      config,
       isDark: false,
     );
 
     return base.copyWith(
       colorScheme: scheme,
+      extensions: [ThemeTint(config.primary)],
       scaffoldBackgroundColor: config.lightBackground,
       textTheme: AppTypography.build(base.textTheme),
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -64,7 +67,7 @@ class ThemeVariations {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: config.lightSurface,
         selectedColor: config.primary.withValues(alpha: 0.14),
         side: BorderSide(color: Colors.black.withValues(alpha: 0.08)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -74,27 +77,25 @@ class ThemeVariations {
         ),
       ),
       iconTheme: IconThemeData(color: config.primary),
+      // The bar is part of the page, not a band on top of it.
       appBarTheme: AppBarTheme(
-        backgroundColor: config.lightSurface,
+        backgroundColor: config.lightBackground,
         foregroundColor: scheme.onSurface,
         // Otherwise a transparent app bar counts as black and gets white icons.
         systemOverlayStyle: SystemUiOverlayStyle.dark
             .copyWith(statusBarColor: Colors.transparent),
         elevation: 0,
         scrolledUnderElevation: 0,
-        shadowColor: Colors.black.withValues(alpha: 0.05),
-        toolbarHeight: 64, // Slightly taller to accommodate 26px font
+        toolbarHeight: 60,
         centerTitle: false,
         titleTextStyle: GoogleFonts.outfit(
           color: scheme.onSurface,
-          fontSize: 26,
-          fontWeight: FontWeight.bold,
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -.5,
         ),
-        iconTheme: IconThemeData(color: config.primary, size: 28),
-        actionsIconTheme: IconThemeData(color: config.primary, size: 28),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-        ),
+        iconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+        actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 24),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: config.lightSurface,
@@ -174,18 +175,20 @@ class ThemeVariations {
     final base = ThemeData.dark(useMaterial3: true);
     final config = variant.config;
 
-    final scheme = _withNeutralSurfaces(
+    final scheme = _withThemeSurfaces(
       ColorScheme.fromSeed(
         seedColor: config.primary,
         brightness: Brightness.dark,
         surface: config.darkSurface,
         surfaceContainerHighest: config.darkBackground,
       ),
+      config,
       isDark: true,
     );
 
     return base.copyWith(
       colorScheme: scheme,
+      extensions: [ThemeTint(config.primary)],
       scaffoldBackgroundColor: config.darkBackground,
       textTheme: AppTypography.build(
         base.textTheme.apply(
@@ -216,7 +219,7 @@ class ThemeVariations {
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFF202321),
+        backgroundColor: config.dark(.17),
         selectedColor: config.primary.withValues(alpha: 0.22),
         side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -226,27 +229,25 @@ class ThemeVariations {
         ),
       ),
       iconTheme: IconThemeData(color: config.primary),
+      // The bar is part of the page, not a band on top of it.
       appBarTheme: AppBarTheme(
-        backgroundColor: config.darkSurface,
+        backgroundColor: config.darkBackground,
         foregroundColor: scheme.onSurface,
         // Otherwise a transparent app bar counts as black and gets white icons.
         systemOverlayStyle: SystemUiOverlayStyle.light
             .copyWith(statusBarColor: Colors.transparent),
         elevation: 0,
         scrolledUnderElevation: 0,
-        shadowColor: Colors.black.withValues(alpha: 0.2),
-        toolbarHeight: 64,
+        toolbarHeight: 60,
         centerTitle: false,
         titleTextStyle: GoogleFonts.outfit(
           color: scheme.onSurface,
-          fontSize: 26,
-          fontWeight: FontWeight.bold,
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -.5,
         ),
-        iconTheme: IconThemeData(color: config.primary, size: 28),
-        actionsIconTheme: IconThemeData(color: config.primary, size: 28),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-        ),
+        iconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+        actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 24),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: config.darkSurface,
@@ -321,33 +322,33 @@ class ThemeVariations {
     );
   }
 
-  /// Keeps theme choices as accents instead of letting their hue tint every
-  /// page and card. The palette is intentionally warm-neutral in light mode
-  /// and charcoal-neutral in dark mode.
-  static ColorScheme _withNeutralSurfaces(
-    ColorScheme scheme, {
+  /// Pages and cards carry a breath of the theme's colour, so that a theme is
+  /// seen everywhere and not only on a button.
+  static ColorScheme _withThemeSurfaces(
+    ColorScheme scheme,
+    ThemeConfig config, {
     required bool isDark,
   }) {
     if (isDark) {
       return scheme.copyWith(
-        surface: const Color(0xFF181A19),
-        surfaceContainerLowest: const Color(0xFF0C0D0C),
-        surfaceContainerLow: const Color(0xFF121413),
-        surfaceContainer: const Color(0xFF171918),
-        surfaceContainerHigh: const Color(0xFF1D201E),
-        surfaceContainerHighest: const Color(0xFF242725),
-        secondaryContainer: const Color(0xFF262927),
+        surface: config.darkSurface,
+        surfaceContainerLowest: config.dark(.04),
+        surfaceContainerLow: config.dark(.09),
+        surfaceContainer: config.dark(.12),
+        surfaceContainerHigh: config.dark(.16),
+        surfaceContainerHighest: config.dark(.21),
+        secondaryContainer: config.dark(.24),
       );
     }
 
     return scheme.copyWith(
-      surface: const Color(0xFFFFFFFF),
-      surfaceContainerLowest: const Color(0xFFFFFFFF),
-      surfaceContainerLow: const Color(0xFFFBFBF9),
-      surfaceContainer: const Color(0xFFF5F5F3),
-      surfaceContainerHigh: const Color(0xFFEFEFEC),
-      surfaceContainerHighest: const Color(0xFFE8E8E5),
-      secondaryContainer: const Color(0xFFF0F1EE),
+      surface: config.lightSurface,
+      surfaceContainerLowest: config.lightSurface,
+      surfaceContainerLow: config.light(.04),
+      surfaceContainer: config.light(.09),
+      surfaceContainerHigh: config.light(.12),
+      surfaceContainerHighest: config.light(.16),
+      secondaryContainer: config.light(.14),
     );
   }
 }
@@ -382,9 +383,8 @@ enum ThemeVariant {
     final l10n = AppLocalizations.of(context);
     final isTr = l10n.localeName.startsWith('tr');
     return switch (this) {
-      ThemeVariant.cotton => isTr
-          ? 'Nötr, huzurlu adaçayı ve doğal keten'
-          : l10n.themeCottonDesc,
+      ThemeVariant.cotton =>
+        isTr ? 'Nötr, huzurlu adaçayı ve doğal keten' : l10n.themeCottonDesc,
       ThemeVariant.terracotta => isTr
           ? 'Sıcak pişmiş kil ve doğal seramik dokusu'
           : 'Warm baked clay and earthy ceramic warmth',
@@ -426,78 +426,33 @@ enum ThemeVariant {
 /// Extension to get theme configuration for each variant
 extension ThemeVariantConfig on ThemeVariant {
   ThemeConfig get config => switch (this) {
-        ThemeVariant.cotton => const ThemeConfig(
-            primary: Color(0xFF5B6B4F),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
-        ThemeVariant.terracotta => const ThemeConfig(
-            primary: Color(0xFFC07355),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
-        ThemeVariant.fjord => const ThemeConfig(
-            primary: Color(0xFF4A6E82),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
-        ThemeVariant.sandstone => const ThemeConfig(
-            primary: Color(0xFF9E846A),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
-        ThemeVariant.moss => const ThemeConfig(
-            primary: Color(0xFF3F6D55),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
-        ThemeVariant.heather => const ThemeConfig(
-            primary: Color(0xFF7A688A),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
-        ThemeVariant.amber => const ThemeConfig(
-            primary: Color(0xFFC28135),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
-        ThemeVariant.basalt => const ThemeConfig(
-            primary: Color(0xFF525252),
-            lightBackground: Color(0xFFF8F8F6),
-            lightSurface: Color(0xFFFFFFFF),
-            darkBackground: Color(0xFF101110),
-            darkSurface: Color(0xFF181A19),
-          ),
+        ThemeVariant.cotton => const ThemeConfig(primary: Color(0xFF5B6B4F)),
+        ThemeVariant.terracotta =>
+          const ThemeConfig(primary: Color(0xFFC07355)),
+        ThemeVariant.fjord => const ThemeConfig(primary: Color(0xFF4A6E82)),
+        ThemeVariant.sandstone => const ThemeConfig(primary: Color(0xFF9E846A)),
+        ThemeVariant.moss => const ThemeConfig(primary: Color(0xFF3F6D55)),
+        ThemeVariant.heather => const ThemeConfig(primary: Color(0xFF7A688A)),
+        ThemeVariant.amber => const ThemeConfig(primary: Color(0xFFC28135)),
+        ThemeVariant.basalt => const ThemeConfig(primary: Color(0xFF525252)),
       };
 }
 
-/// Theme configuration class
+/// Theme configuration class. Everything else follows from [primary]: paper
+/// with a breath of the colour by day, charcoal with a glow of it at night.
 class ThemeConfig {
-  const ThemeConfig({
-    required this.primary,
-    required this.lightBackground,
-    required this.lightSurface,
-    required this.darkBackground,
-    required this.darkSurface,
-  });
+  const ThemeConfig({required this.primary});
 
   final Color primary;
-  final Color lightBackground;
-  final Color lightSurface;
-  final Color darkBackground;
-  final Color darkSurface;
+
+  /// [amount] of the theme's colour in the colour of a page.
+  Color light(double amount) =>
+      Color.lerp(const Color(0xFFFCFBF9), primary, amount)!;
+  Color dark(double amount) =>
+      Color.lerp(const Color(0xFF0E0F0E), primary, amount)!;
+
+  Color get lightBackground => light(.07);
+  Color get lightSurface => Color.lerp(Colors.white, primary, .015)!;
+  Color get darkBackground => dark(.07);
+  Color get darkSurface => dark(.13);
 }
