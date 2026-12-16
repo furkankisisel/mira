@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
-import 'package:flutter/services.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:mira/l10n/app_localizations.dart';
 import '../domain/habit_repository.dart';
 import '../domain/habit_types.dart';
 import '../domain/habit_model.dart';
+import '../../../design_system/nature/biome.dart';
+import '../../../design_system/nature/nature.dart';
+import '../../../design_system/nature/nature_charts.dart';
+import '../../../design_system/nature/nature_form.dart';
+import '../../../design_system/nature/nature_page.dart';
+import '../../../design_system/nature/nature_sheet.dart';
+import '../../rhythm/presentation/rhythm_shift_card.dart';
+import '../../rhythm/presentation/widgets/sky_painter.dart';
 
 class HabitAnalysisScreen extends StatefulWidget {
   final String habitTitle;
@@ -71,18 +77,14 @@ class _HabitAnalysisScreenState extends State<HabitAnalysisScreen> {
     }
   }
 
+  bool get _isTr => Localizations.localeOf(context).languageCode == 'tr';
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    // Canlı veriyi repository'den çek
     if (widget.habitId != null) {
       _liveHabit = _repo.findById(widget.habitId!);
     }
-    final HabitType? type = _liveHabit?.habitType;
-    final bool isTimer = type == HabitType.timer;
-
+    final bool isTimer = _liveHabit?.habitType == HabitType.timer;
     _buildWeeklyFromDailyLog(isTimer);
     _buildMonthlyFromDailyLog(isTimer);
     _buildYearlyFromDailyLog(isTimer);
@@ -98,1077 +100,453 @@ class _HabitAnalysisScreenState extends State<HabitAnalysisScreen> {
       l10n.weekdaysShortSat,
       l10n.weekdaysShortSun,
     ];
-
+    final p = NaturePalette(context);
+    final color = _liveHabit?.color ?? widget.habitColor;
+    final tone = _tone(p);
     return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        centerTitle: false,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leadingWidth: 56,
-        leading: Center(
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isDark ? colorScheme.surfaceContainerHigh : Colors.white,
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.12)
-                    : Colors.white.withValues(alpha: 0.95),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-                if (!isDark)
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    blurRadius: 2,
-                    offset: const Offset(0, -1),
-                  ),
-              ],
-            ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              iconSize: 18,
-              icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
-        ),
-        title: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            color: isDark ? colorScheme.surfaceContainerHigh : Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.white.withValues(alpha: 0.95),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-              if (!isDark)
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  blurRadius: 2,
-                  offset: const Offset(0, -1),
-                ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: widget.habitColor.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: _liveHabit?.emoji != null && _liveHabit!.emoji!.isNotEmpty
-                      ? Text(_liveHabit!.emoji!, style: const TextStyle(fontSize: 12))
-                      : Icon(widget.habitIcon, size: 12, color: widget.habitColor),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  widget.habitTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                    letterSpacing: -0.2,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 5),
-              Text(
-                '• ${l10n.analysis}',
-                style: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.5),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Habit info card
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFF1F5F9),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                  if (!isDark)
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
-                    ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  Hero(
-                    tag: 'habit_icon_${widget.habitTitle}',
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: widget.habitColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: widget.habitColor.withValues(alpha: 0.22),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: _liveHabit?.emoji != null && _liveHabit!.emoji!.isNotEmpty
-                            ? Text(_liveHabit!.emoji!, style: const TextStyle(fontSize: 32))
-                            : Icon(widget.habitIcon, color: widget.habitColor, size: 30),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    widget.habitTitle,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: colorScheme.onSurface,
-                      letterSpacing: -0.3,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  if (widget.habitDescription.trim().isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      widget.habitDescription,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        fontSize: 13,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Genel takvim ve seri widget'ları (üst bölüm)
-            _buildGeneralCalendar(withNav: true),
-            const SizedBox(height: 12),
-            _buildStreakRow(),
-
-            const SizedBox(height: 16),
-
-            // Zaman aralığı seçici (seri altı)
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.5)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFF1F5F9),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Expanded(child: _buildPeriodButton(l10n.weekly, 0)),
-                  Expanded(child: _buildPeriodButton(l10n.monthly, 1)),
-                  Expanded(child: _buildPeriodButton(l10n.yearly, 2)),
-                  Expanded(child: _buildPeriodButton(l10n.overall, 3)),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Başarı dağılımı donut ve aşağıdaki analizler
-            _buildSuccessDonut(),
-            const SizedBox(height: 16),
-
-            // İstatistik kartları (donut altında, seri kartları çıkarıldı)
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.5,
+      backgroundColor: p.background,
+      body: ScenePage(
+        sky: tone.top,
+        darkSky: tone.isDark,
+        sceneHeight: 300,
+        children: [
+          _scene(p, tone, color),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1) Toplam Başarılı Gün
-                _buildStatCard(
-                  l10n.totalSuccessfulDays,
-                  l10n.daysCount(_successfulDaysSelected()),
-                  '',
-                  Icons.check_circle_rounded,
-                  Theme.of(context).colorScheme.primary,
+                _streaks(p, color),
+                if (_liveHabit case final habit?) RhythmShiftCard(habit: habit),
+                FormSection(
+                  title: _isTr ? 'Takvim' : 'Calendar',
+                  detail: _liveHabit == null
+                      ? null
+                      : _isTr
+                          ? 'Bir güne dokunup o günü işaretleyebilir ya da değiştirebilirsin.'
+                          : 'Tap a day to mark it or change it.',
+                  child: _calendar(p, color),
                 ),
-                // 2) Toplam Başarısız Gün
-                _buildStatCard(
-                  l10n.totalUnsuccessfulDays,
-                  l10n.daysCount(_unsuccessfulDaysSelected()),
-                  '',
-                  Icons.cancel_rounded,
-                  Theme.of(context).colorScheme.error,
+                FormSection(
+                  title: _isTr ? 'Gidişat' : 'How it goes',
+                  child: _trend(p, color, l10n),
                 ),
-                // Seri kartları yukarı taşındı
-                // 5) Toplam Süre (zamanlayıcı) / Toplam İlerleme (diğer)
-                if (isTimer)
-                  _buildStatCard(
-                    l10n.totalDuration,
-                    '${_totalMinutesSelected()} ${widget.unit ?? 'min'}',
-                    '',
-                    Icons.access_time_rounded,
-                    Colors.teal,
-                  )
-                else
-                  _buildStatCard(
-                    l10n.totalProgress,
-                    _totalRawSelectedWithUnit(),
-                    '',
-                    Icons.insights_rounded,
-                    Colors.teal,
+                FormSection(
+                  title: l10n.badges,
+                  child: _badgeWrap(p, color),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  l10n.motivationBody(
+                    _selectedAvgPercent().round(),
+                    _motivationPeriodTextLocalized(l10n),
                   ),
+                  style: FormText.detail(p),
+                ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
 
-            const SizedBox(height: 24),
+  /// A morning garden by day, an evening one in the dark theme.
+  SkyTone _tone(NaturePalette p) => Biome.at(context).tone(p.dark ? 20.2 : 9.5);
 
-            const SizedBox(height: 8),
+  /// How every day of the calendar's month went: null for a day that does
+  /// not count, else 0 to 1 (and -1 for one that is still to come).
+  List<double?> _monthDays() {
+    final habit = _liveHabit;
+    final month = _calendarMonth;
+    final days = _daysInMonth(month.year, month.month);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return [
+      for (var d = 1; d <= days; d++)
+        () {
+          final date = DateTime(month.year, month.month, d);
+          if (habit == null) return null;
+          if (date.isAfter(today)) {
+            return date.isBefore(_parseIsoDate(habit.startDate)) ? null : -1.0;
+          }
+          if (!_isEffectiveDay(date, habit) ||
+              !habit.isScheduledForDate(date)) {
+            return null;
+          }
+          final key = _dateKey(date);
+          return _percentFor(habit, key, habit.dailyLog[key] ?? 0) / 100;
+        }()
+    ];
+  }
 
-            // Grafik
-            Container(
-              height: 300,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                    blurRadius: 12,
-                    offset: const Offset(0, 3),
-                  ),
-                  if (!isDark)
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
-                    ),
-                ],
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFF1F5F9),
-                  width: 1.2,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _selectedPeriod == 0
-                        ? l10n.weeklyProgress
-                        : _selectedPeriod == 1
-                            ? l10n.monthlyProgress
-                            : _selectedPeriod == 2
-                                ? l10n.yearlyProgress
-                                : l10n.overallProgress,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(child: _buildChart()),
-                ],
-              ),
+  Widget _scene(NaturePalette p, SkyTone tone, Color color) {
+    final days = _monthDays();
+    final counted = days.whereType<double>().where((v) => v >= 0).toList();
+    final done = counted.where((v) => v >= 1).length;
+    final habit = _liveHabit;
+    final emoji = (habit?.emoji ?? '').isEmpty ? null : habit!.emoji;
+    final month = DateFormat.MMMM(Localizations.localeOf(context).toString())
+        .format(_calendarMonth);
+    final clock = MediaQuery.paddingOf(context).top;
+    return ClipPath(
+      clipper: const ShoreClipper(),
+      child: SizedBox(
+        height: clock + 330,
+        child: NatureClock(
+          builder: (context, time) => CustomPaint(
+            painter: _GardenPainter(
+              days: days,
+              color: color,
+              tone: tone,
+              place: Biome.at(context),
+              time: time,
             ),
-
-            const SizedBox(height: 24),
-
-            // Rozetler (alışkanlık özel başarımlar)
-            _buildBadgesSection(),
-
-            const SizedBox(height: 24),
-
-            // Motivasyon bölümü
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : const Color(0xFFF1F5F9),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                    blurRadius: 12,
-                    offset: const Offset(0, 3),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SceneBar(
+                  ink: tone.ink,
+                  title: Text(
+                    _isTr ? 'Analiz' : 'Analysis',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.3,
+                        color: tone.ink),
                   ),
-                  if (!isDark)
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
-                    ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                  child: Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(6),
+                        width: 56,
+                        height: 56,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
+                          color: color.withValues(alpha: .28),
                         ),
-                        child: const Icon(
-                          Icons.lightbulb_outline_rounded,
-                          color: Colors.amber,
-                          size: 16,
-                        ),
+                        child: emoji == null
+                            ? Icon(widget.habitIcon, color: tone.ink)
+                            : Text(emoji,
+                                textScaler: TextScaler.noScaling,
+                                style: const TextStyle(fontSize: 28)),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        AppLocalizations.of(context).motivation,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              habit?.title ?? widget.habitTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 26,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -.7,
+                                  color: tone.ink),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              counted.isEmpty
+                                  ? (_isTr
+                                      ? '$month bahçesi henüz boş.'
+                                      : 'The $month garden is still empty.')
+                                  : _isTr
+                                      ? '$month: ${counted.length} günün $done tanesinde çiçek açtı.'
+                                      : '$month: $done of ${counted.length} days in bloom.',
+                              style: TextStyle(
+                                  fontSize: 15,
+                                  height: 1.35,
+                                  color: tone.ink.withValues(alpha: .8)),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    AppLocalizations.of(context).motivationBody(
-                      _selectedAvgPercent().round(),
-                      _motivationPeriodTextLocalized(
-                        AppLocalizations.of(context),
-                      ),
-                    ),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Trend bilgisi test verisi kaldırıldı
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _streaks(NaturePalette p, Color color) {
+    final current =
+        _liveHabit != null ? _currentStreakSelected() : widget.currentStreak;
+    final longest = _liveHabit != null ? _longestStreakAllHistory() : current;
+    final success = _completedDaysInAllHistory();
+    String days(int n) => _isTr ? '$n gün' : (n == 1 ? '1 day' : '$n days');
+    Widget tile(String label, String value) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -.5,
+                        color: p.text(color))),
+                const SizedBox(height: 2),
+                Text(label,
+                    maxLines: 2,
+                    style: FormText.detail(p).copyWith(fontSize: 13)),
+              ],
+            ),
+          ),
+        );
+    return IntrinsicHeight(
+        child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile(_isTr ? 'Şu anki seri' : 'Current streak', days(current)),
+        const SizedBox(width: 10),
+        tile(_isTr ? 'En uzun seri' : 'Longest streak', days(longest)),
+        const SizedBox(width: 10),
+        tile(_isTr ? 'Başarılı gün' : 'Days done', '$success'),
+      ],
+    ));
+  }
+
+  Widget _calendar(NaturePalette p, Color color) {
+    final locale = Localizations.localeOf(context).toString();
+    final month = _calendarMonth;
+    final days = _monthDays();
+    final lead = DateTime(month.year, month.month, 1).weekday - 1;
+    final now = DateTime.now();
+    final strong = p.text(color);
+    return Column(
+      children: [
+        PeriodBar(
+          label: DateFormat.yMMMM(locale).format(month),
+          onMove: (step) => setState(() =>
+              _calendarMonth = DateTime(month.year, month.month + step, 1)),
+          onPick: () =>
+              setState(() => _calendarMonth = DateTime(now.year, now.month, 1)),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final name in weekDays)
+              Expanded(
+                child: Center(
+                  child: Text(name,
+                      style: FormText.detail(p).copyWith(fontSize: 13)),
+                ),
+              ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildStatCard(
-    String title,
-    String value,
-    String subtitle,
-    IconData icon,
-    Color color,
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark
-            ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0xFFF1F5F9),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.8),
-              blurRadius: 2,
-              offset: const Offset(0, -1),
-            ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        const SizedBox(height: 6),
+        for (var row = 0; row * 7 < lead + days.length; row++)
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Icon(icon, color: color, size: 16),
-                ),
-              ),
-              if (subtitle.isNotEmpty)
-                Text(
-                  subtitle,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            title,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              fontSize: 17,
-              color: colorScheme.onSurface,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPeriodButton(String text, int index) {
-    final isSelected = _selectedPeriod == index;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => _selectedPeriod = index);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? colorScheme.primary : colorScheme.primary)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: colorScheme.primary.withValues(alpha: 0.3),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: isSelected
-                    ? colorScheme.onPrimary
-                    : colorScheme.onSurfaceVariant,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 13,
-              ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildChart() {
-    if (_selectedPeriod == 0) {
-      // Haftalık çubuk grafik
-      final bars = _computedWeekly;
-      return BarChart(
-        BarChartData(
-          alignment: BarChartAlignment.spaceAround,
-          maxY: 100,
-          barTouchData: BarTouchData(enabled: false),
-          titlesData: FlTitlesData(
-            show: true,
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                getTitlesWidget: (value, meta) {
-                  if (value.toInt() < weekDays.length) {
-                    return Text(
-                      weekDays[value.toInt()],
-                      style: Theme.of(context).textTheme.labelSmall,
-                    );
-                  }
-                  return const Text('');
-                },
-              ),
-            ),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 32,
-                interval: 25,
-                getTitlesWidget: (value, meta) {
-                  if (value % 25 == 0) {
-                    return Text(
-                      '${value.toInt()}%',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-            topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-          ),
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          barGroups: bars.asMap().entries.map((entry) {
-            return BarChartGroupData(
-              x: entry.key,
-              barRods: [
-                BarChartRodData(
-                  toY: entry.value.clamp(0, 100),
-                  color: widget.habitColor,
-                  width: 20,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(4),
-                    topRight: Radius.circular(4),
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
-        ),
-      );
-    } else {
-      // Aylık / Yıllık / Genel -> sütun (bar) grafik
-      final bars = (_selectedPeriod == 1
-              ? _computedMonthly
-              : _selectedPeriod == 2
-                  ? _computedYearly
-                  : _computedGeneral)
-          .asMap()
-          .entries
-          .toList();
-
-      final count = bars.length;
-      // adapt bar width: many bars -> narrow, few bars -> thicker
-      final barWidth = count > 20 ? 8.0 : (count > 12 ? 12.0 : 20.0);
-
-      String locale = Localizations.localeOf(context).languageCode;
-
-      Widget bottomTitleWidget(double value, TitleMeta meta) {
-        final idx = value.toInt();
-        if (idx < 0 || idx >= count) return const Text('');
-        if (_selectedPeriod == 0) {
-          // weekly handled earlier — shouldn't reach here
-          return Text(
-            weekDays[idx],
-            style: Theme.of(context).textTheme.labelSmall,
-          );
-        } else if (_selectedPeriod == 1) {
-          // monthly: show day numbers (1, 5, 10, 15, 20, 25, 30)
-          final day = idx + 1;
-          if (day == 1 || day % 5 == 0) {
-            return Text('$day', style: Theme.of(context).textTheme.labelSmall);
-          }
-          return const Text('');
-        } else if (_selectedPeriod == 2) {
-          // yearly: show month short names
-          final monthDate = DateTime(DateTime.now().year, idx + 1, 1);
-          final label = DateFormat.MMM(locale).format(monthDate);
-          return Text(label, style: Theme.of(context).textTheme.labelSmall);
-        } else {
-          // overall: show every Nth label to avoid crowding
-          final step = (count / 6).ceil();
-          if (step <= 0) return const Text('');
-          if (idx % step == 0) {
-            return Text(
-              '${idx + 1}',
-              style: Theme.of(context).textTheme.labelSmall,
-            );
-          }
-          return const Text('');
-        }
-      }
-
-      // Make the chart horizontally scrollable when there are many bars.
-      const double minGroupSpacing = 12.0;
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final double desiredWidth = math.max(
-            constraints.maxWidth,
-            (count * (barWidth + minGroupSpacing)) + 24.0,
-          );
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: desiredWidth,
-              child: BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: 100,
-                  barTouchData: BarTouchData(enabled: false),
-                  titlesData: FlTitlesData(
-                    show: true,
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: bottomTitleWidget,
-                        reservedSize: 32,
-                      ),
-                    ),
-                    leftTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 32,
-                        interval: 25,
-                        getTitlesWidget: (value, meta) {
-                          if (value % 25 == 0) {
-                            return Text(
-                              '${value.toInt()}%',
-                              style: Theme.of(context).textTheme.labelSmall,
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
-                      ),
-                    ),
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                  ),
-                  gridData: FlGridData(
-                    show: true,
-                    drawVerticalLine: false,
-                    getDrawingHorizontalLine: (value) => FlLine(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Theme.of(
-                              context,
-                            ).colorScheme.outline.withValues(alpha: 0.36)
-                          : Theme.of(
-                              context,
-                            ).colorScheme.outline.withValues(alpha: 0.20),
-                      strokeWidth: 1,
-                    ),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  barGroups: bars.map((entry) {
-                    final x = entry.key;
-                    final y = entry.value.clamp(0, 100).toDouble();
-                    return BarChartGroupData(
-                      x: x,
-                      barRods: [
-                        BarChartRodData(
-                          toY: y,
-                          color: widget.habitColor,
-                          width: barWidth,
-                          borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(4),
-                            topRight: Radius.circular(4),
+              for (var col = 0; col < 7; col++)
+                Expanded(
+                  child: () {
+                    final i = row * 7 + col - lead;
+                    if (i < 0 || i >= days.length) {
+                      return const SizedBox(height: 46);
+                    }
+                    final date = DateTime(month.year, month.month, i + 1);
+                    final value = days[i];
+                    final isToday = DateUtils.isSameDay(date, now);
+                    final done = value != null && value >= 1;
+                    final part = value != null && value > 0 && value < 1;
+                    final missed = value != null && value == 0;
+                    return Semantics(
+                      button: value != null && value >= 0,
+                      label: DateFormat.MMMMd(locale).format(date),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: value == null || value < 0
+                            ? null
+                            : () => _onCalendarDayTap(date),
+                        child: SizedBox(
+                          height: 46,
+                          child: Center(
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: done
+                                    ? strong
+                                    : missed
+                                        ? p.empty
+                                        : null,
+                                gradient: part
+                                    ? SweepGradient(
+                                        startAngle: -math.pi / 2,
+                                        endAngle: 3 * math.pi / 2,
+                                        stops: [value, value],
+                                        colors: [
+                                          strong.withValues(alpha: .55),
+                                          p.empty,
+                                        ],
+                                        transform: const GradientRotation(
+                                            -math.pi / 2),
+                                      )
+                                    : null,
+                                border: isToday
+                                    ? Border.all(color: p.ink, width: 1.6)
+                                    : null,
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: isToday
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: done
+                                      ? inkOn(strong)
+                                      : value == null || value < 0
+                                          ? p.muted.withValues(alpha: .6)
+                                          : p.ink,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     );
-                  }).toList(),
+                  }(),
                 ),
-              ),
-            ),
-          );
-        },
-      );
-    }
-  }
-
-  Widget _buildGeneralCalendar({bool withNav = false}) {
-    if (_liveHabit == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final l10n = AppLocalizations.of(context);
-    final habit = _liveHabit!;
-    final bool canEdit = widget.habitId != null;
-    final now = DateTime.now();
-    final int year = _calendarMonth.year;
-    final int month = _calendarMonth.month;
-    final int daysInMonth = _daysInMonth(year, month);
-    final DateTime firstOfMonth = DateTime(year, month, 1);
-    final int firstWeekday = firstOfMonth.weekday; // 1=Mon..7=Sun
-    final DateTime startDate = _parseIsoDate(habit.startDate);
-    final DateTime? endDate =
-        habit.endDate != null ? _parseIsoDate(habit.endDate!) : null;
-    final DateTime today = DateTime(now.year, now.month, now.day);
-
-    Color dayBg({
-      required bool success,
-      required bool disabled,
-      required bool partial,
-    }) {
-      if (disabled) return colorScheme.surfaceContainerHighest;
-      if (success) return widget.habitColor.withValues(alpha: 0.90);
-      if (partial) return widget.habitColor.withValues(alpha: 0.12);
-      return colorScheme.surface;
-    }
-
-    Color dayFg({
-      required bool success,
-      required bool disabled,
-      required bool partial,
-    }) {
-      if (disabled) return colorScheme.onSurfaceVariant;
-      if (success) return colorScheme.onPrimary;
-      if (partial) return widget.habitColor;
-      return colorScheme.onSurface;
-    }
-
-    Widget buildDayCell(int dayNumber) {
-      final DateTime date = DateTime(year, month, dayNumber);
-      final String dateKey = _dateKey(date);
-      final bool isToday = date.year == today.year &&
-          date.month == today.month &&
-          date.day == today.day;
-      final bool beforeStart = date.isBefore(startDate);
-      final bool afterEnd = endDate != null && date.isAfter(endDate);
-      final bool inFuture = date.isAfter(today);
-      final bool disabled = beforeStart || inFuture || afterEnd;
-      bool hasEntry = habit.dailyLog.containsKey(dateKey);
-      int progress = hasEntry ? (habit.dailyLog[dateKey] ?? 0) : 0;
-      if (!hasEntry && isToday) {
-        progress = habit.currentStreak;
-      }
-      final bool considered = hasEntry || (isToday && habit.isCompleted);
-      final bool success = !disabled &&
-          considered &&
-          HabitRepository.evaluateCompletionForProgress(habit, progress);
-      final bool partial = !success && considered && progress > 0;
-      final Color background = dayBg(
-        success: success,
-        disabled: disabled,
-        partial: partial,
-      );
-      final Color textColor = dayFg(
-        success: success,
-        disabled: disabled,
-        partial: partial,
-      );
-      final Color borderColor = disabled
-          ? colorScheme.outline.withValues(alpha: 0.12)
-          : success
-              ? widget.habitColor
-              : partial
-                  ? widget.habitColor.withValues(alpha: 0.40)
-                  : colorScheme.outline.withValues(alpha: 0.20);
-
-      Widget cell = Container(
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: borderColor),
-        ),
-        child: Text(
-          '$dayNumber',
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: textColor,
-            fontWeight: success ? FontWeight.w700 : FontWeight.w400,
-          ),
-        ),
-      );
-
-      if (!disabled && canEdit) {
-        cell = GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _onCalendarDayTap(date),
-          child: cell,
-        );
-      }
-
-      return cell;
-    }
-
-    List<Widget> buildGridCells() {
-      final cells = <Widget>[];
-      final headers = [
-        l10n.weekdaysShortMon,
-        l10n.weekdaysShortTue,
-        l10n.weekdaysShortWed,
-        l10n.weekdaysShortThu,
-        l10n.weekdaysShortFri,
-        l10n.weekdaysShortSat,
-        l10n.weekdaysShortSun,
-      ];
-      for (final h in headers) {
-        cells.add(
-          Center(
-            child: Text(
-              h,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        );
-      }
-
-      for (int i = 1; i < firstWeekday; i++) {
-        cells.add(const SizedBox());
-      }
-
-      for (int d = 1; d <= daysInMonth; d++) {
-        cells.add(buildDayCell(d));
-      }
-
-      while (cells.length % 7 != 0) {
-        cells.add(const SizedBox());
-      }
-      return cells;
-    }
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark
-            ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.8),
-              blurRadius: 2,
-              offset: const Offset(0, -1),
-            ),
-        ],
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0xFFF1F5F9),
-          width: 1.2,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (withNav)
-                Container(
-                  width: 32,
-                  height: 32,
-                  margin: const EdgeInsets.only(right: 6),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark
-                        ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.4)
-                        : const Color(0xFFF1F5F9),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    iconSize: 18,
-                    icon: const Icon(Icons.chevron_left_rounded),
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      setState(() {
-                        _calendarMonth = DateTime(
-                          _calendarMonth.year,
-                          _calendarMonth.month - 1,
-                          1,
-                        );
-                      });
-                    },
-                  ),
-                ),
-              Expanded(
-                child: Text(
-                  '${DateFormat.MMMM(Localizations.localeOf(context).languageCode).format(DateTime(year, month))} $year',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (withNav)
-                Container(
-                  width: 32,
-                  height: 32,
-                  margin: const EdgeInsets.only(left: 6, right: 6),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark
-                        ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.4)
-                        : const Color(0xFFF1F5F9),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    iconSize: 18,
-                    icon: const Icon(Icons.chevron_right_rounded),
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      setState(() {
-                        _calendarMonth = DateTime(
-                          _calendarMonth.year,
-                          _calendarMonth.month + 1,
-                          1,
-                        );
-                      });
-                    },
-                  ),
-                ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: widget.habitColor.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: widget.habitColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          l10n.successfulDayLegend,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          softWrap: false,
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 7,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 6,
-            mainAxisSpacing: 6,
-            childAspectRatio: 1.2,
-            children: buildGridCells(),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
-  // Removed unused hardcoded month name helper in favor of intl DateFormat.
+  Widget _trend(NaturePalette p, Color color, AppLocalizations l10n) {
+    final locale = Localizations.localeOf(context).toString();
+    final now = DateTime.now();
+    final values = switch (_selectedPeriod) {
+      0 => _computedWeekly,
+      1 => _computedMonthly,
+      2 => _computedYearly,
+      _ => _computedGeneral,
+    };
+    final start = _getDateRange(3).start;
+    String titleOf(int i) => switch (_selectedPeriod) {
+          0 => DateFormat.MMMMEEEEd(locale)
+              .format(_getDateRange(0).start.add(Duration(days: i))),
+          1 => DateFormat.MMMMd(locale)
+              .format(DateTime(now.year, now.month, i + 1)),
+          2 => DateFormat.yMMMM(locale).format(DateTime(now.year, i + 1)),
+          _ => DateFormat.yMMMM(locale)
+              .format(DateTime(start.year, start.month + i)),
+        };
+    final ticks = <int, String>{
+      if (_selectedPeriod == 0)
+        for (var i = 0; i < 7; i++) i: weekDays[i],
+      if (_selectedPeriod == 1)
+        for (final d in [1, 8, 15, 22, 29])
+          if (d <= values.length) (d - 1): '$d',
+      if (_selectedPeriod == 2)
+        for (final m in [0, 3, 6, 9])
+          m: DateFormat.MMM(locale).format(DateTime(now.year, m + 1)),
+      if (_selectedPeriod == 3 && values.isNotEmpty) ...{
+        0: DateFormat.yMMM(locale).format(start),
+        values.length - 1: DateFormat.MMM(locale).format(now),
+      },
+    };
+    final average = _selectedAvgPercent().round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextTabs(
+          labels: [l10n.weekly, l10n.monthly, l10n.yearly, l10n.overall],
+          selected: _selectedPeriod,
+          onSelected: (i) => setState(() => _selectedPeriod = i),
+          color: p.accent,
+        ),
+        const SizedBox(height: 16),
+        if (values.isEmpty)
+          Text(_isTr ? 'Henüz kayıt yok.' : 'Nothing recorded yet.',
+              style: FormText.detail(p))
+        else
+          MeadowChart(
+            key: ValueKey(_selectedPeriod),
+            values: values,
+            until: switch (_selectedPeriod) {
+              0 => now.weekday - 1,
+              1 => now.day - 1,
+              2 => now.month - 1,
+              _ => null,
+            },
+            titleOf: titleOf,
+            format: (v) => _isTr ? '%${v.round()}' : '${v.round()}%',
+            ticks: ticks,
+            hint: Text(
+              _isTr ? 'Ortalama %$average' : '$average% on average',
+              style: FormText.heading(p),
+            ),
+          ),
+        const SizedBox(height: 16),
+        FactList(facts: [
+          (l10n.totalSuccessfulDays, '${_successfulDaysSelected()}', null),
+          (l10n.totalUnsuccessfulDays, '${_unsuccessfulDaysSelected()}', null),
+          if (_liveHabit != null && _liveHabit!.habitType != HabitType.simple)
+            (l10n.totalProgress, _totalRawSelectedWithUnit(), null),
+        ]),
+      ],
+    );
+  }
+
+  Widget _badgeWrap(NaturePalette p, Color color) {
+    final badges = _badges();
+    if (badges.isEmpty) return const SizedBox.shrink();
+    final strong = p.text(color);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final b in badges)
+          Semantics(
+            selected: b.achieved,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 42),
+              padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+              decoration: BoxDecoration(
+                color: b.achieved ? strong : p.card,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(b.achieved ? Icons.check_rounded : b.icon,
+                      size: 18, color: b.achieved ? inkOn(strong) : p.muted),
+                  const SizedBox(width: 8),
+                  Text(b.title,
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: b.achieved ? inkOn(strong) : p.muted)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   Future<void> _onCalendarDayTap(DateTime date) async {
     if (!mounted || _liveHabit == null || widget.habitId == null) return;
@@ -1260,450 +638,53 @@ class _HabitAnalysisScreenState extends State<HabitAnalysisScreen> {
       }
     }
 
-    int? result;
-    result = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) {
-        return _ManualValueDialog(
-          habit: habit,
-          date: date,
-          initialValue: initialValue,
-          formattedDate: formattedDate,
-          effectiveUnitLabel: effectiveUnitLabel,
-          targetText: targetText,
-          ruleHint: ruleHint,
-          habitColor: widget.habitColor,
-          l10n: l10n,
-          theme: theme,
-        );
-      },
+    var value = initialValue;
+    final controller = TextEditingController(text: '$initialValue');
+    final result = await showNatureSheet<int>(
+      context,
+      title: formattedDate,
+      detail: ruleHint ?? l10n.enterValueTitle,
+      builder: (sheet, setState) => NumberStepper(
+        value: value,
+        min: 0,
+        max: 100000,
+        label: effectiveUnitLabel.isEmpty
+            ? '$value'
+            : '$value $effectiveUnitLabel',
+        controller: controller,
+        onChanged: (v) => setState(() => value = v),
+      ),
+      action: l10n.save,
+      onAction: () => value,
     );
+    controller.dispose();
     return result;
   }
 
-  Widget _buildBadgesSection() {
-    if (_liveHabit == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final habit = _liveHabit!;
-
-    // Stats for badges
-    final longest = _longestStreakAllHistory();
-    final totalSuccess = _completedDaysInAllHistory();
-    int totalRaw = 0;
-    habit.dailyLog.forEach((_, v) => totalRaw += v);
-
-    // Define badges based on habit type
-    final List<_Badge> badges = [];
-    // Streak badges
+  List<_Badge> _badges() {
+    final habit = _liveHabit;
+    if (habit == null) return const [];
     final l10n = AppLocalizations.of(context);
-    badges.addAll([
-      _Badge(l10n.streakDays(3), Icons.local_fire_department, 3, longest >= 3),
-      _Badge(l10n.streakDays(7), Icons.local_fire_department, 7, longest >= 7),
-      _Badge(
-        l10n.streakDays(30),
-        Icons.local_fire_department,
-        30,
-        longest >= 30,
-      ),
-    ]);
-
-    if (habit.habitType == HabitType.timer) {
-      // Minute milestones
-      badges.addAll([
-        _Badge('100 ${l10n.minutes}', Icons.timer, 100, totalRaw >= 100),
-        _Badge('500 ${l10n.minutes}', Icons.timer, 500, totalRaw >= 500),
-        _Badge('1000 ${l10n.minutes}', Icons.timer, 1000, totalRaw >= 1000),
-      ]);
-    } else if (habit.habitType == HabitType.numerical) {
-      // Total units milestones
-      badges.addAll([
-        _Badge(
-          '100 ${habit.unit ?? ''}'.trim(),
-          Icons.auto_graph,
-          100,
-          totalRaw >= 100,
-        ),
-        _Badge(
-          '500 ${habit.unit ?? ''}'.trim(),
-          Icons.auto_graph,
-          500,
-          totalRaw >= 500,
-        ),
-        _Badge(
-          '1000 ${habit.unit ?? ''}'.trim(),
-          Icons.auto_graph,
-          1000,
-          totalRaw >= 1000,
-        ),
-      ]);
-    } else {
-      // Simple habit: total successful days
-      badges.addAll([
-        _Badge(
-          l10n.successfulDaysCount(10),
-          Icons.verified,
-          10,
-          totalSuccess >= 10,
-        ),
-        _Badge(
-          l10n.successfulDaysCount(25),
-          Icons.verified,
-          25,
-          totalSuccess >= 25,
-        ),
-        _Badge(
-          l10n.successfulDaysCount(50),
-          Icons.verified,
-          50,
-          totalSuccess >= 50,
-        ),
-      ]);
-    }
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark
-            ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.8),
-              blurRadius: 2,
-              offset: const Offset(0, -1),
-            ),
-        ],
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0xFFF1F5F9),
-          width: 1.2,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.emoji_events_rounded, color: Colors.amber, size: 16),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                AppLocalizations.of(context).badges,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: badges.map((b) => _buildBadgeChip(b, theme)).toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBadgeChip(_Badge b, ThemeData theme) {
-    final colorScheme = theme.colorScheme;
-    final bg = b.achieved
-        ? widget.habitColor.withValues(alpha: 0.15)
-        : colorScheme.surfaceContainerHighest;
-    final border = b.achieved ? widget.habitColor : colorScheme.outline;
-    final fg = b.achieved ? widget.habitColor : colorScheme.onSurfaceVariant;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(b.icon, color: fg, size: 18),
-          const SizedBox(width: 8),
-          Text(
-            b.title,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: fg,
-              fontWeight: b.achieved ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-          if (b.achieved) ...[
-            const SizedBox(width: 6),
-            Icon(Icons.check_circle, color: fg, size: 16),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSuccessDonut() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final success = _successfulDaysSelected();
-    final fail = _unsuccessfulDaysSelected();
-    final total = (success + fail);
-    final pct = total > 0 ? (success * 100.0 / total) : 0.0;
-
-    return Container(
-      height: 220,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDark
-            ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-          if (!isDark)
-            BoxShadow(
-              color: Colors.white.withValues(alpha: 0.8),
-              blurRadius: 2,
-              offset: const Offset(0, -1),
-            ),
-        ],
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : const Color(0xFFF1F5F9),
-          width: 1.2,
-        ),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          PieChart(
-            PieChartData(
-              centerSpaceRadius: 60,
-              sectionsSpace: 2,
-              startDegreeOffset: -90,
-              sections: [
-                PieChartSectionData(
-                  value: success.toDouble(),
-                  color: colorScheme.primary,
-                  showTitle: false,
-                  radius: 28,
-                ),
-                PieChartSectionData(
-                  value: fail.toDouble(),
-                  color: colorScheme.error.withValues(alpha: 0.85),
-                  showTitle: false,
-                  radius: 28,
-                ),
-              ],
-            ),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                Localizations.localeOf(context).languageCode == 'tr'
-                    ? '%${pct.round()}'
-                    : '${pct.round()}%',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                AppLocalizations.of(context).success,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStreakRow() {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-                if (!isDark)
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    blurRadius: 2,
-                    offset: const Offset(0, -1),
-                  ),
-              ],
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : const Color(0xFFF1F5F9),
-                width: 1.2,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.whatshot_rounded,
-                          color: Colors.orange,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        AppLocalizations.of(context).longestStreak,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  AppLocalizations.of(
-                    context,
-                  ).daysCount(_longestStreakAllHistory()),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.6)
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-                if (!isDark)
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    blurRadius: 2,
-                    offset: const Offset(0, -1),
-                  ),
-              ],
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : const Color(0xFFF1F5F9),
-                width: 1.2,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.trending_up_rounded,
-                          color: Colors.blue,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        AppLocalizations.of(context).currentStreak,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  AppLocalizations.of(
-                    context,
-                  ).daysCount(_currentStreakSelected()),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
+    final longest = _longestStreakAllHistory();
+    final success = _completedDaysInAllHistory();
+    var total = 0;
+    habit.dailyLog.forEach((_, v) => total += v);
+    final unit = habit.habitType == HabitType.timer
+        ? l10n.minutes
+        : (habit.unit ?? '').trim();
+    return [
+      for (final n in [3, 7, 30])
+        _Badge(l10n.streakDays(n), Icons.local_fire_department_outlined, n,
+            longest >= n),
+      if (habit.habitType == HabitType.timer ||
+          habit.habitType == HabitType.numerical)
+        for (final n in [100, 500, 1000])
+          _Badge('$n $unit'.trim(), Icons.auto_graph_rounded, n, total >= n)
+      else
+        for (final n in [10, 25, 50])
+          _Badge(l10n.successfulDaysCount(n), Icons.verified_outlined, n,
+              success >= n),
+    ];
   }
 
   DateTimeRange _getDateRange(int period) {
@@ -2109,177 +1090,123 @@ class _HabitAnalysisScreenState extends State<HabitAnalysisScreen> {
   }
 }
 
-class _ManualValueDialog extends StatefulWidget {
-  final Habit habit;
-  final DateTime date;
-  final int initialValue;
-  final String formattedDate;
-  final String effectiveUnitLabel;
-  final String targetText;
-  final String? ruleHint;
-  final Color habitColor;
-  final AppLocalizations l10n;
-  final ThemeData theme;
-
-  const _ManualValueDialog({
-    required this.habit,
-    required this.date,
-    required this.initialValue,
-    required this.formattedDate,
-    required this.effectiveUnitLabel,
-    required this.targetText,
-    required this.ruleHint,
-    required this.habitColor,
-    required this.l10n,
-    required this.theme,
-  });
-
-  @override
-  State<_ManualValueDialog> createState() => _ManualValueDialogState();
-}
-
-class _ManualValueDialogState extends State<_ManualValueDialog> {
-  late TextEditingController _controller;
-  String? _errorText;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialValue.toString());
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = widget.theme.colorScheme;
-    final int? parsed = int.tryParse(_controller.text.trim());
-    final double progress = widget.habit.targetCount > 0 && parsed != null
-        ? (parsed / widget.habit.targetCount).clamp(0.0, 1.0)
-        : 0.0;
-
-    return AlertDialog(
-      title: Text(widget.l10n.enterValueTitle),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.formattedDate,
-            style: widget.theme.textTheme.labelMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: widget.habit.unit ?? widget.l10n.valueLabel,
-              border: const OutlineInputBorder(),
-              errorText: _errorText,
-            ),
-            onChanged: (_) {
-              setState(() {
-                _errorText = null;
-              });
-            },
-            onSubmitted: (_) {
-              final int? submitted = int.tryParse(_controller.text.trim());
-              if (submitted == null) {
-                setState(() {
-                  _errorText = widget.l10n.invalidValue;
-                });
-                return;
-              }
-              Navigator.of(context).pop(submitted);
-            },
-          ),
-          if (widget.ruleHint != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.info_outline, size: 14),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    widget.ruleHint!,
-                    style: widget.theme.textTheme.labelSmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              minHeight: 6,
-              value: progress <= 0 ? 0 : progress,
-              backgroundColor: colorScheme.outline.withValues(alpha: 0.15),
-              valueColor: AlwaysStoppedAnimation(widget.habitColor),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${(progress * 100).round()}%',
-                style: widget.theme.textTheme.labelSmall?.copyWith(
-                  color: widget.habitColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                parsed != null
-                    ? '$parsed${widget.effectiveUnitLabel.isNotEmpty ? " ${widget.effectiveUnitLabel}" : ""}'
-                    : '0',
-                style: widget.theme.textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          child: Text(widget.l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () {
-            final int? value = int.tryParse(_controller.text.trim());
-            if (value == null) {
-              setState(() {
-                _errorText = widget.l10n.invalidValue;
-              });
-              return;
-            }
-            Navigator.of(context).pop(value);
-          },
-          child: Text(widget.l10n.save),
-        ),
-      ],
-    );
-  }
-}
-
 class _Badge {
   final String title;
   final IconData icon;
   final int threshold;
   final bool achieved;
   const _Badge(this.title, this.icon, this.threshold, this.achieved);
+}
+
+/// A garden of the month: one plant for every day, in bloom on a day that
+/// was done, a bud on a day partly done, a bare stem on a missed one and a
+/// seed in the ground for the days still to come.
+class _GardenPainter extends CustomPainter {
+  _GardenPainter({
+    required this.days,
+    required this.color,
+    required this.tone,
+    required this.place,
+    required this.time,
+  }) : super(repaint: time);
+
+  final List<double?> days;
+  final Color color;
+  final SkyTone tone;
+  final Biome place;
+  final Animation<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final t = time.value * 2 * math.pi;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tone.top, tone.bottom],
+        ).createShader(Offset.zero & size),
+    );
+    // The far land.
+    final far = Path()..moveTo(0, h);
+    for (var x = 0.0; x <= w; x += 6) {
+      far.lineTo(x, place.farLine(x / w, h * .66, h * .05, 1.3));
+    }
+    far
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(far, Paint()..color = tone.hillBack);
+    // The bed the plants grow in.
+    final ground = h * .8;
+    final bed = Path()..moveTo(0, h);
+    for (var x = 0.0; x <= w; x += 6) {
+      bed.lineTo(x, ground + math.sin(x / w * 3.2 + .6) * h * .018);
+    }
+    bed
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(bed, Paint()..color = tone.hillFront);
+
+    if (days.isEmpty) return;
+    // Two rows, so a month of plants still has room to bloom.
+    final perRow = (days.length / 2).ceil();
+    final gap = (w - 40) / perRow;
+    final stem = Paint()
+      ..color = Color.lerp(tone.hillFront, const Color(0xFF1F3A26), .55)!
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final petal = Paint()..color = color;
+    final heart = Paint()..color = const Color(0xFFF6D77A);
+    for (var i = 0; i < days.length; i++) {
+      final value = days[i];
+      if (value == null) continue;
+      final back = i < perRow;
+      final col = back ? i : i - perRow;
+      final x = 20 + gap * (col + .5) + (back ? 0 : gap * .25);
+      final base = ground + (back ? h * .015 : h * .1);
+      final scale = back ? .8 : 1.0;
+      if (value < 0) {
+        canvas.drawCircle(Offset(x, base - 1), 1.6 * scale,
+            Paint()..color = stem.color.withValues(alpha: .7));
+        continue;
+      }
+      final sway = math.sin(t + i * .7) * 2.2 * scale;
+      final tall = (value >= 1
+              ? 30.0
+              : value > 0
+                  ? 22.0
+                  : 12.0) *
+          scale;
+      final top = Offset(x + sway, base - tall);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, base)
+          ..quadraticBezierTo(x, base - tall * .5, top.dx, top.dy),
+        stem,
+      );
+      if (value >= 1) {
+        final r = 4.2 * scale;
+        for (var k = 0; k < 5; k++) {
+          final a = k * 2 * math.pi / 5 + i;
+          canvas.drawCircle(
+              top + Offset(math.cos(a), math.sin(a)) * r, r * .82, petal);
+        }
+        canvas.drawCircle(top, r * .62, heart);
+      } else if (value > 0) {
+        canvas.drawOval(
+            Rect.fromCenter(
+                center: top, width: 5.5 * scale, height: 8.5 * scale),
+            Paint()..color = Color.lerp(color, stem.color, .35)!);
+      } else {
+        canvas.drawLine(top, top + Offset(4 * scale, 2 * scale), stem);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GardenPainter old) =>
+      old.days != days || old.color != color || old.tone != tone;
 }

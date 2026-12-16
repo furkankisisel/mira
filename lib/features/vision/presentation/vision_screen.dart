@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'dart:io' as io;
 import 'dart:ui' as ui;
 import '../../habit/domain/habit_repository.dart';
-import '../../habit/domain/habit_model.dart';
-import '../../habit/domain/habit_types.dart';
 import '../data/vision_model.dart';
 import '../../../design_system/theme/theme_variations.dart';
 import '../data/vision_repository.dart';
 import 'vision_wizard_screen.dart';
-import 'vision_edit_screen.dart';
+import 'vision_cards.dart';
+import 'vision_share.dart';
+import '../../../design_system/nature/nature.dart';
+import '../../../design_system/nature/nature_form.dart';
+import '../../../design_system/nature/nature_page.dart';
+import '../../../design_system/nature/nature_sheet.dart';
+import '../../habit/presentation/widgets/today_scenes.dart';
 import '../../../l10n/app_localizations.dart';
 import '../data/freeform_text_repository.dart';
 import '../data/freeform_text_model.dart';
@@ -20,9 +24,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/vision_template_repository.dart';
 import '../../../ui/premium_gate.dart';
 import '../../../design_system/components/primary_gradient_button.dart';
-import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:flutter/services.dart';
-import 'widgets/goal_summary_sheet.dart';
 
 class VisionScreen extends StatefulWidget {
   const VisionScreen({
@@ -132,450 +134,295 @@ class _VisionScreenState extends State<VisionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // If global theme is 'world', override locally to 'earth' so Vision and its popups share earth look.
-    final bool isDark = theme.brightness == Brightness.dark;
-    final ThemeData localTheme = Theme.of(context);
-    final colorScheme = localTheme.colorScheme;
-    final accent = localTheme.colorScheme.primary;
-
-    return Theme(
-      data: localTheme.copyWith(
-        floatingActionButtonTheme:
-            localTheme.floatingActionButtonTheme.copyWith(
-          backgroundColor: accent,
-          foregroundColor: localTheme.colorScheme.onPrimary,
-        ),
-      ),
-      child: Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          centerTitle: true,
-          titleTextStyle: TextStyle(
-            color: colorScheme.onSurface,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'Outfit',
-            letterSpacing: -0.2,
-          ),
-          title: Text(AppLocalizations.of(context).visionBoard),
-          leading: Center(
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                Navigator.of(context).maybePop();
-              },
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colorScheme.surfaceContainerHigh,
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(
-                      alpha: isDark ? 0.45 : 0.7,
-                    ),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color:
-                          Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                    BoxShadow(
-                      color:
-                          Colors.white.withValues(alpha: isDark ? 0.05 : 0.8),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: 16,
-                  color: colorScheme.onSurface,
-                ),
-              ),
+    return Scaffold(
+      body: StreamBuilder<List<Vision>>(
+        stream: _repo.stream,
+        initialData: _repo.all(),
+        builder: (context, snapshot) {
+          final visions = snapshot.data ?? const <Vision>[];
+          return ListenableBuilder(
+            listenable: Listenable.merge(
+                [HabitRepository.instance, VisionScene.chosen]),
+            builder: (context, _) => AnimatedSwitcher(
+              duration: growTime(context, 240),
+              child: _freeform
+                  ? KeyedSubtree(
+                      key: const ValueKey('vision_freeform_view'),
+                      child: _boardPage(visions))
+                  : KeyedSubtree(
+                      key: const ValueKey('vision_board_view'),
+                      child: _cardsPage(visions)),
             ),
-          ),
-          actions: [
-            // Freeform settings button
-            if (_freeform)
-              IconButton(
-                tooltip: AppLocalizations.of(context).visionSettingsTooltip,
-                icon: Icon(
-                  Icons.tune_rounded,
-                  size: 20,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                onPressed: () => _showFreeformSettings(context),
-              ),
-            // Quick Add button
-            IconButton(
-              tooltip: AppLocalizations.of(context).visionCreateTitle,
-              icon: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accent.withValues(alpha: 0.15),
-                ),
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 20,
-                  color: accent,
-                ),
-              ),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                if (_freeform) {
-                  _showCreateActions();
-                } else {
-                  _handleFabPress();
-                }
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            if (_freeform) {
-              _showCreateActions();
-            } else {
-              _handleFabPress();
-            }
-          },
-          icon: const Icon(Icons.add_rounded),
-          label: Text(
-            _freeform
-                ? AppLocalizations.of(context).add
-                : AppLocalizations.of(context).visionCreateTitle,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: _buildVisionSegmentedTabs(
-                theme,
-                colorScheme,
-                AppLocalizations.of(context),
-                isDark,
-                AppLocalizations.of(context).localeName.startsWith('tr'),
-              ),
-            ),
-            Expanded(
-              child: StreamBuilder<List<Vision>>(
-                stream: _repo.stream,
-                initialData: _repo.all(),
-                builder: (context, snapshot) {
-                  final visions = snapshot.data ?? const [];
-                  return AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 240),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      );
-                    },
-                    child: _freeform
-                        ? KeyedSubtree(
-                            key: const ValueKey('vision_freeform_view'),
-                            child: StreamBuilder<List<FreeformImage>>(
-                              stream: _imageRepo.stream,
-                              initialData: _imageRepo.all(),
-                              builder: (context, imgSnap) {
-                                final images = imgSnap.data ?? const [];
-                                return StreamBuilder<List<FreeformText>>(
-                                  stream: _textRepo.stream,
-                                  initialData: _textRepo.all(),
-                                  builder: (context, textSnap) {
-                                    final texts = textSnap.data ?? const [];
-                                    // Wrap only the board with a RepaintBoundary so captures exclude app bar, FAB, nav bar
-                                    return RepaintBoundary(
-                                      key: widget.boardBoundaryKey,
-                                      child: SizedBox.expand(
-                                        child: _FreeformBoard(
-                                          visions: visions,
-                                          images: images,
-                                          texts: texts,
-                                          onMenu: _menuFor,
-                                          onTap: _openVision,
-                                          onLink: _pickHabits,
-                                          onChanged: (id, x, y, scale) =>
-                                              _repo.updateLayout(
-                                            id: id,
-                                            posX: x,
-                                            posY: y,
-                                            scale: scale,
-                                          ),
-                                          onImageChanged: (id, x, y, scale) =>
-                                              _imageRepo.updateLayout(
-                                            id: id,
-                                            posX: x,
-                                            posY: y,
-                                            scale: scale,
-                                          ),
-                                          onTextChanged: (id, x, y, scale) =>
-                                              _textRepo.updateLayout(
-                                            id: id,
-                                            posX: x,
-                                            posY: y,
-                                            scale: scale,
-                                          ),
-                                          onTextMenu: _showTextBottomSheet,
-                                          onImageMenu: _showImageBottomSheet,
-                                          roundCorners: _roundCorners,
-                                          showText: _showText,
-                                          showProgress: _showProgress,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                          )
-                        : KeyedSubtree(
-                            key: const ValueKey('vision_board_view'),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.translucent,
-                              onHorizontalDragEnd: (details) {
-                                final v = details.primaryVelocity ?? 0;
-                                if (v < -140) {
-                                  HapticFeedback.selectionClick();
-                                  setState(() {
-                                    _freeform = true;
-                                    widget.freeformNotifier?.value = true;
-                                  });
-                                }
-                              },
-                              child: _Board(
-                                visions: visions,
-                                onTap: _openVision,
-                                onMenu: _menuFor,
-                                onLink: _pickHabits,
-                                onAddTask: _showQuickAddTask,
-                                onToggleTask: (v, taskId) async {
-                                  await _repo.toggleTask(v.id, taskId);
-                                },
-                              ),
-                            ),
-                          ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildVisionSegmentedTabs(
-    ThemeData theme,
-    ColorScheme colorScheme,
-    AppLocalizations l10n,
-    bool isDark,
-    bool isTr,
-  ) {
-    final capsuleBgColor = isDark
-        ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.45)
-        : Colors.black.withValues(alpha: 0.05);
-    final capsuleBorderColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.06);
-    final activePillColor = isDark
-        ? colorScheme.surfaceContainerHigh
-        : Colors.white;
-    final activeTextColor = colorScheme.onSurface;
-    final inactiveTextColor = colorScheme.onSurfaceVariant.withValues(
-      alpha: isDark ? 0.65 : 0.85,
-    );
+  bool get _isTr => AppLocalizations.of(context).localeName.startsWith('tr');
 
-    return GestureDetector(
-      onHorizontalDragEnd: (details) {
-        final v = details.primaryVelocity ?? 0;
-        if (v < -120 && !_freeform) {
-          HapticFeedback.selectionClick();
-          setState(() {
-            _freeform = true;
-            widget.freeformNotifier?.value = true;
-          });
-        } else if (v > 120 && _freeform) {
-          HapticFeedback.selectionClick();
-          setState(() {
-            _freeform = false;
-            widget.freeformNotifier?.value = false;
-          });
-        }
-      },
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: capsuleBgColor,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: capsuleBorderColor, width: 1.2),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final pillWidth = (constraints.maxWidth - 4) / 2;
+  void _setFreeform(bool value) {
+    if (value == _freeform) return;
+    HapticFeedback.selectionClick();
+    setState(() => _freeform = value);
+    widget.freeformNotifier?.value = value;
+  }
 
-            return Stack(
+  Widget _tabs(Color color) => TextTabs(
+        labels: _isTr ? const ['Kartlar', 'Pano'] : const ['Cards', 'Board'],
+        selected: _freeform ? 1 : 0,
+        onSelected: (i) => _setFreeform(i == 1),
+        color: color,
+      );
+
+  Widget _cardsPage(List<Vision> visions) {
+    final p = NaturePalette(context);
+    final isTr = _isTr;
+    final average = visions.isEmpty
+        ? 0.0
+        : visions.map(_repo.progressOf).reduce((a, b) => a + b) /
+            visions.length;
+    final shown = visions.isEmpty
+        ? null
+        : visions
+            .firstWhere((v) => v.id == VisionScene.chosen.value,
+                orElse: () => runningVisions(visions).firstOrNull ??
+                    visions.first)
+            .id;
+    return ScenePage(
+      sky: GoalSky.sky(context),
+      darkSky: true,
+      sceneHeight: 300,
+      bottom: 48,
+      children: [
+        GoalSky(
+          goals: visions,
+          onAdd: _handleFabPress,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 36, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AnimatedAlign(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: !_freeform
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight,
-                  child: Container(
-                    width: pillWidth,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: activePillColor,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : Colors.white.withValues(alpha: 0.95),
-                        width: 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: isDark ? 0.28 : 0.08,
+                Text(
+                  visions.isEmpty
+                      ? (isTr ? 'Bir hayalin var mı?' : 'Got a dream?')
+                      : isTr
+                          ? '${visions.length} hedefin var'
+                          : '${visions.length} ${visions.length == 1 ? 'goal' : 'goals'}',
+                  style: const TextStyle(
+                      fontSize: 30,
+                      height: 1.15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.8,
+                      color: GoalSky.ink),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  visions.isEmpty
+                      ? (isTr
+                          ? 'Gökyüzüne ilk yıldızı sen koy.'
+                          : 'Put the first star in the sky.')
+                      : isTr
+                          ? 'Ortalama %${(average * 100).round()} yol aldın. Her yıldız bir hedef.'
+                          : '${(average * 100).round()}% along on average. Every star is a goal.',
+                  style: TextStyle(
+                      fontSize: 15,
+                      height: 1.35,
+                      color: GoalSky.ink.withValues(alpha: .78)),
+                ),
+                if (visions.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: () => shareVisionBoard(context, visions),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: GoalSky.ink,
+                      side: BorderSide(
+                          color: GoalSky.ink.withValues(alpha: .45)),
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size(0, 44),
+                    ),
+                    icon: const Icon(Icons.ios_share_rounded, size: 18),
+                    label: Text(isTr ? 'Panonu paylaş' : 'Share your board'),
+                  ),
+                  const SizedBox(height: 32),
+                ] else
+                  const SizedBox(height: 92),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+          child: _tabs(p.accent),
+        ),
+        if (visions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(AppLocalizations.of(context).visionEmptyDescription,
+                    style: FormText.detail(p)),
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: _handleFabPress,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(isTr ? 'İlk hedefini koy' : 'Set your first goal',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+          ),
+        for (final v in visions)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: GoalCard(
+              key: ValueKey(v.id),
+              goal: v,
+              onToday: v.id == shown,
+              onOpen: () => _openVision(v),
+              onMenu: () => _menuFor(v),
+              onShowToday: () => _showOnToday(v),
+              onHabits: () => _pickHabits(v),
+              onSteps: () => _manageTasks(v),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _showOnToday(Vision v) async {
+    await VisionScene.show(v.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(_isTr
+            ? '${v.title} artık Bugün sayfasında.'
+            : '${v.title} is now on your Today page.'),
+      ));
+  }
+
+  Widget _boardPage(List<Vision> visions) {
+    final p = NaturePalette(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ColoredBox(
+            color: GoalSky.sky(context),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SceneBar(
+                    ink: GoalSky.ink,
+                    title: Text(
+                      _isTr ? 'Hedef panon' : 'Your goal board',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -.3,
+                          color: GoalSky.ink),
+                    ),
+                    action: IconButton(
+                      tooltip: AppLocalizations.of(context).add,
+                      onPressed: _showCreateActions,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 8, 0),
+                    child: Row(
+                      children: [
+                        Expanded(child: _tabs(GoalSky.ink)),
+                        if (visions.isNotEmpty)
+                          IconButton(
+                            tooltip:
+                                _isTr ? 'Panonu paylaş' : 'Share your board',
+                            onPressed: () => shareVisionBoard(context, visions),
+                            icon: const Icon(Icons.ios_share_rounded,
+                                color: GoalSky.ink),
                           ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+                        IconButton(
+                          tooltip: AppLocalizations.of(context)
+                              .visionSettingsTooltip,
+                          onPressed: () => _showFreeformSettings(context),
+                          icon: const Icon(Icons.tune_rounded,
+                              color: GoalSky.ink),
                         ),
                       ],
                     ),
                   ),
-                ),
-                Row(
-                  children: [
-                    // Tab 0: Kartlar / Cards
-                    Expanded(
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () {
-                            if (_freeform) {
-                              HapticFeedback.selectionClick();
-                              setState(() {
-                                _freeform = false;
-                                widget.freeformNotifier?.value = false;
-                              });
-                            }
-                          },
-                          child: Container(
-                            height: 38,
-                            alignment: Alignment.center,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.grid_view_rounded,
-                                  size: 16,
-                                  color: !_freeform
-                                      ? colorScheme.primary
-                                      : inactiveTextColor,
-                                ),
-                                const SizedBox(width: 7),
-                                Text(
-                                  isTr ? 'Kartlar' : 'Cards',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: !_freeform
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: !_freeform
-                                        ? activeTextColor
-                                        : inactiveTextColor,
-                                  ),
-                                ),
-                              ],
-                            ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: ColoredBox(
+              color: p.background,
+              child: StreamBuilder<List<FreeformImage>>(
+                stream: _imageRepo.stream,
+                initialData: _imageRepo.all(),
+                builder: (context, imgSnap) {
+                  final images = imgSnap.data ?? const [];
+                  return StreamBuilder<List<FreeformText>>(
+                    stream: _textRepo.stream,
+                    initialData: _textRepo.all(),
+                    builder: (context, textSnap) {
+                      final texts = textSnap.data ?? const [];
+                      // Only the board, so a picture of it leaves out the bars.
+                      return RepaintBoundary(
+                        key: widget.boardBoundaryKey,
+                        child: SizedBox.expand(
+                          child: _FreeformBoard(
+                            visions: visions,
+                            images: images,
+                            texts: texts,
+                            onMenu: _menuFor,
+                            onTap: _openVision,
+                            onLink: _pickHabits,
+                            onChanged: (id, x, y, scale) => _repo.updateLayout(
+                                id: id, posX: x, posY: y, scale: scale),
+                            onImageChanged: (id, x, y, scale) =>
+                                _imageRepo.updateLayout(
+                                    id: id, posX: x, posY: y, scale: scale),
+                            onTextChanged: (id, x, y, scale) =>
+                                _textRepo.updateLayout(
+                                    id: id, posX: x, posY: y, scale: scale),
+                            onTextMenu: _showTextBottomSheet,
+                            onImageMenu: _showImageBottomSheet,
+                            roundCorners: _roundCorners,
+                            showText: _showText,
+                            showProgress: _showProgress,
                           ),
                         ),
-                      ),
-                    ),
-                    // Tab 1: Serbest Pano / Board
-                    Expanded(
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () {
-                            if (!_freeform) {
-                              HapticFeedback.selectionClick();
-                              setState(() {
-                                _freeform = true;
-                                widget.freeformNotifier?.value = true;
-                              });
-                            }
-                          },
-                          child: Container(
-                            height: 38,
-                            alignment: Alignment.center,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.auto_awesome_mosaic_rounded,
-                                  size: 16,
-                                  color: _freeform
-                                      ? colorScheme.primary
-                                      : inactiveTextColor,
-                                ),
-                                const SizedBox(width: 7),
-                                Text(
-                                  isTr ? 'Serbest Pano' : 'Board',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: _freeform
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: _freeform
-                                        ? activeTextColor
-                                        : inactiveTextColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   void _openVision(Vision v) {
-    GoalSummarySheet.show(
+    showGoalSummary(
       context,
-      visionId: v.id,
+      v,
       onEdit: () => _editVision(v),
       onDelete: () => _deleteVision(v),
-      onLinkHabits: () => _pickHabits(v),
     );
   }
 
@@ -640,46 +487,7 @@ class _VisionScreenState extends State<VisionScreen> {
   }
 
   /// Quick add task dialog for board view
-  Future<void> _showQuickAddTask(Vision v) async {
-    final l10n = AppLocalizations.of(context);
-    final taskCtrl = TextEditingController();
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.addTask),
-        content: TextField(
-          controller: taskCtrl,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: l10n.taskTitle,
-            border: const OutlineInputBorder(),
-          ),
-          onSubmitted: (value) async {
-            if (value.trim().isNotEmpty) {
-              await _repo.addTask(v.id, value.trim());
-              if (ctx.mounted) Navigator.pop(ctx);
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          PrimaryGradientButton(
-            onPressed: () async {
-              if (taskCtrl.text.trim().isNotEmpty) {
-                await _repo.addTask(v.id, taskCtrl.text.trim());
-                if (ctx.mounted) Navigator.pop(ctx);
-              }
-            },
-            child: Text(l10n.add),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _showQuickAddTask(Vision v) => showGoalSteps(context, v);
 
   Future<void> _openCreate() async {
     final created = await Navigator.of(context).push<Vision>(
@@ -993,270 +801,95 @@ class _VisionScreenState extends State<VisionScreen> {
   }
 
   void _showVisionBottomSheet(Vision v) {
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_freeform) ...[
-              ListTile(
-                leading: const Icon(Icons.arrow_upward_outlined),
-                title: Text(AppLocalizations.of(context).bringForward),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await _repo.bringForward(v.id);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.arrow_downward_outlined),
-                title: Text(AppLocalizations.of(context).sendBackward),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await _repo.sendBackward(v.id);
-                },
-              ),
-              const Divider(height: 1),
-            ],
-            ListTile(
-              leading: const Icon(Icons.ios_share),
-              title: Text(AppLocalizations.of(context).shareVision),
-              onTap: () async {
-                Navigator.pop(ctx);
-                try {
-                  final tpl = _repo.exportAsTemplate(v);
-                  final link = VisionTemplateRepository.instance.toShareLink(
-                    tpl,
-                  );
-                  await SharePlus.instance.share(
-                    ShareParams(
-                      text: link,
-                      subject: AppLocalizations.of(context).vision,
-                    ),
-                  );
-                } catch (_) {}
-              },
+    final l10n = AppLocalizations.of(context);
+    final isTr = _isTr;
+    final p = NaturePalette(context);
+    showNatureSheet<void>(
+      context,
+      title: v.title,
+      builder: (sheet, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetAction(
+            icon: Icons.star_outline_rounded,
+            label: isTr ? 'Bugün\'de göster' : 'Show on Today',
+            onTap: () => _showOnToday(v),
+          ),
+          SheetAction(
+            icon: Icons.edit_outlined,
+            label: l10n.edit,
+            onTap: () => _editVision(v),
+          ),
+          SheetAction(
+            icon: Icons.link_rounded,
+            label: isTr ? 'Alışkanlık bağla' : 'Link habits',
+            onTap: () => _pickHabits(v),
+          ),
+          SheetAction(
+            icon: Icons.checklist_rounded,
+            label: isTr ? 'Adımlar' : 'Steps',
+            onTap: () => _manageTasks(v),
+          ),
+          if (_freeform) ...[
+            SheetAction(
+              icon: Icons.flip_to_front_rounded,
+              label: l10n.bringForward,
+              onTap: () => _repo.bringForward(v.id),
             ),
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: Text(AppLocalizations.of(context).edit),
-              onTap: () {
-                Navigator.pop(ctx);
-                _editVision(v);
-              },
+            SheetAction(
+              icon: Icons.flip_to_back_rounded,
+              label: l10n.sendBackward,
+              onTap: () => _repo.sendBackward(v.id),
             ),
-            ListTile(
-              leading: const Icon(Icons.link_outlined),
-              title: Text(AppLocalizations.of(context).linkHabits),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pickHabits(v);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.checklist_outlined),
-              title: Text(AppLocalizations.of(context).manageVisionTasks),
-              onTap: () {
-                Navigator.pop(ctx);
-                _manageTasks(v);
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.delete_outline, color: Colors.red[600]),
-              title: Text(
-                AppLocalizations.of(context).delete,
-                style: TextStyle(color: Colors.red[600]),
-              ),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await _deleteVision(v);
-              },
-            ),
-            const SizedBox(height: 8),
           ],
-        ),
+          SheetAction(
+            icon: Icons.ios_share_rounded,
+            label: l10n.shareVision,
+            onTap: () async {
+              try {
+                final link = VisionTemplateRepository.instance
+                    .toShareLink(_repo.exportAsTemplate(v));
+                await SharePlus.instance
+                    .share(ShareParams(text: link, subject: l10n.vision));
+              } catch (_) {}
+            },
+          ),
+          SheetAction(
+            icon: Icons.delete_outline_rounded,
+            label: l10n.delete,
+            color: p.clay,
+            onTap: () => _deleteVision(v),
+          ),
+        ],
       ),
     );
   }
 
   Future<void> _deleteVision(Vision v) async {
-    bool deleteHabits = false;
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (dctx) => StatefulBuilder(
-            builder: (dctx, setState) => AlertDialog(
-              title: Text(
-                AppLocalizations.of(context).deleteVisionTitle,
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppLocalizations.of(
-                      context,
-                    ).deleteVisionMessage,
-                  ),
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: deleteHabits,
-                    onChanged: (v) => setState(() => deleteHabits = v ?? false),
-                    title: Text(
-                      AppLocalizations.of(
-                        context,
-                      ).alsoDeleteLinkedHabits,
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dctx, false),
-                  child: Text(AppLocalizations.of(context).cancel),
-                ),
-                PrimaryGradientButton(
-                  color: Colors.red[600],
-                  onPressed: () => Navigator.pop(dctx, true),
-                  child: Text(AppLocalizations.of(context).delete),
-                ),
-              ],
+    final l10n = AppLocalizations.of(context);
+    final linked = goalHabits(v);
+    var deleteHabits = false;
+    final ok = await showNatureSheet<bool>(
+      context,
+      title: l10n.deleteVisionTitle,
+      detail: l10n.deleteVisionMessage,
+      action: l10n.delete,
+      onAction: () => true,
+      builder: (sheet, setState) => linked.isEmpty
+          ? const SizedBox.shrink()
+          : NatureSwitch(
+              value: deleteHabits,
+              label: l10n.alsoDeleteLinkedHabits,
+              onChanged: (value) => setState(() => deleteHabits = value),
             ),
-          ),
-        ) ??
-        false;
-    if (ok) {
-      await _repo.removeWithCascade(
-        v.id,
-        deleteLinkedHabits: deleteHabits,
-      );
+    );
+    if (ok == true) {
+      await _repo.removeWithCascade(v.id, deleteLinkedHabits: deleteHabits);
     }
   }
 
-  /// Opens a dialog to manage one-time tasks for a vision
-  Future<void> _manageTasks(Vision v) async {
-    final l10n = AppLocalizations.of(context);
-    final taskCtrl = TextEditingController();
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          // Get fresh vision from repository
-          final vision = _repo.visions.firstWhere(
-            (vis) => vis.id == v.id,
-            orElse: () => v,
-          );
-
-          return AlertDialog(
-            title: Text(l10n.visionTasks),
-            content: SizedBox(
-              width: 400,
-              height: 400,
-              child: Column(
-                children: [
-                  // Add new task input
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: taskCtrl,
-                          decoration: InputDecoration(
-                            hintText: l10n.addTask,
-                            border: const OutlineInputBorder(),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                          ),
-                          onSubmitted: (value) async {
-                            if (value.trim().isNotEmpty) {
-                              await _repo.addTask(v.id, value.trim());
-                              taskCtrl.clear();
-                              setDialogState(() {});
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.add_circle),
-                        onPressed: () async {
-                          if (taskCtrl.text.trim().isNotEmpty) {
-                            await _repo.addTask(v.id, taskCtrl.text.trim());
-                            taskCtrl.clear();
-                            setDialogState(() {});
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Task list
-                  Expanded(
-                    child: vision.tasks.isEmpty
-                        ? Center(
-                            child: Text(
-                              l10n.noTasksYet,
-                              style: TextStyle(color: Theme.of(ctx).hintColor),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: vision.tasks.length,
-                            itemBuilder: (_, i) {
-                              final task = vision.tasks[i];
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: Checkbox(
-                                  value: task.isCompleted,
-                                  onChanged: (_) async {
-                                    await _repo.toggleTask(v.id, task.id);
-                                    setDialogState(() {});
-                                  },
-                                ),
-                                title: Text(
-                                  task.title,
-                                  style: TextStyle(
-                                    decoration: task.isCompleted
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                    color: task.isCompleted
-                                        ? Theme.of(ctx).hintColor
-                                        : null,
-                                  ),
-                                ),
-                                trailing: IconButton(
-                                  icon: Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.red[400],
-                                  ),
-                                  onPressed: () async {
-                                    await _repo.removeTask(v.id, task.id);
-                                    setDialogState(() {});
-                                  },
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              PrimaryGradientButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(l10n.close),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
+  /// The steps of a goal.
+  Future<void> _manageTasks(Vision v) => showGoalSteps(context, v);
 
   void _showTextBottomSheet(FreeformText t) {
     showModalBottomSheet(
@@ -1577,230 +1210,17 @@ class _VisionScreenState extends State<VisionScreen> {
   }
 
   Future<void> _editVision(Vision v) async {
+    final now =
+        _repo.visions.firstWhere((x) => x.id == v.id, orElse: () => v);
     await Navigator.of(context).push<Vision>(
       MaterialPageRoute(
-        builder: (_) => VisionEditScreen(repo: _repo, vision: v),
+        builder: (_) => VisionWizardScreen(repo: _repo, initialVision: now),
       ),
     );
-    // Updates and pop are handled inside VisionEditScreen.
   }
 
-  Future<void> _pickHabits(Vision v) async {
-    final repo = HabitRepository.instance;
-    final all = repo.habits;
-    final selected = v.linkedHabitIds.toSet();
+  Future<void> _pickHabits(Vision v) => showGoalHabits(context, v);
 
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (ctx, anim1, anim2) {
-        return Center(
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              width: MediaQuery.of(context).size.width * 0.85,
-              constraints: const BoxConstraints(maxWidth: 400, maxHeight: 600),
-              decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 20,
-                    offset: Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Header
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                    child: Text(
-                      AppLocalizations.of(context).linkHabits,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  // List
-                  Flexible(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      shrinkWrap: true,
-                      itemCount: all.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (ctx, i) {
-                        final h = all[i];
-                        final isSelected = selected.contains(h.id);
-                        final color = h.color;
-
-                        return StatefulBuilder(
-                          builder: (context, setStateItem) {
-                            final isSelected = selected.contains(h.id);
-                            return InkWell(
-                              onTap: () {
-                                if (isSelected) {
-                                  selected.remove(h.id);
-                                } else {
-                                  selected.add(h.id);
-                                }
-                                setStateItem(() {});
-                              },
-                              borderRadius: BorderRadius.circular(16),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? color.withValues(alpha: 0.15)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? color
-                                        : Colors.grey.withValues(alpha: 0.2),
-                                    width: isSelected ? 2 : 1,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        color: color.withValues(alpha: 0.2),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Text(
-                                        h.emoji ?? '⭐',
-                                        style: const TextStyle(fontSize: 20),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            h.title,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 16,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            _habitSubtitle(h),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: Theme.of(
-                                                context,
-                                              ).hintColor,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (isSelected)
-                                      Container(
-                                        margin: const EdgeInsets.only(left: 8),
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: BoxDecoration(
-                                          color: color,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.check,
-                                          color: Colors.white,
-                                          size: 14,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  // Actions
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: Text(AppLocalizations.of(context).cancel),
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: PrimaryGradientButton(
-                            onPressed: () {
-                              final updated = v.copyWith(
-                                linkedHabitIds: selected.toList(),
-                              );
-                              VisionRepository.instance.update(updated);
-                              Navigator.pop(ctx);
-                            },
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            borderRadius: 12.0,
-                            child: Text(AppLocalizations.of(context).save),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-      transitionBuilder: (ctx, anim1, anim2, child) {
-        return ScaleTransition(
-          scale: CurvedAnimation(parent: anim1, curve: Curves.easeOutBack),
-          child: FadeTransition(opacity: anim1, child: child),
-        );
-      },
-    );
-  }
-
-  String _habitSubtitle(Habit h) {
-    final l10n = AppLocalizations.of(context);
-    switch (h.habitType) {
-      case HabitType.simple:
-        return l10n.dailyCheck;
-      case HabitType.checkbox:
-        return l10n.dailyCheck;
-      case HabitType.subtasks:
-        return Localizations.localeOf(context).languageCode == 'tr'
-            ? '${h.subtasks.length} alt görev'
-            : '${h.subtasks.length} ${h.subtasks.length == 1 ? 'subtask' : 'subtasks'}';
-      case HabitType.numerical:
-        return l10n.targetShort('${h.targetCount} ${h.unit ?? ''}'.trim());
-      case HabitType.timer:
-        return l10n.targetShort('${h.targetCount} ${l10n.minutes}');
-    }
-  }
 }
 
 class _FreeformBoard extends StatefulWidget {
@@ -2447,559 +1867,6 @@ class _DraggableTextStickerState extends State<_DraggableTextSticker> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Board extends StatelessWidget {
-  final List<Vision> visions;
-  final void Function(Vision) onTap;
-  final void Function(Vision) onMenu;
-  final void Function(Vision) onLink;
-  final void Function(Vision) onAddTask;
-  final void Function(Vision, String taskId) onToggleTask;
-  const _Board({
-    required this.visions,
-    required this.onTap,
-    required this.onMenu,
-    required this.onLink,
-    required this.onAddTask,
-    required this.onToggleTask,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    final scheme = theme.colorScheme;
-
-    // Empty state when no visions exist
-    if (visions.isEmpty) {
-      return Container(
-        color: theme.scaffoldBackgroundColor,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Icon
-                Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer.withOpacity(0.3),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.auto_awesome_outlined,
-                    size: 48,
-                    color: scheme.primary.withOpacity(0.7),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                // Encouraging title
-                Text(
-                  l10n.createFirstVision,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: scheme.onSurface,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                // Encouraging subtitle
-                Text(
-                  l10n.visionEmptyDescription,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
-                // Arrow pointing to FAB
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.arrow_forward,
-                      color: scheme.primary.withOpacity(0.7),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      l10n.tapFabToCreate,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      color: theme.scaffoldBackgroundColor,
-      child: AnimationLimiter(
-        child: ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: visions.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (_, i) {
-            final v = visions[i];
-            final color = Color(v.colorValue);
-            final tasks = v.tasks;
-
-            return AnimationConfiguration.staggeredList(
-              position: i,
-              duration: const Duration(milliseconds: 375),
-              child: SlideAnimation(
-                verticalOffset: 50.0,
-                child: FadeInAnimation(
-                  child: _AnimatedScaleButton(
-                    onTap: () => onTap(v),
-                    onLongPress: () => onMenu(v),
-                    child: Container(
-                      margin: const EdgeInsets.only(
-                        bottom: 4,
-                      ), // Slight spacing for shadow visibility
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.2),
-                            blurRadius: 24,
-                            spreadRadius: -2,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: Column(
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Header Area
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (v.coverImage != null &&
-                                          v.coverImage!.isNotEmpty)
-                                        Container(
-                                          width: 56,
-                                          height: 56,
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(16),
-                                            border: Border.all(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.35),
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: _CoverImage(
-                                              path: v.coverImage!),
-                                        )
-                                      else
-                                        Container(
-                                          padding: const EdgeInsets.all(12),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.2),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text(
-                                            v.emoji ?? '🎯',
-                                            style: const TextStyle(fontSize: 32),
-                                          ),
-                                        ),
-                                      const SizedBox(width: 16),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              v.title,
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 20,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: -0.5,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            _CompactProgressBar(vision: v),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                // Linked Habits Section
-                                if (v.linkedHabitIds.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        16, 0, 16, 12),
-                                    child: SingleChildScrollView(
-                                      scrollDirection: Axis.horizontal,
-                                      child: Row(
-                                        children: v.linkedHabitIds.map((hid) {
-                                          final habit = HabitRepository
-                                              .instance.habits
-                                              .firstWhere(
-                                            (h) => h.id == hid,
-                                            orElse: () => Habit(
-                                              id: '',
-                                              title: '?',
-                                              description: '',
-                                              icon: Icons.help,
-                                              color: Colors.grey,
-                                              targetCount: 0,
-                                              habitType: HabitType.simple,
-                                              unit: '',
-                                              currentStreak: 0,
-                                              isCompleted: false,
-                                              progressDate: '',
-                                              startDate: '',
-                                            ),
-                                          );
-                                          if (habit.id.isEmpty)
-                                            return const SizedBox();
-
-                                          return Container(
-                                            margin:
-                                                const EdgeInsets.only(right: 8),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.15),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              border: Border.all(
-                                                color: Colors.white
-                                                    .withValues(alpha: 0.1),
-                                              ),
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                Text(
-                                                  habit.emoji ?? '⭐',
-                                                  style: const TextStyle(
-                                                      fontSize: 14),
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  habit.title,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        }).toList(),
-                                      ),
-                                    ),
-                                  ),
-
-                                // Link Habit Button (Inline)
-                                Container(
-                                  margin:
-                                      const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.1),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: GestureDetector(
-                                      onTap: () => onLink(v),
-                                      child: InkWell(
-                                        onTap: () => onLink(v),
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 12,
-                                          ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.link,
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.8,
-                                                ),
-                                                size: 18,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                l10n.linkHabits,
-                                                style: TextStyle(
-                                                  color:
-                                                      Colors.white.withValues(
-                                                    alpha: 0.9,
-                                                  ),
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                                // Tasks Section (Card-in-Card look)
-                                Container(
-                                  margin:
-                                      const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.1),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      if (tasks.isNotEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 8,
-                                            bottom: 4,
-                                          ),
-                                          child: Column(
-                                            children: tasks
-                                                .map(
-                                                  (task) => Material(
-                                                    color: Colors.transparent,
-                                                    child: InkWell(
-                                                      onTap: () => onToggleTask(
-                                                          v, task.id),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              8),
-                                                      child: Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                          horizontal: 12,
-                                                          vertical: 8,
-                                                        ),
-                                                        child: Row(
-                                                          children: [
-                                                            Container(
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                color: task
-                                                                        .isCompleted
-                                                                    ? Colors
-                                                                        .white
-                                                                        .withValues(
-                                                                        alpha:
-                                                                            0.9,
-                                                                      )
-                                                                    : Colors
-                                                                        .transparent,
-                                                                shape: BoxShape
-                                                                    .circle,
-                                                                border:
-                                                                    Border.all(
-                                                                  color: Colors
-                                                                      .white
-                                                                      .withValues(
-                                                                    alpha: 0.6,
-                                                                  ),
-                                                                  width: 2,
-                                                                ),
-                                                              ),
-                                                              width: 20,
-                                                              height: 20,
-                                                              child: task
-                                                                      .isCompleted
-                                                                  ? Icon(
-                                                                      Icons
-                                                                          .check,
-                                                                      size: 14,
-                                                                      color:
-                                                                          color,
-                                                                    )
-                                                                  : null,
-                                                            ),
-                                                            const SizedBox(
-                                                                width: 12),
-                                                            Expanded(
-                                                              child: Text(
-                                                                task.title,
-                                                                style:
-                                                                    TextStyle(
-                                                                  color: Colors
-                                                                      .white
-                                                                      .withValues(
-                                                                    alpha: task
-                                                                            .isCompleted
-                                                                        ? 0.5
-                                                                        : 0.95,
-                                                                  ),
-                                                                  fontSize: 15,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w500,
-                                                                  decoration: task
-                                                                          .isCompleted
-                                                                      ? TextDecoration
-                                                                          .lineThrough
-                                                                      : null,
-                                                                  decorationColor:
-                                                                      Colors
-                                                                          .white
-                                                                          .withValues(
-                                                                    alpha: 0.5,
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                )
-                                                .toList(),
-                                          ),
-                                        ),
-
-                                      // Add Task Button (always visible footer of the list)
-                                      Material(
-                                        color: Colors.transparent,
-                                        child: InkWell(
-                                          onTap: () => onAddTask(v),
-                                          borderRadius: BorderRadius.vertical(
-                                            top: tasks.isEmpty
-                                                ? const Radius.circular(16)
-                                                : Radius.zero,
-                                            bottom: const Radius.circular(16),
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(12),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  Icons
-                                                      .add_circle_outline_rounded,
-                                                  color:
-                                                      Colors.white.withValues(
-                                                    alpha: 0.8,
-                                                  ),
-                                                  size: 18,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Text(
-                                                  l10n.addTask,
-                                                  style: TextStyle(
-                                                    color:
-                                                        Colors.white.withValues(
-                                                      alpha: 0.9,
-                                                    ),
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _CompactProgressBar extends StatelessWidget {
-  final Vision vision;
-  const _CompactProgressBar({required this.vision});
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<double>(
-      future: VisionRepository.instance.calculateVisionProgress(vision.id),
-      builder: (context, snapshot) {
-        final progress = snapshot.data ?? 0.0;
-        final percent = (progress * 100).toInt();
-        return Row(
-          children: [
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 6,
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$percent%',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.9),
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 }

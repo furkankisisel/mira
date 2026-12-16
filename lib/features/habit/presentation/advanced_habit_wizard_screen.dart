@@ -8,10 +8,16 @@ import '../domain/subtask_model.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
 import '../../../design_system/nature/nature_form.dart';
 import 'widgets/habit_form_parts.dart';
+import '../../../design_system/components/nature_date_picker.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/premium_provider.dart';
 
 /// Gelişmiş alışkanlık oluşturma wizard'ı - 6 sayfalı kompakt akış
 class AdvancedHabitWizardScreen extends StatefulWidget {
-  const AdvancedHabitWizardScreen({super.key});
+  const AdvancedHabitWizardScreen({super.key, this.existingHabit});
+
+  /// The habit to change; a new one is made when there is none.
+  final Habit? existingHabit;
 
   @override
   State<AdvancedHabitWizardScreen> createState() =>
@@ -47,6 +53,9 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
 
   final List<TextEditingController> _subtaskControllers = [];
 
+  /// The ids of the subtasks that were there already, so their days stay.
+  final Map<TextEditingController, String> _subtaskIds = {};
+
   // 6 sayfa:
   // 0: Tip seçimi
   // 1: İsim + Açıklama
@@ -80,8 +89,44 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
   @override
   void initState() {
     super.initState();
-    _subtaskControllers.add(TextEditingController());
+    final habit = widget.existingHabit;
+    if (habit == null) {
+      _subtaskControllers.add(TextEditingController());
+      return;
+    }
+    _habitType = habit.habitType == HabitType.simple
+        ? HabitType.numerical
+        : habit.habitType;
+    _nameController.text = habit.title;
+    _descriptionController.text = habit.description;
+    _targetController.text = '${habit.targetCount}';
+    _unitController.text = habit.unit ?? '';
+    _selectedEmoji = (habit.emoji ?? '').isEmpty ? '🎯' : habit.emoji!;
+    _selectedColor = habit.color;
+    _selectedFrequency = wizardFrequencyOf(habit) ?? 'daily';
+    _weeklyDays.addAll(habit.selectedWeekdays ?? const []);
+    _monthDays.addAll(habit.selectedMonthDays ?? const []);
+    _periodicDays = habit.periodicDays ?? 2;
+    _startDate = habitDay(habit.startDate) ?? DateTime.now();
+    _endDate = habitDay(habit.endDate);
+    _reminderEnabled = habit.reminderEnabled;
+    _reminderTime = habit.reminderTime ?? _reminderTime;
+    _selectedRhythmWindow = habit.rhythmWindow;
+    _numericalTargetType = habit.numericalTargetType;
+    if (habit.habitType == HabitType.timer) {
+      _timerDuration = Duration(minutes: habit.targetCount.clamp(1, 24 * 60));
+    }
+    for (final subtask in habit.subtasks) {
+      final controller = TextEditingController(text: subtask.title);
+      _subtaskControllers.add(controller);
+      _subtaskIds[controller] = subtask.id;
+    }
+    if (_subtaskControllers.isEmpty) {
+      _subtaskControllers.add(TextEditingController());
+    }
   }
+
+  bool get _editing => widget.existingHabit != null;
 
   @override
   void dispose() {
@@ -98,7 +143,9 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
 
   void _nextPage() {
     if (_currentPage < _totalPages - 1) {
-      if (_currentPage == 3 && _selectedRhythmWindow == null) {
+      if (_currentPage == 3 &&
+          !_editing &&
+          _selectedRhythmWindow == null) {
         final optimalWindow = _determineOptimalRhythmWindow();
         final optimalTime = _determineOptimalReminderTime(optimalWindow);
         setState(() {
@@ -189,7 +236,8 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
           .where((c) => c.text.trim().isNotEmpty)
           .map(
             (c) => Subtask(
-              id: 'subtask_${DateTime.now().millisecondsSinceEpoch}_${_subtaskControllers.indexOf(c)}',
+              id: _subtaskIds[c] ??
+                  'subtask_${DateTime.now().millisecondsSinceEpoch}_${_subtaskControllers.indexOf(c)}',
               title: c.text.trim(),
             ),
           )
@@ -197,7 +245,8 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
     }
 
     final habit = Habit(
-      id: 'habit_${DateTime.now().millisecondsSinceEpoch}',
+      id: widget.existingHabit?.id ??
+          'habit_${DateTime.now().millisecondsSinceEpoch}',
       title: _nameController.text.trim(),
       description: _descriptionController.text.trim(),
       icon: Icons.auto_graph,
@@ -227,7 +276,10 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
       numericalTargetType: _numericalTargetType,
       timerTargetType: _timerTargetType,
       subtasks: subtasks ?? [],
-      rhythmWindow: _selectedRhythmWindow,
+      subtasksLog: widget.existingHabit?.subtasksLog,
+      rhythmWindow: context.read<PremiumProvider>().isPremium
+          ? _selectedRhythmWindow
+          : widget.existingHabit?.rhythmWindow,
     )..isAdvanced = true;
 
     Navigator.pop(context, habit);
@@ -568,11 +620,13 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
                 l10n.startDate,
                 words.formatFullDate(_startDate),
                 () async {
-                  final picked = await showDatePicker(
+                  final picked = await pickNatureDate(
                     context: context,
                     initialDate: _startDate,
-                    firstDate:
-                        DateTime.now().subtract(const Duration(days: 30)),
+                    firstDate: _startDate.isBefore(DateTime.now()
+                            .subtract(const Duration(days: 30)))
+                        ? _startDate
+                        : DateTime.now().subtract(const Duration(days: 30)),
                     lastDate: DateTime.now().add(const Duration(days: 365)),
                   );
                   if (picked != null) setState(() => _startDate = picked);
@@ -584,7 +638,7 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
                     ? l10n.durationIndefinite
                     : words.formatFullDate(_endDate!),
                 () async {
-                  final picked = await showDatePicker(
+                  final picked = await pickNatureDate(
                     context: context,
                     initialDate:
                         _endDate ?? _startDate.add(const Duration(days: 30)),
@@ -655,7 +709,7 @@ class _AdvancedHabitWizardScreenState extends State<AdvancedHabitWizardScreen> {
           description.isEmpty ? l10n.simpleHabitPreviewSubtitle : description,
       bottomWidget: WizardNavigationButtons(
         onNext: _saveHabit,
-        nextLabel: l10n.createHabit,
+        nextLabel: _editing ? l10n.saveChanges : l10n.createHabit,
         isLastStep: true,
       ),
       child: FactList(

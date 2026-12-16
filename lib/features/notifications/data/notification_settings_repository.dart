@@ -13,6 +13,7 @@ class NotificationSettingsRepository {
   static const _prefTimer = 'notif_timer_v1';
   static const _prefSound = 'notif_sound_v1';
   static const _prefVibration = 'notif_vibration_v1';
+  static const _prefWindows = 'notif_rhythm_windows_v1';
 
   bool _enabled = true;
   bool _habitReminders = true;
@@ -20,6 +21,7 @@ class NotificationSettingsRepository {
   bool _timerEnabled = true;
   bool _sound = true;
   bool _vibration = true;
+  bool _windows = true;
   final Map<NotificationKind, NotificationSound> _sounds = {};
 
   // Callback for when settings change
@@ -31,6 +33,9 @@ class NotificationSettingsRepository {
   bool get timerEnabled => _timerEnabled;
   bool get sound => _sound;
   bool get vibration => _vibration;
+
+  /// A note when a time window of the day begins.
+  bool get windowReminders => _windows;
 
   NotificationSound soundOf(NotificationKind kind) =>
       _sounds[kind] ?? kind.defaultSound;
@@ -61,6 +66,7 @@ class NotificationSettingsRepository {
       _timerEnabled = prefs.getBool(_prefTimer) ?? true;
       _sound = prefs.getBool(_prefSound) ?? true;
       _vibration = prefs.getBool(_prefVibration) ?? true;
+      _windows = prefs.getBool(_prefWindows) ?? true;
       _sounds.clear();
       for (final kind in NotificationKind.values) {
         final saved = NotificationSound.values
@@ -81,6 +87,12 @@ class NotificationSettingsRepository {
   Future<void> setHabitReminders(bool value) async {
     _habitReminders = value;
     await _save(_prefHabitReminders, value);
+    _notifyChanged();
+  }
+
+  Future<void> setWindowReminders(bool value) async {
+    _windows = value;
+    await _save(_prefWindows, value);
     _notifyChanged();
   }
 
@@ -108,7 +120,8 @@ class NotificationSettingsRepository {
     _notifyChanged();
   }
 
-  Future<void> setSoundOf(NotificationKind kind, NotificationSound sound) async {
+  Future<void> setSoundOf(
+      NotificationKind kind, NotificationSound sound) async {
     _sounds[kind] = sound;
     try {
       final prefs = await SharedPreferences.getInstance();

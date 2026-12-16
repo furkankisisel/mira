@@ -1470,15 +1470,24 @@ class VisionRepository {
       (v) => v.id == visionId,
       orElse: () => throw Exception('Vision not found'),
     );
+    await HabitRepository.instance.initialize();
+    return progressOf(vision);
+  }
 
+  /// How far [vision] has come: every linked habit counts with how many of
+  /// its days since it began were done, every step counts as done or not.
+  /// The habits have to be loaded already.
+  double progressOf(Vision vision) {
     final habitRepo = HabitRepository.instance;
-    await habitRepo.initialize();
-
     double totalProgress = 0.0;
     int itemCount = 0;
 
-    // Calculate habit progress
-    for (final habitId in vision.linkedHabitIds) {
+    final linked = {
+      ...vision.linkedHabitIds,
+      for (final habit in habitRepo.habits)
+        if (habit.linkedVisionId == vision.id) habit.id,
+    };
+    for (final habitId in linked) {
       final habit = habitRepo.findById(habitId);
       if (habit == null) continue;
 
@@ -1496,7 +1505,7 @@ class VisionRepository {
     }
 
     if (itemCount == 0) return 0.0;
-    return totalProgress / itemCount;
+    return (totalProgress / itemCount).clamp(0.0, 1.0);
   }
 
   /// Calculates individual habit progress within the vision timeframe.

@@ -34,17 +34,10 @@ List<Vision> runningVisions(List<Vision> all) {
   ];
 }
 
-/// How far a goal has come, from its habits and its steps.
-double visionProgress(Vision goal) {
-  final done = [
-    for (final habit in HabitRepository.instance.habits)
-      if (goal.linkedHabitIds.contains(habit.id) ||
-          habit.linkedVisionId == goal.id)
-        habit.isCompleted,
-    for (final task in goal.tasks) task.isCompleted,
-  ];
-  return done.isEmpty ? 0 : done.where((d) => d).length / done.length;
-}
+/// How far a goal has come, from its habits and its steps. The same number
+/// as on the goals page.
+double visionProgress(Vision goal) =>
+    VisionRepository.instance.progressOf(goal);
 
 /// One goal on the Today page. Its plant grows with it. The person picks
 /// which goal stands here; a tap opens the goals.
@@ -54,6 +47,23 @@ class VisionScene extends StatefulWidget {
   final VoidCallback onOpen;
 
   static const _key = 'today_vision_id';
+
+  /// The goal that stands on the Today page, shared with the goals page.
+  static final chosen = ValueNotifier<String?>(null);
+  static bool _read = false;
+
+  /// Reads the stored choice once.
+  static Future<void> load() async {
+    if (_read) return;
+    _read = true;
+    chosen.value ??= (await SharedPreferences.getInstance()).getString(_key);
+  }
+
+  /// Puts [id] on the Today page.
+  static Future<void> show(String id) async {
+    chosen.value = id;
+    await (await SharedPreferences.getInstance()).setString(_key, id);
+  }
 
   /// Dreams are drawn in the night sky of the theme's place.
   static const _hour = 21.5;
@@ -65,8 +75,6 @@ class VisionScene extends StatefulWidget {
 }
 
 class _VisionSceneState extends State<VisionScene> {
-  String? _chosen;
-
   @override
   void initState() {
     super.initState();
@@ -74,9 +82,7 @@ class _VisionSceneState extends State<VisionScene> {
     if (VisionRepository.instance.visions.isEmpty) {
       unawaited(VisionRepository.instance.initialize());
     }
-    unawaited(SharedPreferences.getInstance().then((prefs) {
-      if (mounted) setState(() => _chosen = prefs.getString(VisionScene._key));
-    }));
+    unawaited(VisionScene.load());
   }
 
   Future<void> _choose(List<Vision> goals, Vision now) async {
@@ -92,20 +98,19 @@ class _VisionSceneState extends State<VisionScene> {
         choices: [
           for (final goal in goals)
             FormChoice(goal.id, goal.title,
-                leading: _Cover(goal: goal, size: 40)),
+                leading: GoalCover(goal: goal, size: 40)),
         ],
         onSelected: (id) => Navigator.pop(sheet, id),
       ),
     );
     if (picked == null || !mounted) return;
-    setState(() => _chosen = picked);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(VisionScene._key, picked);
+    await VisionScene.show(picked);
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: HabitRepository.instance,
+        listenable:
+            Listenable.merge([HabitRepository.instance, VisionScene.chosen]),
         builder: (context, _) => StreamBuilder<List<Vision>>(
           stream: VisionRepository.instance.stream,
           initialData: VisionRepository.instance.visions,
@@ -119,7 +124,8 @@ class _VisionSceneState extends State<VisionScene> {
     const ink = VisionScene.ink;
     final goal = goals.isEmpty
         ? null
-        : goals.firstWhere((g) => g.id == _chosen, orElse: () => goals.first);
+        : goals.firstWhere((g) => g.id == VisionScene.chosen.value,
+            orElse: () => goals.first);
     final progress = goal == null ? 0.0 : visionProgress(goal);
     final percent = (progress * 100).round();
     return Semantics(
@@ -132,7 +138,7 @@ class _VisionSceneState extends State<VisionScene> {
         onTap: widget.onOpen,
         child: NatureClock(
           builder: (context, time) => CustomPaint(
-            painter: _DreamPainter(
+            painter: DreamPainter(
                 place: Biome.of(seed),
                 grown: goal == null ? 0 : progress,
                 time: time),
@@ -157,7 +163,7 @@ class _VisionSceneState extends State<VisionScene> {
                           if (goal != null)
                             Row(
                               children: [
-                                _Cover(goal: goal, size: 30),
+                                GoalCover(goal: goal, size: 30),
                                 const SizedBox(width: 10),
                                 Text(
                                   isTr ? '%$percent' : '$percent%',
@@ -196,8 +202,8 @@ class _VisionSceneState extends State<VisionScene> {
   }
 }
 
-class _Cover extends StatelessWidget {
-  const _Cover({required this.goal, required this.size});
+class GoalCover extends StatelessWidget {
+  const GoalCover({super.key, required this.goal, required this.size});
   final Vision goal;
   final double size;
 
@@ -238,8 +244,8 @@ class _Cover extends StatelessWidget {
 /// A dream as a constellation over the place of the theme at night. Every
 /// step towards the goal lights the next star; the last, largest star is the
 /// dream itself and shines once it is reached.
-class _DreamPainter extends CustomPainter {
-  _DreamPainter({required this.place, required this.grown, required this.time})
+class DreamPainter extends CustomPainter {
+  DreamPainter({required this.place, required this.grown, required this.time})
       : super(repaint: time);
   final Biome place;
   final double grown;
@@ -357,7 +363,7 @@ class _DreamPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DreamPainter old) =>
+  bool shouldRepaint(DreamPainter old) =>
       old.place != place || old.grown != grown;
 }
 

@@ -6,7 +6,17 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 
 import '../data/notification_settings_repository.dart';
 import '../data/notification_sound.dart';
+import 'dart:math' as math;
+
+import '../../../design_system/nature/biome.dart';
+import '../../../design_system/nature/nature.dart';
+import '../../../design_system/nature/nature_form.dart';
+import '../../../design_system/nature/nature_page.dart';
+import '../../../design_system/nature/nature_sheet.dart';
 import '../../../design_system/theme/theme_variations.dart';
+import '../../rhythm/presentation/widgets/sky_painter.dart';
+import '../../../services/premium_manager.dart';
+import '../../../ui/premium_gate.dart';
 import '../../../l10n/app_localizations.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
@@ -33,6 +43,7 @@ class _NotificationSettingsScreenState
   late bool _timerEnabled;
   late bool _sound;
   late bool _vibration;
+  late bool _windows;
 
   final _plugin = FlutterLocalNotificationsPlugin();
 
@@ -50,6 +61,7 @@ class _NotificationSettingsScreenState
     _timerEnabled = _repo.timerEnabled;
     _sound = _repo.sound;
     _vibration = _repo.vibration;
+    _windows = _repo.windowReminders && PremiumManager.instance.isPremium;
   }
 
   Future<void> _load() async {
@@ -67,10 +79,8 @@ class _NotificationSettingsScreenState
       setState(() => _timezoneId = 'unknown');
     }
 
-    final androidImpl = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
     final granted =
         await androidImpl?.requestNotificationsPermission() ?? false;
 
@@ -109,6 +119,7 @@ class _NotificationSettingsScreenState
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      backgroundColor: NaturePalette(context).background,
       isScrollControlled: true,
       builder: (_) => NotificationSoundSheet(
         title: title,
@@ -119,36 +130,6 @@ class _NotificationSettingsScreenState
     if (mounted) setState(() {});
   }
 
-  List<Widget> _soundRows(bool isTr) => [
-        for (final (kind, icon, title) in [
-          (
-            NotificationKind.habit,
-            Icons.alarm,
-            isTr ? 'Alışkanlık sesi' : 'Habit sound',
-          ),
-          (
-            NotificationKind.timer,
-            Icons.timer_outlined,
-            isTr ? 'Süre bitti sesi' : 'Timer finished sound',
-          ),
-          (
-            NotificationKind.social,
-            Icons.groups_rounded,
-            isTr ? 'Oda sesi' : 'Room sound',
-          ),
-        ]) ...[
-          const Divider(height: 1),
-          ListTile(
-            enabled: _masterEnabled && _sound,
-            leading: Icon(icon),
-            title: Text(title),
-            subtitle: Text(_repo.soundOf(kind).label(isTr)),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => _pickSound(kind, title),
-          ),
-        ],
-      ];
-
   Future<void> _toggleVibration(bool value) async {
     await _repo.setVibration(value);
     setState(() => _vibration = value);
@@ -156,257 +137,435 @@ class _NotificationSettingsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-
-    final content = Scaffold(
-      appBar: AppBar(title: Text(l10n.notificationSettings)),
-      body: _initializing
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
+    final p = NaturePalette(context);
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    final on = _masterEnabled;
+    final tone = _ChimeScene.tone(context);
+    return Scaffold(
+      backgroundColor: p.background,
+      body: ScenePage(
+        sky: tone.top,
+        darkSky: tone.isDark,
+        sceneHeight: 300,
+        children: [
+          _ChimeScene(
+            ringing: on,
+            title: l10n.notificationSettings,
+            detail: on
+                ? (isTr
+                    ? 'Mira seni yalnızca gerektiğinde, nazikçe dürter.'
+                    : 'Mira nudges you gently, only when it matters.')
+                : (isTr
+                    ? 'Şu an sessiz. Hiçbir bildirim gelmez.'
+                    : 'Quiet for now. No notifications come.'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Master Switch
-                Card(
-                  child: SwitchListTile(
-                    secondary: Icon(
-                      _masterEnabled
-                          ? Icons.notifications_active
-                          : Icons.notifications_off,
-                      color: _masterEnabled ? theme.colorScheme.primary : null,
-                    ),
-                    title: Text(
-                      l10n.enableNotifications,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: Text(l10n.notificationsMasterSubtitle),
-                    value: _masterEnabled,
-                    onChanged: _toggleMaster,
+                if (!_initializing && !_permissionGranted) ...[
+                  const SizedBox(height: 12),
+                  _PermissionNote(
+                    onOpen: () => sys.AppSettings.openAppSettings(
+                        type: sys.AppSettingsType.notification),
                   ),
+                ],
+                const SizedBox(height: 12),
+                _SwitchRow(
+                  title: l10n.enableNotifications,
+                  detail: l10n.notificationsMasterSubtitle,
+                  value: on,
+                  onChanged: _toggleMaster,
+                  large: true,
                 ),
-
-                const SizedBox(height: 24),
-
-                // Notification Types
-                Text(
-                  l10n.notificationTypes,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                Card(
+                FormSection(
+                  title: l10n.notificationTypes,
                   child: Column(
                     children: [
-                      SwitchListTile(
-                        secondary: const Icon(Icons.alarm),
-                        title: Text(l10n.habitReminders),
-                        subtitle: Text(l10n.habitRemindersSubtitle),
-                        value: _habitReminders && _masterEnabled,
-                        onChanged: _masterEnabled
-                            ? _toggleHabitReminders
+                      _SwitchRow(
+                        title: l10n.habitReminders,
+                        detail: l10n.habitRemindersSubtitle,
+                        value: _habitReminders && on,
+                        onChanged: on ? _toggleHabitReminders : null,
+                      ),
+                      _SwitchRow(
+                        title: isTr
+                            ? 'Zaman dilimi başlarken'
+                            : 'When a time window begins',
+                        detail: PremiumManager.instance.isPremium
+                            ? (isTr
+                                ? 'Odak, enerji, hafif ve dinginlik zamanın başlayınca o dilimdeki alışkanlıkları hatırlatır'
+                                : 'When your focus, energy, light or reflection time begins, names the habits that belong to it')
+                            : (isTr
+                                ? 'Premium ile: dilimin başlayınca o dilimin alışkanlıklarını hatırlatır'
+                                : 'With Premium: names the habits of each time window as it begins'),
+                        value: _windows && _habitReminders && on,
+                        onChanged: on && _habitReminders
+                            ? (v) async {
+                                if (v &&
+                                    !await requirePremium(context,
+                                        source: 'rhythm')) {
+                                  return;
+                                }
+                                await _repo.setWindowReminders(v);
+                                setState(() => _windows = v);
+                              }
                             : null,
                       ),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        secondary: const Icon(Icons.timer_outlined),
-                        title: Text(Localizations.localeOf(context).languageCode == 'tr'
-                            ? 'Zamanlayıcı ve Odaklanma'
-                            : 'Timer and Focus'),
-                        subtitle: Text(
-                          Localizations.localeOf(context).languageCode == 'tr'
-                              ? 'Süreölçer, geri sayım ve pomodoro canlı durum bildirimleri'
-                              : 'Live stopwatch, countdown and Pomodoro notifications',
-                        ),
-                        value: _timerEnabled && _masterEnabled,
-                        onChanged: _masterEnabled ? _toggleTimerEnabled : null,
+                      _SwitchRow(
+                        title: isTr ? 'Zamanlayıcı ve odak' : 'Timer and focus',
+                        detail: isTr
+                            ? 'Süreölçer, geri sayım ve pomodoro canlı bildirimleri'
+                            : 'Live stopwatch, countdown and Pomodoro notifications',
+                        value: _timerEnabled && on,
+                        onChanged: on ? _toggleTimerEnabled : null,
                       ),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        secondary: const Icon(Icons.groups_rounded),
-                        title: Text(Localizations.localeOf(context).languageCode == 'tr'
-                            ? 'Sosyal Oda Etkileşimleri'
-                            : 'Social Room Activity'),
-                        subtitle: Text(
-                          Localizations.localeOf(context).languageCode == 'tr'
-                              ? 'Odalardaki notlar, dürtmeler ve üye ilerleme bildirimleri'
-                              : 'Notes, nudges and member progress in your rooms',
-                        ),
-                        value: _socialAlerts && _masterEnabled,
-                        onChanged: _masterEnabled ? _toggleSocialAlerts : null,
+                      _SwitchRow(
+                        title: isTr ? 'Odalar' : 'Rooms',
+                        detail: isTr
+                            ? 'Odalardaki notlar, dürtmeler ve üyelerin ilerlemesi'
+                            : 'Notes, nudges and member progress in your rooms',
+                        value: _socialAlerts && on,
+                        onChanged: on ? _toggleSocialAlerts : null,
                       ),
                     ],
                   ),
                 ),
-
-                const SizedBox(height: 24),
-
-                // Notification Behavior
-                Text(
-                  l10n.notificationBehavior,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                Card(
+                FormSection(
+                  title: l10n.notificationBehavior,
                   child: Column(
                     children: [
-                      SwitchListTile(
-                        secondary: Icon(
-                          _sound ? Icons.volume_up : Icons.volume_off,
-                        ),
-                        title: Text(l10n.sound),
-                        subtitle: Text(l10n.soundSubtitle),
-                        value: _sound && _masterEnabled,
-                        onChanged: _masterEnabled ? _toggleSound : null,
+                      _SwitchRow(
+                        title: l10n.sound,
+                        detail: l10n.soundSubtitle,
+                        value: _sound && on,
+                        onChanged: on ? _toggleSound : null,
                       ),
-                      ..._soundRows(
-                          Localizations.localeOf(context).languageCode == 'tr'),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        secondary: Icon(
-                          _vibration ? Icons.vibration : Icons.phone_android,
-                        ),
-                        title: Text(l10n.vibration),
-                        subtitle: Text(l10n.vibrationSubtitle),
-                        value: _vibration && _masterEnabled,
-                        onChanged: _masterEnabled ? _toggleVibration : null,
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // System Info
-                Text(
-                  l10n.systemInfo,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                Card(
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.public),
-                        title: Text(l10n.timezone),
-                        subtitle: Text(
-                          _timezoneLocalized ?? _timezoneId ?? '—',
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: Icon(
-                          _permissionGranted
-                              ? Icons.check_circle
-                              : Icons.error_outline,
-                          color: _permissionGranted
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.error,
-                        ),
-                        title: Text(l10n.notificationPermission),
-                        subtitle: Text(
-                          _permissionGranted ? l10n.granted : l10n.notGranted,
-                        ),
-                        trailing: TextButton.icon(
-                          onPressed: () {
-                            // Open OS notification settings page for this app
-                            sys.AppSettings.openAppSettings(
-                              type: sys.AppSettingsType.notification,
-                            );
-                          },
-                          icon: const Icon(Icons.open_in_new),
-                          label: Text(l10n.open),
-                        ),
+                      if (_sound && on)
+                        FactList(facts: [
+                          for (final (kind, title) in [
+                            (
+                              NotificationKind.habit,
+                              isTr ? 'Alışkanlık sesi' : 'Habit sound'
+                            ),
+                            (
+                              NotificationKind.timer,
+                              isTr ? 'Süre bitti sesi' : 'Timer finished sound'
+                            ),
+                            (
+                              NotificationKind.social,
+                              isTr ? 'Oda sesi' : 'Room sound'
+                            ),
+                          ])
+                            (
+                              title,
+                              _repo.soundOf(kind).label(isTr),
+                              () => _pickSound(kind, title),
+                            ),
+                        ]),
+                      const SizedBox(height: 8),
+                      _SwitchRow(
+                        title: l10n.vibration,
+                        detail: l10n.vibrationSubtitle,
+                        value: _vibration && on,
+                        onChanged: on ? _toggleVibration : null,
                       ),
                     ],
                   ),
                 ),
-
-                const SizedBox(height: 24),
-
-                // Important Notice
-                Card(
-                  color: theme.colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber,
-                              color: theme.colorScheme.error,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              l10n.importantNotice,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: theme.colorScheme.error,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          l10n.notificationTroubleshooting,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onErrorContainer,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: () => sys.AppSettings.openAppSettings(
-                                type: sys.AppSettingsType.notification,
-                              ),
-                              icon: const Icon(Icons.notifications_active),
-                              label: Text(l10n.openNotificationSettings),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () =>
-                                  sys.AppSettings.openAppSettings(),
-                              icon: const Icon(Icons.settings),
-                              label: Text(l10n.openSystemSettings),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () => sys.AppSettings.openAppSettings(
-                                type: sys.AppSettingsType.batteryOptimization,
-                              ),
-                              icon: const Icon(Icons.battery_saver),
-                              label: Text(l10n.openBatteryOptimization),
-                            ),
-                          ],
-                        ),
-                      ],
+                FormSection(
+                  title: isTr ? 'Bildirim gelmiyor mu?' : 'Not getting them?',
+                  detail: l10n.notificationTroubleshooting,
+                  child: FactList(facts: [
+                    (
+                      l10n.notificationPermission,
+                      _initializing
+                          ? '…'
+                          : _permissionGranted
+                              ? l10n.granted
+                              : l10n.notGranted,
+                      () => sys.AppSettings.openAppSettings(
+                          type: sys.AppSettingsType.notification),
                     ),
+                    (
+                      l10n.openBatteryOptimization,
+                      isTr ? 'Mira kısıtlanmasın' : 'Keep Mira unrestricted',
+                      () => sys.AppSettings.openAppSettings(
+                          type: sys.AppSettingsType.batteryOptimization),
+                    ),
+                    (
+                      l10n.timezone,
+                      _timezoneLocalized ?? _timezoneId ?? '—',
+                      null,
+                    ),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.title,
+    required this.detail,
+    required this.value,
+    required this.onChanged,
+    this.large = false,
+  });
+  final String title;
+  final String detail;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = NaturePalette(context);
+    final off = onChanged == null;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: off ? null : () => onChanged!(!value),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: large ? 14 : 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Opacity(
+                opacity: off ? .5 : 1,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style:
+                            large ? FormText.heading(p) : FormText.option(p)),
+                    const SizedBox(height: 2),
+                    Text(detail, style: FormText.detail(p)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            NatureSwitch(value: value, label: title, onChanged: onChanged),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PermissionNote extends StatelessWidget {
+  const _PermissionNote({required this.onOpen});
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = NaturePalette(context);
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 12, 16),
+      decoration: BoxDecoration(
+        color: p.clay.withValues(alpha: .16),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              isTr
+                  ? 'Telefonun Mira’nın bildirim göndermesine izin vermiyor.'
+                  : 'Your phone does not let Mira send notifications.',
+              style: FormText.option(p),
+            ),
+          ),
+          TextButton(
+            onPressed: onOpen,
+            child: Text(isTr ? 'İzin ver' : 'Allow'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Wind chimes on a branch, ringing softly while notifications are on and
+/// still when they are off.
+class _ChimeScene extends StatelessWidget {
+  const _ChimeScene({
+    required this.ringing,
+    required this.title,
+    required this.detail,
+  });
+  final bool ringing;
+  final String title;
+  final String detail;
+
+  static SkyTone tone(BuildContext context) =>
+      Biome.at(context).tone(NaturePalette(context).dark ? 19.4 : 16.5);
+
+  @override
+  Widget build(BuildContext context) {
+    final sky = tone(context);
+    return ClipPath(
+      clipper: const ShoreClipper(),
+      child: SizedBox(
+        height: MediaQuery.paddingOf(context).top + 320,
+        child: NatureClock(
+          running: ringing,
+          period: const Duration(seconds: 6),
+          builder: (context, time) => CustomPaint(
+            painter: _ChimePainter(
+              tone: sky,
+              place: Biome.at(context),
+              time: time,
+              ringing: ringing,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SceneBar(ink: sky.ink, title: const SizedBox.shrink()),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 150, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: 30,
+                              height: 1.1,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -.8,
+                              color: sky.ink)),
+                      const SizedBox(height: 8),
+                      Text(detail,
+                          style: TextStyle(
+                              fontSize: 15,
+                              height: 1.35,
+                              color: sky.ink.withValues(alpha: .8))),
+                    ],
                   ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
     );
-
-    // If world variant is requested, mirror ProfileScreen's behavior and
-    // apply the golden/world variation theme for a consistent look.
-
-    return content;
   }
 }
 
-/// Lists the sounds; tapping one plays it and selects it.
+class _ChimePainter extends CustomPainter {
+  _ChimePainter({
+    required this.tone,
+    required this.place,
+    required this.time,
+    required this.ringing,
+  }) : super(repaint: time);
+  final SkyTone tone;
+  final Biome place;
+  final Animation<double> time;
+  final bool ringing;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tone.top, tone.bottom],
+        ).createShader(rect),
+    );
+    final far = Path()..moveTo(0, h);
+    for (var x = 0.0; x <= w; x += 6) {
+      far.lineTo(x, place.farLine(x / w, h * .82, h * .04, .7));
+    }
+    far
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(far, Paint()..color = tone.hillBack);
+
+    // The branch from the right edge.
+    final wood = Color.lerp(tone.hillFront, const Color(0xFF3A2A1E), .6)!;
+    final top = h * .2;
+    canvas.drawLine(
+        Offset(w * .62, top + 6),
+        Offset(w + 4, top - 8),
+        Paint()
+          ..color = wood
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round);
+    final t = time.value * 2 * math.pi;
+    final hang = Offset(w * .8, top);
+    final swing = ringing ? math.sin(t) * .09 : 0.0;
+    canvas.save();
+    canvas.translate(hang.dx, hang.dy);
+    canvas.rotate(swing);
+    final string = Paint()
+      ..color = tone.ink.withValues(alpha: .45)
+      ..strokeWidth = 1;
+    canvas.drawLine(Offset.zero, const Offset(0, 26), string);
+    // The little roof the tubes hang from.
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromCenter(center: const Offset(0, 28), width: 56, height: 6),
+            const Radius.circular(3)),
+        Paint()..color = wood);
+    final metal = Color.lerp(tone.ink, const Color(0xFFE8C77A), .5)!;
+    const tubes = [(-22.0, 58.0), (-8.0, 80.0), (7.0, 70.0), (21.0, 50.0)];
+    for (final (i, (x, len)) in tubes.indexed) {
+      final own = ringing ? math.sin(t * 1.3 + i) * .06 : 0.0;
+      canvas.save();
+      canvas.translate(x, 31);
+      canvas.rotate(own);
+      canvas.drawLine(Offset.zero, const Offset(0, 10), string);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(-3, 10, 6, len), const Radius.circular(3)),
+          Paint()..color = metal);
+      canvas.restore();
+    }
+    canvas.drawLine(const Offset(0, 31), const Offset(0, 112), string);
+    canvas.drawCircle(const Offset(0, 116), 5, Paint()..color = wood);
+    canvas.restore();
+
+    // Soft rings of sound while it rings.
+    if (ringing) {
+      for (var k = 0; k < 2; k++) {
+        final r = (time.value + k / 2) % 1;
+        canvas.drawCircle(
+            hang + const Offset(0, 80),
+            30 + r * 70,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2
+              ..color = tone.ink.withValues(alpha: (1 - r) * .25));
+      }
+    }
+    final near = Path()..moveTo(0, h);
+    for (var x = 0.0; x <= w; x += 6) {
+      near.lineTo(x, h * .92 + math.sin(x / w * 2.6 + 1) * h * .02);
+    }
+    near
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(near, Paint()..color = tone.hillFront);
+  }
+
+  @override
+  bool shouldRepaint(_ChimePainter old) =>
+      old.tone != tone || old.ringing != ringing;
+}
+
 class NotificationSoundSheet extends StatefulWidget {
   const NotificationSoundSheet({
     super.key,
@@ -450,32 +609,38 @@ class _NotificationSoundSheetState extends State<NotificationSoundSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = NaturePalette(context);
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(
-                widget.title,
-                style: theme.textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ),
+            Text(widget.title, style: FormText.heading(p)),
+            const SizedBox(height: 4),
+            Text(
+                isTr
+                    ? 'Dokununca bir kez çalar.'
+                    : 'Each one plays once when you tap it.',
+                style: FormText.detail(p)),
+            const SizedBox(height: 12),
             for (final sound in NotificationSound.values)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                selected: sound == _selected,
-                title: Text(sound.label(isTr)),
-                trailing: sound == _selected
-                    ? const Icon(Icons.check_rounded)
-                    : null,
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
                 onTap: () => _pick(sound),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 54),
+                  child: Row(
+                    children: [
+                      Expanded(
+                          child: Text(sound.label(isTr),
+                              style: FormText.option(p))),
+                      ChoiceRing(selected: sound == _selected, color: p.accent),
+                    ],
+                  ),
+                ),
               ),
           ],
         ),

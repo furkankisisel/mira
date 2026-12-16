@@ -1,8 +1,8 @@
 # Uygulama adı
-Mira - Alışkanlık Takibi
+Mira: Alışkanlık ve Ruh Hali
 
 # Kısa açıklama
-Alışkanlıkların, ruh halin, bütçen ve hedeflerin sakin, tek bir yerde.
+Alışkanlık takibi, ruh hali günlüğü ve vizyon panosu; sakin bir doğa temasıyla.
 
 # Tam açıklama
 Mira, gününü büyük kararlar yerine küçük adımlarla kurman için yapıldı. Alışkanlıklarını, ruh halini, hedeflerini ve harcamalarını tek bir sakin ekranda toplar.

@@ -88,7 +88,6 @@ class TodayMore extends StatelessWidget {
             icon: Icons.edit_outlined,
             label: isTr ? 'Düzenle' : 'Edit',
             onTap: () async {
-              Navigator.pop(sheet);
               final changed = await showDialog<Map<String, dynamic>>(
                 context: context,
                 builder: (_) => DailyTaskDialog(
@@ -111,7 +110,6 @@ class TodayMore extends StatelessWidget {
             label: isTr ? 'Sil' : 'Delete',
             color: NaturePalette(context).clay,
             onTap: () {
-              Navigator.pop(sheet);
               _tasks.removeTask(task.id);
             },
           ),

@@ -13,6 +13,7 @@ import 'data/transaction_model.dart';
 import 'data/transaction_repository.dart';
 import '../../design_system/nature/nature_form.dart';
 import '../../design_system/nature/nature_sheet.dart';
+import '../../design_system/components/nature_date_picker.dart';
 
 /// Finans işlemi oluşturma wizard'ı - Cotton Design System 4 adımlı akış
 class FinanceWizardScreen extends StatefulWidget {
@@ -526,7 +527,7 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
                 color: _accentColor,
                 selected: other,
                 onTap: () async {
-                  final picked = await showDatePicker(
+                  final picked = await pickNatureDate(
                     context: context,
                     initialDate: _selectedDate,
                     firstDate: DateTime(2000),

@@ -10,6 +10,7 @@ import '../domain/habit_model.dart';
 import '../domain/habit_repository.dart';
 import '../domain/habit_types.dart';
 import '../domain/subtask_model.dart';
+import '../../../design_system/components/nature_date_picker.dart';
 
 /// Minimalist gelişmiş alışkanlık oluşturma ekranı.
 /// Sayısal ve zamanlayıcı destekli alışkanlıklar için.
@@ -2786,7 +2787,7 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
               );
               return;
             }
-            final picked = await showDatePicker(
+            final picked = await pickNatureDate(
               context: context,
               initialDate: _startDate,
               firstDate: DateTime(2020),
@@ -2820,7 +2821,7 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
               );
               return;
             }
-            final picked = await showDatePicker(
+            final picked = await pickNatureDate(
               context: context,
               initialDate: _endDate ?? _startDate.add(const Duration(days: 30)),
               firstDate: _startDate,

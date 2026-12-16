@@ -2,7 +2,7 @@
 Mira: Habit & Mood Tracker
 
 # Short description
-Your habits, mood, budget and goals together in one calm place.
+Habit tracker, mood journal and vision board in one calm, nature-themed app.
 
 # Full description
 Mira helps you build your day from small steps instead of big resolutions. It keeps your habits, mood, goals and spending together in one calm app.

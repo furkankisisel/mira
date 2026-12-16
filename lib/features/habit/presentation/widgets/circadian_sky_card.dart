@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../../../../design_system/theme/theme_tint.dart';
 import '../../../rhythm/domain/live_rhythm_model.dart';
+import '../../domain/habit_model.dart';
+import '../../domain/habit_repository.dart';
 import '../../../rhythm/domain/live_rhythm_repository.dart';
 import '../../../rhythm/presentation/rhythm_onboarding_screen.dart';
 import '../../../rhythm/presentation/rhythm_results_screen.dart';
@@ -96,12 +98,14 @@ class _CircadianSkyCardState extends State<CircadianSkyCard>
   Widget build(BuildContext context) {
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
     return ListenableBuilder(
-      listenable: LiveRhythmRepository.instance,
+      listenable: Listenable.merge(
+          [LiveRhythmRepository.instance, HabitRepository.instance]),
       builder: (context, _) {
         final profile = LiveRhythmRepository.instance.profile;
         final ink = SkyTone.of(context, _clock).ink;
         final String title;
         final String body;
+        var waiting = const <Habit>[];
         if (profile == null) {
           title = isTr ? 'Vücut saatini tanı' : 'Meet your body clock';
           body = isTr
@@ -117,13 +121,24 @@ class _CircadianSkyCardState extends State<CircadianSkyCard>
             if (m > 0 || h == 0) isTr ? '$m dk' : '$m min',
           ].join(' ');
           title = window.title(isTr);
+          waiting = [
+            for (final h in HabitRepository.instance.habits)
+              if (h.rhythmWindow == window &&
+                  !h.isCompleted &&
+                  h.isScheduledForDate(_now))
+                h,
+          ];
           body = isTr
               ? '$time sonra ${profile.getCurrentWindow(next).title(true).toLowerCase()}'
               : '${profile.getCurrentWindow(next).title(false)} in $time';
         }
         return Semantics(
           button: true,
-          label: '$title. $body',
+          label: [
+            title,
+            body,
+            for (final h in waiting) h.title,
+          ].join('. '),
           excludeSemantics: true,
           child: GestureDetector(
             onTap: () => _open(profile),
@@ -149,7 +164,40 @@ class _CircadianSkyCardState extends State<CircadianSkyCard>
                     child: FractionallySizedBox(
                       widthFactor: .62,
                       alignment: Alignment.topLeft,
-                      child: Text(title, maxLines: 3, style: sceneTitle(ink)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(title, maxLines: 3, style: sceneTitle(ink)),
+                          const SizedBox(height: 4),
+                          Text(body,
+                              maxLines: 2,
+                              style: TextStyle(
+                                  color: ink.withValues(alpha: .8),
+                                  fontSize: 13,
+                                  height: 1.3)),
+                          if (waiting.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              [
+                                for (final h in waiting.take(2))
+                                  '${h.emoji ?? '•'} ${h.title}',
+                                if (waiting.length > 2)
+                                  isTr
+                                      ? '+${waiting.length - 2} daha'
+                                      : '+${waiting.length - 2} more',
+                              ].join('\n'),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.4),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

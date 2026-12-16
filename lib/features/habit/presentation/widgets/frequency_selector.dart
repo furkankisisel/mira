@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mira/l10n/app_localizations.dart';
+import '../../../../design_system/components/nature_date_picker.dart';
 
 /// Sıklık seçici widget.
 /// Günlük, Haftalık, Aylık, Yıllık ve Periyodik seçenekleri sunar.
@@ -466,7 +467,7 @@ class _YearDayPicker extends StatelessWidget {
 
   Future<void> _pickDate(BuildContext context) async {
     final now = DateTime.now();
-    final date = await showDatePicker(
+    final date = await pickNatureDate(
       context: context,
       initialDate: now,
       firstDate: DateTime(now.year, 1, 1),

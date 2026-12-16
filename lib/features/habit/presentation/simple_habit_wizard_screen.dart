@@ -6,10 +6,16 @@ import '../domain/habit_types.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
 import '../../../design_system/nature/nature_form.dart';
 import 'widgets/habit_form_parts.dart';
+import '../../../design_system/components/nature_date_picker.dart';
+import 'package:provider/provider.dart';
+import '../../../providers/premium_provider.dart';
 
 /// Basit alışkanlık oluşturma wizard'ı - 5 sayfalı kompakt akış
 class SimpleHabitWizardScreen extends StatefulWidget {
-  const SimpleHabitWizardScreen({super.key});
+  const SimpleHabitWizardScreen({super.key, this.existingHabit});
+
+  /// The habit to change; a new one is made when there is none.
+  final Habit? existingHabit;
 
   @override
   State<SimpleHabitWizardScreen> createState() =>
@@ -83,6 +89,28 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    final habit = widget.existingHabit;
+    if (habit == null) return;
+    _nameController.text = habit.title;
+    _descriptionController.text = habit.description;
+    _selectedEmoji = (habit.emoji ?? '').isEmpty ? '✅' : habit.emoji!;
+    _selectedColor = habit.color;
+    _selectedFrequency = wizardFrequencyOf(habit) ?? 'daily';
+    _weeklyDays.addAll(habit.selectedWeekdays ?? const []);
+    _monthDays.addAll(habit.selectedMonthDays ?? const []);
+    _periodicDays = habit.periodicDays ?? 2;
+    _startDate = habitDay(habit.startDate) ?? DateTime.now();
+    _reminderEnabled = habit.reminderEnabled;
+    _reminderTime = habit.reminderTime ?? _reminderTime;
+    // Chosen already: the wizard does not pick a time of day for it again.
+    _selectedRhythmWindow = habit.rhythmWindow;
+  }
+
+  bool get _editing => widget.existingHabit != null;
+
+  @override
   void dispose() {
     _pageController.dispose();
     _nameController.dispose();
@@ -92,7 +120,9 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
 
   void _nextPage() {
     if (_currentPage < _totalPages - 1) {
-      if (_currentPage == 2 && _selectedRhythmWindow == null) {
+      if (_currentPage == 2 &&
+          !_editing &&
+          _selectedRhythmWindow == null) {
         final optimalWindow = _determineOptimalRhythmWindow();
         final optimalTime = _determineOptimalReminderTime(optimalWindow);
         setState(() {
@@ -127,7 +157,9 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
   void _saveHabit() async {
     if (!mounted) return;
     await _createAndSaveHabit(
-      rhythmWindow: _selectedRhythmWindow,
+      rhythmWindow: context.read<PremiumProvider>().isPremium
+          ? _selectedRhythmWindow
+          : widget.existingHabit?.rhythmWindow,
       reminderEnabled: _reminderEnabled,
       reminderTime: _reminderEnabled ? _reminderTime : null,
     );
@@ -197,7 +229,8 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
           '${_startDate.year}-${_startDate.month.toString().padLeft(2, '0')}-${_startDate.day.toString().padLeft(2, '0')}';
 
       final habit = Habit(
-        id: 'habit_${DateTime.now().millisecondsSinceEpoch}',
+        id: widget.existingHabit?.id ??
+            'habit_${DateTime.now().millisecondsSinceEpoch}',
         title: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
         icon: Icons.check_circle,
@@ -414,10 +447,12 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
                 color: _selectedColor,
                 selected: other,
                 onTap: () async {
-                  final picked = await showDatePicker(
+                  final picked = await pickNatureDate(
                     context: context,
                     initialDate: _startDate,
-                    firstDate: DateTime.now(),
+                    firstDate: _startDate.isBefore(DateTime.now())
+                        ? _startDate
+                        : DateTime.now(),
                     lastDate: DateTime.now().add(const Duration(days: 365)),
                   );
                   if (picked != null) setState(() => _startDate = picked);
@@ -457,7 +492,7 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
           description.isEmpty ? l10n.simpleHabitPreviewSubtitle : description,
       bottomWidget: WizardNavigationButtons(
         onNext: () => _saveHabit(),
-        nextLabel: l10n.createHabit,
+        nextLabel: _editing ? l10n.saveChanges : l10n.createHabit,
         isLastStep: true,
       ),
       child: FactList(

@@ -100,6 +100,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Without Premium there is nothing to manage yet: show the plans.
+    if (!_isPremium) return const SubscriptionScreen(source: 'settings');
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
 
@@ -256,7 +258,8 @@ class _ManageSubscriptionScreenState extends State<ManageSubscriptionScreen> {
                         onPressed: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const SubscriptionScreen(source: 'settings'),
+                              builder: (_) =>
+                                  const SubscriptionScreen(source: 'settings'),
                             ),
                           );
                         },

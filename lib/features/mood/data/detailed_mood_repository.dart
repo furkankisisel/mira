@@ -54,10 +54,34 @@ class DetailedMoodRepository {
     await _updateMoodStats(entry);
   }
 
+  /// The stored entries, one JSON text each.
+  ///
+  /// Restoring a backup of an older version wrote the whole list as a single
+  /// text. Such a value is read too and stored again as a list.
+  static Future<List<String>> storedEntries(SharedPreferences prefs) async {
+    final Object? raw = prefs.get(_moodEntriesKey);
+    if (raw is List) return [for (final e in raw) if (e is String) e];
+    if (raw is! String) return const [];
+    List<String> entries;
+    try {
+      final Object? decoded = jsonDecode(raw);
+      entries = decoded is List
+          ? [
+              for (final e in decoded)
+                if (e is String) e else if (e is Map) jsonEncode(e),
+            ]
+          : const [];
+    } catch (_) {
+      entries = const [];
+    }
+    await prefs.setStringList(_moodEntriesKey, entries);
+    return entries;
+  }
+
   /// Get all mood entries, ordered by timestamp (newest first)
   Future<List<MoodEntry>> getAllMoodEntries() async {
     final prefs = await SharedPreferences.getInstance();
-    final jsonStrings = prefs.getStringList(_moodEntriesKey) ?? [];
+    final jsonStrings = await storedEntries(prefs);
 
     return jsonStrings
         .map((jsonString) {

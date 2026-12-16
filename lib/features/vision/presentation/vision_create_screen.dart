@@ -19,6 +19,7 @@ import '../../../design_system/theme/theme_variations.dart';
 import '../../gamification/gamification_repository.dart';
 import '../../../core/utils/emoji_presets.dart';
 import '../../../core/language_manager.dart';
+import '../../../design_system/components/nature_date_picker.dart';
 // Removed linking existing habits to a vision; only creating new ones inside vision is supported.
 
 class VisionCreateScreen extends StatefulWidget {
@@ -936,7 +937,7 @@ class _ManualTabState extends State<_ManualTab> {
   Future<void> _pickStartDate() async {
     final now = DateTime.now();
     final initial = _startDate ?? DateTime(now.year, now.month, now.day);
-    final picked = await showDatePicker(
+    final picked = await pickNatureDate(
       context: context,
       initialDate: initial,
       firstDate: DateTime(now.year - 2),

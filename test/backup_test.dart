@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:mira/core/media/media_store.dart';
 import 'package:mira/features/backup/backup_data_service.dart';
 import 'package:mira/features/backup/drive_backup_service.dart';
+import 'package:mira/features/mood/data/detailed_mood_repository.dart';
+import 'package:mira/features/mood/data/mood_models.dart';
 import 'package:mira/features/vision/data/vision_model.dart';
 import 'package:mira/features/vision/data/vision_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -164,6 +166,37 @@ void main() {
     expect(restored.title, 'Deniz "evi"\nyeni');
     expect(restored.coverImage, contains('/b/mira_media/'));
     expect(File(restored.coverImage!).readAsBytesSync(), [1, 2, 3]);
+  });
+
+  test('a backup with the mood list written as one text still opens',
+      () async {
+    // Backups made after restoring an older version carry the mood entries
+    // as a single JSON text instead of a list of texts.
+    final entry = jsonEncode({
+      'id': 'a',
+      'timestamp': '2026-03-17T12:20:44.915671',
+      'mood': 3,
+      'subEmotions': [35, 37, 25],
+      'reason': 8,
+      'journalText': '',
+    });
+    SharedPreferences.setMockInitialValues({});
+    await BackupDataService.instance.restoreBackupData(jsonEncode({
+      'version': 3,
+      'data': {
+        'detailed_mood_entries_v1': jsonEncode([entry]),
+      },
+    }));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('detailed_mood_entries_v1'), [entry]);
+    final entries = await DetailedMoodRepository().getAllMoodEntries();
+    expect(entries.single.mood, MoodLevel.good);
+
+    // A phone that already holds the text form reads it too.
+    SharedPreferences.setMockInitialValues(
+        {'detailed_mood_entries_v1': jsonEncode([entry])});
+    expect(await DetailedMoodRepository().getAllMoodEntries(), hasLength(1));
+    expect(await BackupDataService.instance.hasUserContent(), isTrue);
   });
 
   test('a background backup reports a missing permission, never asks', () async {

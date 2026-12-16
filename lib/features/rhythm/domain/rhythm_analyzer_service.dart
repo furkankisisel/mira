@@ -36,7 +36,8 @@ class RhythmAnalyzerService {
     score += (5 - wakeAnswer);
 
     // S2: rmeq_morning_tiredness (Scores: 1, 2, 3, 4)
-    final tiredAnswer = answers['rmeq_morning_tiredness'] ?? 1; // Default: Fairly tired
+    final tiredAnswer =
+        answers['rmeq_morning_tiredness'] ?? 1; // Default: Fairly tired
     score += (tiredAnswer + 1);
 
     // S3: rmeq_sleep_time (Scores: 5, 4, 3, 2, 1)
@@ -48,10 +49,14 @@ class RhythmAnalyzerService {
     score += (5 - peakAnswer);
 
     // S5: rmeq_subjective_type (Scores: 6, 4, 2, 0)
-    final subjAnswer = answers['rmeq_subjective_type'] ?? 2; // Default: Rather evening
-    if (subjAnswer == 0) score += 6;
-    else if (subjAnswer == 1) score += 4;
-    else if (subjAnswer == 2) score += 2;
+    final subjAnswer =
+        answers['rmeq_subjective_type'] ?? 2; // Default: Rather evening
+    if (subjAnswer == 0)
+      score += 6;
+    else if (subjAnswer == 1)
+      score += 4;
+    else if (subjAnswer == 2)
+      score += 2;
     else if (subjAnswer == 3) score += 0;
 
     return score;

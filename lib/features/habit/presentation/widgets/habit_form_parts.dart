@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/premium_provider.dart';
 import '../../../rhythm/domain/live_rhythm_repository.dart';
 import '../../../rhythm/domain/live_rhythm_model.dart';
+import '../../domain/habit_model.dart';
 
 List<String> weekdayNames(AppLocalizations l10n) => [
       l10n.mondayShort,
@@ -247,3 +248,29 @@ class HabitNameFields extends StatelessWidget {
     );
   }
 }
+
+/// The frequency of the habit wizards that [habit] has, or null when its days
+/// are of a kind the wizards cannot show (days of the year, a list of dates).
+String? wizardFrequencyOf(Habit habit) {
+  if (habit.scheduledDates?.isNotEmpty ?? false) return null;
+  return switch (habit.frequencyType) {
+    null || 'daily' || 'FrequencyType.daily' => 'daily',
+    'weekly' || 'specificWeekdays' || 'FrequencyType.specificWeekdays' =>
+      'weekly',
+    'monthly' || 'specificMonthDays' || 'FrequencyType.specificMonthDays' =>
+      'monthly',
+    'periodic' || 'FrequencyType.periodic' => 'periodic',
+    _ => null,
+  };
+}
+
+/// Whether [habit] is changed with the wizard it was made with. Habits of a
+/// room or of a goal have their own screens.
+bool wizardCanEdit(Habit habit) =>
+    !habit.isRoomHabit &&
+    habit.linkedVisionId == null &&
+    wizardFrequencyOf(habit) != null;
+
+/// The day in a stored `YYYY-MM-DD` text.
+DateTime? habitDay(String? text) =>
+    text == null || text.isEmpty ? null : DateTime.tryParse(text);

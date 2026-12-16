@@ -8,6 +8,7 @@ import '../../onboarding/presentation/onboarding_story_widgets.dart';
 import '../domain/live_rhythm_model.dart';
 import 'rhythm_onboarding_screen.dart';
 import 'rhythm_style.dart';
+import 'rhythm_week_screen.dart';
 import 'widgets/rhythm_sky.dart';
 
 /// The result of the rhythm test: who you are in one sentence, your day on a
@@ -81,8 +82,8 @@ class RhythmResultsScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                     child: IconButton(
                       onPressed: () => _done(context),
-                      tooltip: MaterialLocalizations.of(context)
-                          .closeButtonTooltip,
+                      tooltip:
+                          MaterialLocalizations.of(context).closeButtonTooltip,
                       color: ink,
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -120,6 +121,20 @@ class RhythmResultsScreen extends StatelessWidget {
                       _WindowRow(
                           window: window, range: profile.rangeOf(window)),
                     ],
+                    const SizedBox(height: 20),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: palette.ink,
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const RhythmWeekScreen())),
+                      icon: const Icon(Icons.donut_large_rounded),
+                      label: Text(isTr
+                          ? 'Bu haftaki ritmini gör'
+                          : 'See this week’s rhythm'),
+                    ),
                     const SizedBox(height: 20),
                     Text(
                       isTr
@@ -346,8 +361,7 @@ class _DialPainter extends CustomPainter {
     for (final window in RhythmWindow.values) {
       final range = profile.rangeOf(window);
       final start = range.startHour + range.startMinute / 60;
-      final length =
-          ((range.endHour + range.endMinute / 60) - start + 24) % 24;
+      final length = ((range.endHour + range.endMinute / 60) - start + 24) % 24;
       final drawn = math.max(0.0, length - inset * 2) * shown;
       if (length == 0 || shown == 0) continue;
       canvas.drawArc(
@@ -360,8 +374,8 @@ class _DialPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeCap = StrokeCap.round
             ..strokeWidth = width);
-      final middle = centre +
-          Offset.fromDirection(_angle(start + length / 2), radius);
+      final middle =
+          centre + Offset.fromDirection(_angle(start + length / 2), radius);
       if (shown > .85) {
         final icon = TextPainter(
           textDirection: TextDirection.ltr,

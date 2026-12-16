@@ -9,6 +9,7 @@ import '../../rhythm/domain/live_rhythm_model.dart';
 import '../domain/habit_model.dart';
 import '../domain/habit_repository.dart';
 import '../domain/habit_types.dart';
+import '../../../design_system/components/nature_date_picker.dart';
 
 /// Minimalist basit alışkanlık oluşturma ekranı.
 /// Tek sayfa, akıcı scroll tasarımı.
@@ -1447,21 +1448,12 @@ class _SimpleHabitScreenState extends State<SimpleHabitScreen>
           return;
         }
 
-        final picked = await showDatePicker(
+        final picked = await pickNatureDate(
           context: context,
           initialDate: _startDate,
           firstDate: DateTime.now().subtract(const Duration(days: 365)),
           lastDate: DateTime.now().add(const Duration(days: 365)),
-          builder: (context, child) {
-            return Theme(
-              data: Theme.of(context).copyWith(
-                colorScheme: Theme.of(
-                  context,
-                ).colorScheme.copyWith(primary: _selectedColor),
-              ),
-              child: child!,
-            );
-          },
+          color: _selectedColor,
         );
         if (picked != null) {
           setState(() => _startDate = picked);

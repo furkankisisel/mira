@@ -13,6 +13,7 @@ import '../habit/domain/focus_repository.dart';
 import '../habit/domain/habit_repository.dart';
 import '../habit/domain/list_repository.dart';
 import '../knitting/knitting_repository.dart';
+import '../mood/data/detailed_mood_repository.dart';
 import '../notifications/data/notification_settings_repository.dart';
 import '../profile/profile_repository.dart';
 import '../rhythm/domain/live_rhythm_repository.dart';
@@ -20,6 +21,7 @@ import '../schedule/domain/weekly_schedule_repository.dart';
 import '../vision/data/freeform_image_repository.dart';
 import '../vision/data/freeform_text_repository.dart';
 import '../vision/data/vision_repository.dart';
+import '../rhythm/domain/rhythm_log.dart';
 
 /// Turns everything the user created into one JSON document and back.
 ///
@@ -40,6 +42,8 @@ class BackupDataService {
     'selected_theme_variant',
     'landscape_timer_use_oled',
   };
+  /// Values stored as a list of texts.
+  static const _stringLists = {'detailed_mood_entries_v1'};
   static final _versioned = RegExp(r'_v\d+$');
   static final _monthlyBudget = RegExp(r'^budget_\d{4}_\d{2}$');
 
@@ -65,7 +69,7 @@ class BackupDataService {
       final raw = prefs.getString(key);
       if (raw != null && raw.isNotEmpty && raw != '[]') return true;
     }
-    return prefs.getStringList('detailed_mood_entries_v1')?.isNotEmpty ?? false;
+    return (await DetailedMoodRepository.storedEntries(prefs)).isNotEmpty;
   }
 
   Future<String> collectBackupData() async {
@@ -95,7 +99,14 @@ class BackupDataService {
       final key = entry.key as String;
       final value = entry.value;
       if (!includes(key)) continue;
-      if (value is String) {
+      if (_stringLists.contains(key) && value is String) {
+        // Older versions wrote these lists as one text. The repository turns
+        // it back into a list when it reads it.
+        await prefs.setString(key, value);
+        if (key == 'detailed_mood_entries_v1') {
+          await DetailedMoodRepository.storedEntries(prefs);
+        }
+      } else if (value is String) {
         await prefs.setString(key, await MediaStore.instance.fromPortable(value));
       } else if (value is bool) {
         await prefs.setBool(key, value);
@@ -128,6 +139,7 @@ class BackupDataService {
       'visionImages': FreeformImageRepository.instance.initialize,
       'visionTexts': FreeformTextRepository.instance.initialize,
       'rhythm': LiveRhythmRepository.instance.reload,
+      'rhythmLog': RhythmLog.instance.reload,
       'profile': ProfileRepository.instance.initialize,
       'settings': SettingsRepository.instance.reload,
       'notifications': NotificationSettingsRepository.instance.initialize,

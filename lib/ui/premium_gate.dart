@@ -105,63 +105,18 @@ Future<void> showPremiumDialog(
   String source = 'feature',
 }) async {
   GrowthService.instance.log('paywall_prompt', {'source': source});
-  await showDialog<void>(
-    context: context,
-    builder: (ctx) {
-      return AlertDialog(
-        title: Text(AppLocalizations.of(context).premiumFeature),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(_leadFor(source) ??
-                AppLocalizations.of(context).mustBePremiumToUse),
-            const SizedBox(height: 12),
-            Text(AppLocalizations.of(context).premiumBenefits),
-            const SizedBox(height: 8),
-            Bullet(AppLocalizations.of(context).featureAdvancedHabits),
-            Bullet(AppLocalizations.of(context).featureVisionCreation),
-            Bullet(AppLocalizations.of(context).featureAdvancedFinance),
-            Bullet(AppLocalizations.of(context).featurePremiumThemes),
-            Bullet(AppLocalizations.of(context).featureBackup),
-            Bullet(AppLocalizations.of(context).featureAiBioClock),
-            const SizedBox(height: 12),
-            Text(
-              AppLocalizations.of(context).freeTrial14Days,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(AppLocalizations.of(context).later),
-          ),
-          PrimaryGradientButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              if (onUpgradeTapped != null) {
-                onUpgradeTapped();
-              } else {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                      builder: (_) => SubscriptionScreen(source: source)),
-                );
-              }
-            },
-            child: Text(AppLocalizations.of(context).becomePremiumShort),
-          ),
-        ],
-      );
-    },
-  );
+  if (onUpgradeTapped != null) {
+    onUpgradeTapped();
+    return;
+  }
+  // Straight to the plans, with their prices: no window in between.
+  await Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => SubscriptionScreen(source: source),
+  ));
 }
 
 /// A first sentence about what the person just reached for.
-String? _leadFor(String source) {
+String? premiumLeadFor(String source) {
   final tr = LanguageManager.isTr;
   return switch (source) {
     'theme' => tr
@@ -179,6 +134,12 @@ String? _leadFor(String source) {
     'timer' => tr
         ? 'Bu zamanlayıcı özelliği Premium ile açılır.'
         : 'This timer feature comes with Premium.',
+    'habit' || 'quick_create' => tr
+        ? 'Bu alışkanlık özelliği Premium ile açılır.'
+        : 'This habit feature comes with Premium.',
+    'rhythm' => tr
+        ? 'Canlı Ritim, alışkanlıklarını günün en uygun saatine koyar.'
+        : 'Live Rhythm puts your habits at the best hour of your day.',
     _ => null,
   };
 }

@@ -7,7 +7,18 @@ import '../services/iap_service.dart';
 import '../services/premium_manager.dart';
 import '../services/growth_service.dart';
 import '../core/language_manager.dart';
-import '../design_system/components/primary_gradient_button.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+
+import '../design_system/nature/biome.dart';
+import '../design_system/nature/nature.dart';
+import '../design_system/nature/nature_form.dart';
+import '../design_system/nature/nature_page.dart';
+import '../design_system/nature/nature_sheet.dart';
+import '../features/rhythm/presentation/widgets/sky_painter.dart';
+import 'premium_gate.dart' show premiumLeadFor;
 
 /// Premium subscription plans screen.
 class SubscriptionScreen extends StatefulWidget {
@@ -27,25 +38,34 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   MiraPlan? _monthlyPlan;
   MiraPlan? _yearlyPlan;
   final TextEditingController _promoCodeController = TextEditingController();
-  bool _isApplyingPromoCode = false;
 
   @override
   void initState() {
     super.initState();
     GrowthService.instance.log('paywall_open', {'source': widget.source});
+    _premium = PremiumManager.instance.premiumStatusStream.listen((on) {
+      if (on && mounted) Navigator.of(context).maybePop();
+    });
     _loadPlans();
   }
+
+  StreamSubscription<bool>? _premium;
 
   Future<void> _loadPlans() async {
     try {
       debugPrint('[SubscriptionScreen] Loading plans...');
 
       // Service init edilmemişse burada garantiye alalım
-      if (!IAPService.instance.isReady) {
-        await IAPService.instance.init();
+      Future<void> load() async {
+        if (!IAPService.instance.isReady) {
+          await IAPService.instance.init();
+        }
+        await IAPService.instance.loadProducts();
       }
 
-      await IAPService.instance.loadProducts();
+      // The store sometimes never answers: give up after a while so the
+      // page can offer to try again.
+      await load().timeout(const Duration(seconds: 15));
       final plans = IAPService.instance.plans;
 
       debugPrint(
@@ -87,7 +107,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       debugPrint('[SubscriptionScreen] Error loading plans: $e');
       if (mounted) {
         setState(() {
-          _error = AppLocalizations.of(context).plansLoadError(e.toString());
+          _error = e is TimeoutException
+              ? (LanguageManager.isTr
+                  ? 'Mağazaya şu an ulaşılamıyor. İnternetini kontrol edip tekrar dener misin?'
+                  : 'The store cannot be reached right now. Check your connection and try again?')
+              : AppLocalizations.of(context).plansLoadError(e.toString());
           _loading = false;
         });
       }
@@ -159,7 +183,6 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       return;
     }
 
-    setState(() => _isApplyingPromoCode = true);
 
     try {
       final success = await PremiumManager.instance.activatePromoCode(code);
@@ -201,98 +224,132 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           ),
         );
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isApplyingPromoCode = false);
-      }
     }
   }
 
   @override
   void dispose() {
+    _premium?.cancel();
     _promoCodeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = NaturePalette(context);
+    final isTr = LanguageManager.isTr;
+    final plans = _available;
+    final picked = plans.isEmpty
+        ? null
+        : plans[_selectedPlanIndex.clamp(0, plans.length - 1)];
+    final tone = _DawnScene.tone(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context).premiumPlans),
-        elevation: 0,
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(_error!, textAlign: TextAlign.center),
-                  ),
-                )
-              : _buildPlansView(),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextButton.icon(
-                onPressed: _restorePurchases,
-                icon: const Icon(Icons.restore),
-                label: Text(AppLocalizations.of(context).restorePurchases),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                AppLocalizations.of(context).trialInfo,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPlansView() {
-    final available = <MiraPlan>[];
-    // The yearly plan comes first and is chosen at the start: it is the
-    // better deal and the one most people keep.
-    if (_yearlyPlan != null) available.add(_yearlyPlan!);
-    if (_monthlyPlan != null) available.add(_monthlyPlan!);
-
-    if (available.isEmpty) {
-      return Center(child: Text(AppLocalizations.of(context).noPlansAvailable));
-    }
-
-    if (_selectedPlanIndex < 0 || _selectedPlanIndex >= available.length) {
-      _selectedPlanIndex = 0;
-    }
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+      backgroundColor: p.background,
+      body: Column(
         children: [
-          _buildHeader(),
-          const SizedBox(height: 24),
-          _buildPromoCodeSection(),
-          const SizedBox(height: 24),
-          for (var i = 0; i < available.length; i++)
-            _buildPlanCard(
-              plan: available[i],
-              isSelected: _selectedPlanIndex == i,
-              onSelect: () => setState(() => _selectedPlanIndex = i),
-              onBuy: () => _buyPlan(available[i]),
+          Expanded(
+            child: ScenePage(
+              sky: tone.top,
+              darkSky: true,
+              sceneHeight: 320,
+              children: [
+                _DawnScene(lead: premiumLeadFor(widget.source)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _plansSection(p, plans, isTr),
+                      FormSection(
+                        title: isTr
+                            ? 'Premium ile neler açılır?'
+                            : 'What Premium opens',
+                        child: _features(p, isTr),
+                      ),
+                      const SizedBox(height: 20),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 4,
+                        children: [
+                          TextButton(
+                            onPressed: _restorePurchases,
+                            child: Text(
+                                AppLocalizations.of(context).restorePurchases),
+                          ),
+                          TextButton(
+                            onPressed: _showPromoSheet,
+                            child: Text(isTr
+                                ? 'Promosyon kodum var'
+                                : 'I have a promo code'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          const SizedBox(height: 24),
-          _buildFeaturesList(),
+          ),
+          Container(
+            padding: EdgeInsets.fromLTRB(
+                24, 14, 24, MediaQuery.paddingOf(context).bottom + 12),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FilledButton(
+                  onPressed: picked == null ? null : () => _buyPlan(picked),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(
+                    picked == null
+                        ? (_loading
+                            ? (isTr
+                                ? 'Planlar yükleniyor'
+                                : 'Loading the plans')
+                            : (isTr
+                                ? 'Planlar şu an yok'
+                                : 'No plans right now'))
+                        : isTr
+                            ? '14 gün ücretsiz dene'
+                            : 'Try 14 days free',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  picked == null
+                      ? AppLocalizations.of(context).trialInfo
+                      : isTr
+                          ? 'Sonra ${picked.formattedPrice} ${_isMonthly(picked) ? '/ ay' : '/ yıl'}. Deneme bitmeden istediğin zaman iptal edebilirsin.'
+                          : 'Then ${picked.formattedPrice} ${_isMonthly(picked) ? 'a month' : 'a year'}. Cancel any time before the trial ends.',
+                  textAlign: TextAlign.center,
+                  style: FormText.detail(p).copyWith(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  /// How much cheaper a year is than twelve months, in whole percent.
+  List<MiraPlan> get _available => [
+        if (_yearlyPlan != null) _yearlyPlan!,
+        if (_monthlyPlan != null) _monthlyPlan!,
+      ];
+
+  bool _isMonthly(MiraPlan plan) => plan.id == AppConstants.monthlyProductId;
+
   int? _yearlySaving() {
     final m = _monthlyPlan?.productDetails.rawPrice;
     final y = _yearlyPlan?.productDetails.rawPrice;
@@ -301,101 +358,254 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     return saving >= 5 ? saving : null;
   }
 
-  Widget _buildHeader() {
+  Widget _plansSection(NaturePalette p, List<MiraPlan> plans, bool isTr) {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 40),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null || plans.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(
+          children: [
+            Text(
+              _error ?? AppLocalizations.of(context).noPlansAvailable,
+              textAlign: TextAlign.center,
+              style: FormText.detail(p),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  _loading = true;
+                  _error = null;
+                });
+                _loadPlans();
+              },
+              child: Text(isTr ? 'Tekrar dene' : 'Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    final saving = _yearlySaving();
     return Column(
       children: [
-        Icon(
-          Icons.workspace_premium,
-          size: 64,
-          color: Theme.of(context).primaryColor,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          AppLocalizations.of(context).miraPremium,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          AppLocalizations.of(context).unlockAllFeatures,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
-          textAlign: TextAlign.center,
-        ),
+        for (final (i, plan) in plans.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          _PlanTile(
+            selected: _selectedPlanIndex == i,
+            title: _isMonthly(plan)
+                ? (isTr ? 'Aylık' : 'Monthly')
+                : (isTr ? 'Yıllık' : 'Yearly'),
+            badge: !_isMonthly(plan) && saving != null
+                ? (isTr ? '%$saving daha ucuz' : 'Save $saving%')
+                : null,
+            detail: _isMonthly(plan)
+                ? (isTr ? 'İstediğin ay bırak' : 'Stop any month')
+                : _perMonth(plan, isTr),
+            price: plan.formattedPrice,
+            per: _isMonthly(plan)
+                ? (isTr ? '/ ay' : '/ month')
+                : (isTr ? '/ yıl' : '/ year'),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _selectedPlanIndex = i);
+            },
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildPlanCard({
-    required MiraPlan plan,
-    required bool isSelected,
-    required VoidCallback onSelect,
-    required VoidCallback onBuy,
-  }) {
-    final theme = Theme.of(context);
+  String _perMonth(MiraPlan plan, bool isTr) {
+    final raw = plan.productDetails.rawPrice;
+    final symbol = plan.productDetails.currencySymbol;
+    if (raw <= 0) return isTr ? 'Bir yıl boyunca' : 'For a whole year';
+    final month = (raw / 12).toStringAsFixed(2);
+    return isTr ? 'Ayda yalnızca $symbol$month' : 'Only $symbol$month a month';
+  }
 
-    // --- GÜNCELLENEN KISIM ---
-    // Planın aylık olup olmadığını anlamak için ID kontrolü
-    final isMonthly = plan.id == AppConstants.monthlyProductId;
-
-    return GestureDetector(
-      onTap: onSelect,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.colorScheme.primaryContainer.withOpacity(0.4)
-              : theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? theme.colorScheme.primary : theme.dividerColor,
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: theme.colorScheme.primary.withOpacity(0.2),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : [],
-        ),
-        child: Column(
-          children: [
-            Row(
+  Widget _features(NaturePalette p, bool isTr) {
+    final all = premiumFeatures(isTr);
+    final first = all.indexWhere((f) => f.source == widget.source);
+    final ordered = [
+      if (first >= 0) all[first],
+      for (final (i, f) in all.indexed)
+        if (i != first) f,
+    ];
+    return Column(
+      children: [
+        for (final (i, f) in ordered.indexed)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Radio butonu görünümü
                 Container(
-                  width: 24,
-                  height: 24,
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color:
-                          isSelected ? theme.colorScheme.primary : Colors.grey,
-                      width: 2,
-                    ),
+                    color: i == 0 && first >= 0
+                        ? p.sun.withValues(alpha: .3)
+                        : p.card,
                   ),
-                  child: isSelected
-                      ? Center(
-                          child: Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                        )
-                      : null,
+                  child: Text(f.emoji, style: const TextStyle(fontSize: 20)),
                 ),
                 const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(f.title,
+                          style: FormText.option(p)
+                              .copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(f.detail, style: FormText.detail(p)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _showPromoSheet() async {
+    final isTr = LanguageManager.isTr;
+    final l10n = AppLocalizations.of(context);
+    if (PremiumManager.instance.hasUsedPromoCode) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l10n.promoCodeActiveMessage)));
+      return;
+    }
+    final apply = await showNatureSheet<bool>(
+      context,
+      title: l10n.promoCodeLabel,
+      detail: isTr
+          ? 'Sana verilen kodu yaz, Premium hemen açılsın.'
+          : 'Type the code you were given to open Premium.',
+      builder: (sheet, setState) => LineField(
+        controller: _promoCodeController,
+        hint: l10n.promoCodeHint,
+        color: NaturePalette(context).accent,
+        textInputAction: TextInputAction.done,
+      ),
+      action: l10n.applyCode,
+      onAction: () => true,
+    );
+    if (apply == true && mounted) await _applyPromoCode();
+  }
+}
+
+/// Something Premium opens, told in a sentence.
+class PremiumFeature {
+  const PremiumFeature(this.source, this.emoji, this.title, this.detail);
+  final String source;
+  final String emoji;
+  final String title;
+  final String detail;
+}
+
+List<PremiumFeature> premiumFeatures(bool tr) => [
+      PremiumFeature(
+          'rhythm',
+          '🌗',
+          tr ? 'Canlı Ritim' : 'Live Rhythm',
+          tr
+              ? 'Biyolojik saatini öğrenir; alışkanlıklarını odak, enerji, hafiflik ve dinginlik saatlerine yerleştirir.'
+              : 'Learns your body clock and places habits in your focus, energy, light and calm hours.'),
+      PremiumFeature(
+          'habit',
+          '🌱',
+          tr ? 'Gelişmiş alışkanlıklar' : 'Advanced habits',
+          tr
+              ? 'Sayılı, süreli ve alt görevli alışkanlıklar; sınırsız liste ve hatırlatıcı.'
+              : 'Count, time and step habits, with lists and reminders without limits.'),
+      PremiumFeature(
+          'vision',
+          '✨',
+          tr ? 'Sınırsız vizyon' : 'Unlimited goals',
+          tr
+              ? 'İstediğin kadar hedef ve sosyal medyada paylaşabileceğin vizyon panoları.'
+              : 'As many goals as you like, and vision boards to post.'),
+      PremiumFeature(
+          'finance',
+          '🪙',
+          tr ? 'Bütçe ve analiz' : 'Budget and insight',
+          tr
+              ? 'Aylık bütçe, kategoriler ve paranın nereye gittiğini gösteren grafikler.'
+              : 'Monthly budget, categories and charts of where the money goes.'),
+      PremiumFeature(
+          'theme',
+          '🏞️',
+          tr ? 'Bütün manzaralar' : 'Every landscape',
+          tr
+              ? 'Çöl, okyanus, orman ve daha fazlası; uygulama baştan sona o manzaraya bürünür.'
+              : 'Desert, ocean, forest and more; the whole app takes on that place.'),
+      PremiumFeature(
+          'timer',
+          '⏳',
+          tr ? 'Odak zamanlayıcıları' : 'Focus timers',
+          tr
+              ? 'Pomodoro, geri sayım ve kilit ekranında canlı süre.'
+              : 'Pomodoro, countdowns and a live timer on the lock screen.'),
+      PremiumFeature(
+          'backup',
+          '☁️',
+          tr ? 'Bulut yedeği' : 'Cloud backup',
+          tr
+              ? 'Verilerin Drive’da güvende; yeni telefona tek dokunuşla taşınır.'
+              : 'Your data stays safe in Drive and moves to a new phone in one tap.'),
+    ];
+
+class _PlanTile extends StatelessWidget {
+  const _PlanTile({
+    required this.selected,
+    required this.title,
+    required this.detail,
+    required this.price,
+    required this.per,
+    required this.onTap,
+    this.badge,
+  });
+  final bool selected;
+  final String title;
+  final String detail;
+  final String price;
+  final String per;
+  final String? badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = NaturePalette(context);
+    final strong = p.text(p.sun);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: p.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+              color: selected ? strong : Colors.transparent, width: 2),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Row(
+              children: [
+                ChoiceRing(selected: selected, color: p.sun),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,236 +615,187 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            isMonthly
-                                ? '${AppLocalizations.of(context).monthly} Premium'
-                                : '${AppLocalizations.of(context).yearly} Premium',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          if (!isMonthly && _yearlySaving() != null)
+                          Text(title,
+                              style: FormText.option(p)
+                                  .copyWith(fontWeight: FontWeight.w600)),
+                          if (badge != null)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
+                                  horizontal: 9, vertical: 3),
                               decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
+                                color: strong,
                                 borderRadius: BorderRadius.circular(99),
                               ),
-                              child: Text(
-                                LanguageManager.isTr
-                                    ? '%${_yearlySaving()} tasarruf'
-                                    : 'Save ${_yearlySaving()}%',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.onPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                              child: Text(badge!,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: inkOn(strong))),
                             ),
                         ],
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        AppLocalizations.of(context).freeTrial14Days,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        isMonthly
-                            ? AppLocalizations.of(context).flexiblePlan
-                            : AppLocalizations.of(context).annualPlanDesc,
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      Text(detail, style: FormText.detail(p)),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      plan.formattedPrice,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    Text(
-                      isMonthly
-                          ? AppLocalizations.of(context).perMonth
-                          : AppLocalizations.of(context).perYear,
-                      style: theme.textTheme.bodySmall,
-                    ),
+                    Text(price,
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.4,
+                            color: p.ink)),
+                    Text(per, style: FormText.detail(p).copyWith(fontSize: 13)),
                   ],
                 ),
               ],
             ),
-            if (isSelected) ...[
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: PrimaryGradientButton(
-                  onPressed: onBuy,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  borderRadius: 10,
-                  child: Text(
-                    AppLocalizations.of(context).continueButton,
-                  ),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildFeaturesList() {
-    final l10n = AppLocalizations.of(context);
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.surfaceContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.premiumFeatures,
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          _featureItem(l10n.featureAdvancedHabits),
-          _featureItem(l10n.featureVisionCreation),
-          _featureItem(l10n.featureAdvancedFinance),
-          _featureItem(l10n.featurePremiumThemes),
-          _featureItem(l10n.featureBackup),
-        ],
-      ),
-    );
-  }
+/// A sun coming up over the hills, its rays turning slowly: the morning
+/// Premium opens.
+class _DawnScene extends StatelessWidget {
+  const _DawnScene({this.lead});
+  final String? lead;
 
-  Widget _featureItem(String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Icon(
-            Icons.check_circle_rounded,
-            color: Theme.of(context).colorScheme.primary,
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 14))),
-        ],
-      ),
-    );
-  }
+  static SkyTone tone(BuildContext context) => Biome.at(context).tone(6.4);
 
-  Widget _buildPromoCodeSection() {
-    final theme = Theme.of(context);
-    final hasUsedCode = PremiumManager.instance.hasUsedPromoCode;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            theme.colorScheme.secondaryContainer.withOpacity(0.3),
-            theme.colorScheme.tertiaryContainer.withOpacity(0.3),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outline.withOpacity(0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.card_giftcard_rounded,
-                color: theme.colorScheme.primary,
-                size: 24,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                AppLocalizations.of(context).promoCodeLabel,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (hasUsedCode) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.green.withOpacity(0.3)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle, color: Colors.green, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      AppLocalizations.of(context).promoCodeActiveMessage,
-                      style: TextStyle(
-                        color: Colors.green[800],
-                        fontWeight: FontWeight.w500,
+  @override
+  Widget build(BuildContext context) {
+    final isTr = LanguageManager.isTr;
+    final sky = tone(context);
+    const ink = Color(0xFFFFF8EC);
+    return ClipPath(
+      clipper: const ShoreClipper(),
+      child: SizedBox(
+        height: MediaQuery.paddingOf(context).top + 350,
+        child: NatureClock(
+          period: const Duration(seconds: 40),
+          builder: (context, time) => CustomPaint(
+            painter:
+                _DawnPainter(tone: sky, place: Biome.at(context), time: time),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SceneBar(ink: ink, title: const SizedBox.shrink()),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Mira Premium',
+                          style: TextStyle(
+                              fontSize: 34,
+                              height: 1.05,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -1,
+                              color: ink)),
+                      const SizedBox(height: 8),
+                      Text(
+                        lead ??
+                            (isTr
+                                ? 'Günün her saati, sana göre.'
+                                : 'Every hour of the day, made for you.'),
+                        style: TextStyle(
+                            fontSize: 17,
+                            height: 1.35,
+                            color: ink.withValues(alpha: .88)),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ] else ...[
-            TextField(
-              controller: _promoCodeController,
-              decoration: InputDecoration(
-                hintText: AppLocalizations.of(context).promoCodeHint,
-                filled: true,
-                fillColor: theme.colorScheme.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
                 ),
-                prefixIcon: const Icon(Icons.discount_rounded),
-              ),
-              textCapitalization: TextCapitalization.characters,
-              enabled: !_isApplyingPromoCode,
+              ],
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: PrimaryGradientButton(
-                onPressed: _isApplyingPromoCode ? null : _applyPromoCode,
-                icon: Icons.redeem_rounded,
-                isLoading: _isApplyingPromoCode,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                borderRadius: 12,
-                child: Text(
-                  _isApplyingPromoCode
-                      ? AppLocalizations.of(context).applying
-                      : AppLocalizations.of(context).applyCode,
-                ),
-              ),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
+}
+
+class _DawnPainter extends CustomPainter {
+  _DawnPainter({required this.tone, required this.place, required this.time})
+      : super(repaint: time);
+  final SkyTone tone;
+  final Biome place;
+  final Animation<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(tone.top, const Color(0xFF3B2B55), .45)!,
+            Color.lerp(tone.bottom, const Color(0xFFF2A65A), .55)!,
+          ],
+        ).createShader(rect),
+    );
+    final sun = Offset(w * .68, h * .8);
+    final t = time.value * 2 * math.pi;
+    // Rays turning slowly round the sun.
+    final ray = Paint()..color = const Color(0xFFFFE3A3).withValues(alpha: .13);
+    for (var i = 0; i < 14; i++) {
+      final a = t + i * 2 * math.pi / 14;
+      final path = Path()
+        ..moveTo(sun.dx, sun.dy)
+        ..lineTo(sun.dx + math.cos(a - .07) * w, sun.dy + math.sin(a - .07) * w)
+        ..lineTo(sun.dx + math.cos(a + .07) * w, sun.dy + math.sin(a + .07) * w)
+        ..close();
+      canvas.drawPath(path, ray);
+    }
+    canvas.drawCircle(sun, 74,
+        Paint()..color = const Color(0xFFFFD98A).withValues(alpha: .25));
+    canvas.drawCircle(sun, 50, Paint()..color = const Color(0xFFFFD27A));
+    // Sparks rising.
+    final spark = Paint();
+    for (var i = 0; i < 18; i++) {
+      final seed = i * 37.0;
+      final x = (seed * 13 % w);
+      final rise = (time.value + i / 18) % 1;
+      final y = h * .85 - rise * h * .6;
+      spark.color = const Color(0xFFFFF1C9).withValues(alpha: (1 - rise) * .7);
+      canvas.drawCircle(Offset(x, y), 1.2 + (i % 3) * .5, spark);
+    }
+    // Far and near hills.
+    final far = Path()..moveTo(0, h);
+    for (var x = 0.0; x <= w; x += 6) {
+      far.lineTo(x, place.farLine(x / w, h * .8, h * .045, 2.1));
+    }
+    far
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+        far,
+        Paint()
+          ..color = Color.lerp(tone.hillBack, const Color(0xFF6A4A6E), .4)!);
+    final near = Path()..moveTo(0, h);
+    for (var x = 0.0; x <= w; x += 6) {
+      near.lineTo(x, h * .9 + math.sin(x / w * 3 + .4) * h * .02);
+    }
+    near
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+        near,
+        Paint()
+          ..color = Color.lerp(tone.hillFront, const Color(0xFF3E3350), .5)!);
+  }
+
+  @override
+  bool shouldRepaint(_DawnPainter old) => old.tone != tone;
 }

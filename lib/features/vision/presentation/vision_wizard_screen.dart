@@ -15,6 +15,7 @@ import '../data/vision_model.dart';
 import '../data/vision_repository.dart';
 import '../../../design_system/nature/nature_form.dart';
 import '../../onboarding/presentation/onboarding_story_widgets.dart';
+import '../../../design_system/components/nature_date_picker.dart';
 
 /// Vizyon / Hedef oluşturma wizard'ı
 /// 1. Hedefin adı (İsteğe bağlı: bitiş tarihi, açıklama, emoji/renk)
@@ -47,7 +48,8 @@ class _VisionWizardScreenState extends State<VisionWizardScreen> {
   String? _imagePath;
   bool _useImage = false;
 
-  final DateTime _startDate = DateTime.now();
+  late final DateTime _startDate =
+      widget.initialVision?.startDate ?? DateTime.now();
   DateTime? _endDate;
   final List<String> _linkedHabitIds = [];
 
@@ -134,7 +136,22 @@ class _VisionWizardScreenState extends State<VisionWizardScreen> {
       createdAt: widget.initialVision?.createdAt ?? DateTime.now(),
       startDate: _startDate,
       endDate: _endDate,
+      // Editing keeps the steps and the place on the board.
+      tasks: widget.initialVision?.tasks ?? const [],
+      posX: widget.initialVision?.posX ?? .1,
+      posY: widget.initialVision?.posY ?? .1,
+      scale: widget.initialVision?.scale ?? 1,
     );
+
+    // Habits taken off the goal are no longer part of it.
+    for (final hid in widget.initialVision?.linkedHabitIds ?? const <String>[]) {
+      if (_linkedHabitIds.contains(hid)) continue;
+      final h = HabitRepository.instance.findById(hid);
+      if (h != null && h.linkedVisionId == id) {
+        h.linkedVisionId = null;
+        await HabitRepository.instance.updateHabit(h);
+      }
+    }
 
     // Also update habits with linkedVisionId
     for (final hid in _linkedHabitIds) {
@@ -356,7 +373,7 @@ class _VisionWizardScreenState extends State<VisionWizardScreen> {
                   color: _selectedColor,
                   selected: _endDate != null,
                   onTap: () async {
-                    final picked = await showDatePicker(
+                    final picked = await pickNatureDate(
                       context: context,
                       initialDate:
                           _endDate ?? _startDate.add(const Duration(days: 30)),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,10 +11,14 @@ import '../../../core/language_manager.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../habit/domain/habit_model.dart';
 import '../../habit/domain/habit_repository.dart';
+import '../../rhythm/domain/live_rhythm_model.dart';
+import '../../rhythm/domain/live_rhythm_repository.dart';
+import '../../../services/premium_manager.dart';
 import '../../social/data/room_repository.dart';
 import '../../social/presentation/room_detail_screen.dart';
 import '../data/notification_settings_repository.dart';
 import '../data/notification_sound.dart';
+import '../../rhythm/presentation/rhythm_week_screen.dart';
 
 class NotificationService {
   NotificationService._();
@@ -47,7 +52,8 @@ class NotificationService {
   Future<void> initialize() async {
     await _configureLocalTimeZone();
 
-    const androidSettings = AndroidInitializationSettings('@drawable/ic_stat_mira');
+    const androidSettings =
+        AndroidInitializationSettings('@drawable/ic_stat_mira');
     const iosSettings = DarwinInitializationSettings(
       requestSoundPermission: true,
       requestBadgePermission: true,
@@ -128,6 +134,10 @@ class NotificationService {
 
     // Room navigation on tap
     final payload = response.payload;
+    if (payload == 'rhythm_week') {
+      navigatorKey.currentState?.push(
+          MaterialPageRoute(builder: (_) => const RhythmWeekScreen()));
+    }
     if (payload != null && payload.startsWith('room:')) {
       final roomId = payload.substring('room:'.length);
       _handleRoomNavigation(roomId);
@@ -228,8 +238,7 @@ class NotificationService {
         if (isRunning)
           AndroidNotificationAction(
             'pause',
-            _l10n?.timerPause ??
-                (LanguageManager.isTr ? 'Duraklat' : 'Pause'),
+            _l10n?.timerPause ?? (LanguageManager.isTr ? 'Duraklat' : 'Pause'),
             // Let Flutter receive the action reliably, including when the app
             // is backgrounded. The old background-only callback was dropped by
             // Android and left the timer visibly running.
@@ -380,7 +389,7 @@ class NotificationService {
             icon: _notificationIcon,
             color: _notificationColor,
             playSound: _shouldPlaySound(),
-      sound: _androidSound(NotificationKind.timer),
+            sound: _androidSound(NotificationKind.timer),
             enableVibration: _shouldVibrate(),
             autoCancel: true,
             ongoing: false,
@@ -537,8 +546,156 @@ class NotificationService {
         }
       }
       print('🔄 Rescheduled $count habit reminders');
+      await scheduleWindowReminders();
     } catch (e) {
       print('⚠️ Failed to reschedule habit reminders: $e');
+    }
+  }
+
+  static const int _windowIdBase = 880100;
+
+  static const _weekId = 880200;
+  Timer? _windowDebounce;
+  bool _watchingHabits = false;
+
+  /// Follows the habits, so the window notes always name the right ones.
+  void _watchHabits() {
+    if (_watchingHabits) return;
+    _watchingHabits = true;
+    void later() {
+      _windowDebounce?.cancel();
+      _windowDebounce =
+          Timer(const Duration(seconds: 2), scheduleWindowReminders);
+    }
+
+    HabitRepository.instance.addListener(later);
+    PremiumManager.instance.premiumStatusStream.listen((_) => later());
+  }
+
+  /// The habits that wait for [window]: given to it, not over yet, and
+  /// without a reminder of their own.
+  static List<Habit> habitsForWindow(
+      Iterable<Habit> habits, RhythmWindow window, DateTime today) {
+    final day = DateTime(today.year, today.month, today.day);
+    return [
+      for (final h in habits)
+        if (h.rhythmWindow == window &&
+            !(h.reminderEnabled && h.reminderTime != null) &&
+            !_ended(h, day))
+          h,
+    ];
+  }
+
+  static bool _ended(Habit h, DateTime day) {
+    final end = DateTime.tryParse(h.endDate ?? '');
+    return end != null && DateTime(end.year, end.month, end.day).isBefore(day);
+  }
+
+  /// The words of the note for [window].
+  static (String, String) windowNote(
+      RhythmWindow window, List<Habit> habits, bool tr) {
+    final (emoji, nameTr, nameEn) = switch (window) {
+      RhythmWindow.focus => ('🧠', 'Odak zamanın', 'Your focus time'),
+      RhythmWindow.energy => ('⚡', 'Enerji zamanın', 'Your energy time'),
+      RhythmWindow.light => ('🌤️', 'Hafif zamanın', 'Your light time'),
+      RhythmWindow.reflection => (
+          '🌙',
+          'Dinginlik zamanın',
+          'Your reflection time'
+        ),
+    };
+    final names = [
+      for (final h in habits.take(3))
+        '${(h.emoji ?? '').isEmpty ? '' : '${h.emoji} '}${h.title}'
+    ].join(', ');
+    final more = habits.length > 3 ? habits.length - 3 : 0;
+    final title = tr ? '$emoji $nameTr başladı' : '$emoji $nameEn has begun';
+    final body = tr
+        ? 'Şimdi tam sırası: $names${more > 0 ? ' ve $more tane daha' : ''}.'
+        : 'Just the moment for $names${more > 0 ? ' and $more more' : ''}.';
+    return (title, body);
+  }
+
+  /// One note a day as each time window begins, naming the habits that
+  /// belong to it. Only for Premium, where the windows are kept.
+  Future<void> scheduleWindowReminders() async {
+    if (!_initialized) return;
+    _watchHabits();
+    for (final window in RhythmWindow.values) {
+      await _plugin.cancel(_windowIdBase + window.index);
+    }
+    await _plugin.cancel(_weekId);
+    if (!_shouldShowHabitReminder() ||
+        !(_settingsRepo?.windowReminders ?? true) ||
+        !PremiumManager.instance.isPremium) {
+      return;
+    }
+    final now = tz.TZDateTime.now(tz.local);
+    final tr = LanguageManager.isTr;
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _channelId(NotificationKind.habit),
+        _channelName(NotificationKind.habit),
+        channelDescription: _channelDescription(NotificationKind.habit),
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        icon: _notificationIcon,
+        color: _notificationColor,
+        playSound: _shouldPlaySound(),
+        sound: _androidSound(NotificationKind.habit),
+        enableVibration: _shouldVibrate(),
+        subText: tr ? 'Mira • Canlı Ritim' : 'Mira • Live Rhythm',
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: _shouldPlaySound(),
+        sound: _iosSound(NotificationKind.habit),
+      ),
+    );
+    for (final window in RhythmWindow.values) {
+      final habits =
+          habitsForWindow(HabitRepository.instance.habits, window, now);
+      if (habits.isEmpty) continue;
+      final range = LiveRhythmRepository.instance.rangeOf(window);
+      var at = tz.TZDateTime(tz.local, now.year, now.month, now.day,
+          range.startHour, range.startMinute);
+      if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+      final (title, body) = windowNote(window, habits, tr);
+      try {
+        await _plugin.zonedSchedule(
+          _windowIdBase + window.index,
+          title,
+          body,
+          at,
+          details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          matchDateTimeComponents: DateTimeComponents.time,
+          payload: 'window:${window.name}',
+        );
+      } catch (e) {
+        debugPrint('⚠️ Could not schedule the ${window.name} note: $e');
+      }
+    }
+    // Sunday evening: the week's rhythm is ready.
+    var sunday = tz.TZDateTime(tz.local, now.year, now.month, now.day, 19);
+    while (sunday.weekday != DateTime.sunday || !sunday.isAfter(now)) {
+      sunday = sunday.add(const Duration(days: 1));
+    }
+    try {
+      await _plugin.zonedSchedule(
+        _weekId,
+        tr ? '🌗 Haftanın ritmi hazır' : '🌗 Your week’s rhythm is ready',
+        tr
+            ? 'En verimli saatlerine ve ritminin nasıl kaydığına bir bak.'
+            : 'See your best hours and how your rhythm moved.',
+        sunday,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        payload: 'rhythm_week',
+      );
+    } catch (e) {
+      debugPrint('⚠️ Could not schedule the weekly rhythm note: $e');
     }
   }
 
@@ -569,10 +726,11 @@ class NotificationService {
     final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
         IOSFlutterLocalNotificationsPlugin>();
     final iosGranted = await iosPlugin?.requestPermissions(
-      alert: true,
-      badge: true,
-      sound: true,
-    ) ?? false;
+          alert: true,
+          badge: true,
+          sound: true,
+        ) ??
+        false;
     return androidGranted || iosGranted;
   }
 
@@ -803,10 +961,12 @@ class NotificationService {
             icon: _notificationIcon,
             color: _notificationColor,
             playSound: playSound,
-      sound: _androidSound(NotificationKind.social),
+            sound: _androidSound(NotificationKind.social),
             enableVibration: vibrate,
             subText: subText ??
-          (LanguageManager.isTr ? 'Mira • Sosyal Oda' : 'Mira • Social Room'),
+                (LanguageManager.isTr
+                    ? 'Mira • Sosyal Oda'
+                    : 'Mira • Social Room'),
           ),
           iOS: iosDetails,
         );

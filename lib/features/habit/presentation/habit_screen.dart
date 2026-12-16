@@ -20,6 +20,7 @@ import 'widgets/habit_value_dialog.dart';
 import 'simple_habit_screen.dart';
 import 'simple_habit_wizard_screen.dart';
 import 'advanced_habit_wizard_screen.dart';
+import 'widgets/habit_form_parts.dart';
 
 import 'advanced_habit_screen.dart';
 import 'habit_analysis_screen.dart';
@@ -257,7 +258,14 @@ class HabitScreenState extends State<HabitScreen>
     _rhythmTimer =
         Timer.periodic(const Duration(minutes: 1), (_) => _checkRhythmUpdate());
     // Initial check
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkRhythmUpdate());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkRhythmUpdate();
+      // Once a week the windows move towards when the habits are done.
+      LiveRhythmRepository.instance.learn(habitWindows: {
+        for (final h in _repo.habits)
+          if (h.rhythmWindow != null) h.id: h.rhythmWindow!,
+      });
+    });
   }
 
   void _checkRhythmUpdate() {
@@ -2659,7 +2667,9 @@ class HabitScreenState extends State<HabitScreen>
     if (habit.habitType == HabitType.simple && !habit.isAdvanced) {
       final editedHabit = await Navigator.of(context).push<Habit>(
         MaterialPageRoute(
-          builder: (context) => SimpleHabitScreen(existingHabit: habit),
+          builder: (context) => wizardCanEdit(habit)
+              ? SimpleHabitWizardScreen(existingHabit: habit)
+              : SimpleHabitScreen(existingHabit: habit),
         ),
       );
       if (editedHabit != null) {
@@ -2678,7 +2688,7 @@ class HabitScreenState extends State<HabitScreen>
         habit.progressDate = editedHabit.progressDate;
         habit.reminderEnabled = editedHabit.reminderEnabled;
         habit.reminderTime = editedHabit.reminderTime;
-        habit.rhythmWindow = editedHabit.rhythmWindow;
+        await _moveRhythmWindow(habit, editedHabit.rhythmWindow);
         await _repo.updateHabit(habit);
       }
       return;
@@ -2687,7 +2697,9 @@ class HabitScreenState extends State<HabitScreen>
     // Advanced habit - Habit objesi döndür
     final editedHabit = await Navigator.of(context).push<Habit>(
       MaterialPageRoute(
-        builder: (context) => AdvancedHabitScreen(existingHabit: habit),
+        builder: (context) => wizardCanEdit(habit)
+            ? AdvancedHabitWizardScreen(existingHabit: habit)
+            : AdvancedHabitScreen(existingHabit: habit),
       ),
     );
     if (editedHabit != null) {
@@ -2712,7 +2724,7 @@ class HabitScreenState extends State<HabitScreen>
       habit.endDate = editedHabit.endDate;
       habit.reminderEnabled = editedHabit.reminderEnabled;
       habit.reminderTime = editedHabit.reminderTime;
-      habit.rhythmWindow = editedHabit.rhythmWindow;
+      await _moveRhythmWindow(habit, editedHabit.rhythmWindow);
       habit.subtasks = editedHabit.subtasks;
       habit.subtasksLog = editedHabit.subtasksLog;
       await _repo.updateHabit(habit);
@@ -2773,10 +2785,27 @@ class HabitScreenState extends State<HabitScreen>
           .toList();
     }
     if (result['rhythmWindow'] is RhythmWindow?) {
-      habit.rhythmWindow = result['rhythmWindow'] as RhythmWindow?;
+      _moveRhythmWindow(habit, result['rhythmWindow'] as RhythmWindow?)
+          .then((_) => _repo.updateHabit(habit));
+      return;
     }
 
     _repo.updateHabit(habit);
+  }
+
+  /// Gives [habit] a new time window, and takes it along to that window's
+  /// list when it sat in the list of the old one.
+  Future<void> _moveRhythmWindow(Habit habit, RhythmWindow? window) async {
+    final old = habit.rhythmWindow;
+    habit.rhythmWindow = window;
+    if (old == window || old == null) return;
+    final l10n = AppLocalizations.of(context);
+    final oldName = rhythmWindowName(l10n, old);
+    final inOldList = _listRepo.lists
+        .any((l) => l.id == habit.listId && l.title == oldName);
+    if (!inOldList) return;
+    habit.listId = null;
+    await _ensureRhythmListAndAssign(habit);
   }
 
   Future<void> _deleteHabit(Habit habit) async {
@@ -3259,16 +3288,9 @@ class HabitScreenState extends State<HabitScreen>
       return h.reminderTime!.hour * 60 + h.reminderTime!.minute;
     }
     if (h.rhythmWindow != null) {
-      switch (h.rhythmWindow!) {
-        case RhythmWindow.energy:
-          return 9 * 60; // 09:00
-        case RhythmWindow.focus:
-          return 12 * 60 + 30; // 12:30
-        case RhythmWindow.light:
-          return 15 * 60; // 15:00
-        case RhythmWindow.reflection:
-          return 20 * 60; // 20:00
-      }
+      // The start of that window in the user's own day.
+      final range = LiveRhythmRepository.instance.rangeOf(h.rhythmWindow!);
+      return range.startHour * 60 + range.startMinute;
     }
     final idx = _repo.habits.indexOf(h);
     const fallbackSlots = [
@@ -4504,9 +4526,9 @@ class HabitScreenState extends State<HabitScreen>
                                               .push<Habit>(
                                         MaterialPageRoute(
                                           builder: (context) =>
-                                              SimpleHabitScreen(
-                                            existingHabit: habit,
-                                          ),
+                                              wizardCanEdit(habit)
+                                                  ? SimpleHabitWizardScreen(existingHabit: habit)
+                                                  : SimpleHabitScreen(existingHabit: habit),
                                         ),
                                       );
                                       if (editedHabit != null) {
@@ -4543,9 +4565,9 @@ class HabitScreenState extends State<HabitScreen>
                                         await Navigator.of(context).push<Habit>(
                                       MaterialPageRoute(
                                         builder: (context) =>
-                                            AdvancedHabitScreen(
-                                          existingHabit: habit,
-                                        ),
+                                            wizardCanEdit(habit)
+                                                ? AdvancedHabitWizardScreen(existingHabit: habit)
+                                                : AdvancedHabitScreen(existingHabit: habit),
                                       ),
                                     );
                                     if (editedHabit != null) {

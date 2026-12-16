@@ -266,7 +266,8 @@ class _RhythmOnboardingScreenState extends State<RhythmOnboardingScreen> {
                             duration: Duration(milliseconds: still ? 0 : 260),
                             child: ListView(
                               key: ValueKey(_index),
-                              padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
+                              padding:
+                                  const EdgeInsets.fromLTRB(24, 22, 24, 16),
                               children: [
                                 Text(
                                   _questionText(l10n),
@@ -282,8 +283,8 @@ class _RhythmOnboardingScreenState extends State<RhythmOnboardingScreen> {
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 8),
                                     child: _Answer(
-                                      key: ValueKey(
-                                          'rhythm_${_question.id}_$i'),
+                                      key:
+                                          ValueKey('rhythm_${_question.id}_$i'),
                                       text: text,
                                       selected: selected == i,
                                       onTap: () => _select(i),

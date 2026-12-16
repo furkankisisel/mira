@@ -9,6 +9,7 @@ import '../../../core/icons/icon_mapping.dart';
 import '../../gamification/gamification_repository.dart';
 import '../../notifications/services/notification_service.dart';
 import '../../../services/home_widget_service.dart';
+import '../../rhythm/domain/rhythm_log.dart';
 
 class HabitRepository extends ChangeNotifier {
   HabitRepository._();
@@ -350,6 +351,8 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.add(habit.id, DateTime.now());
     }
     _persistAndNotify();
   }
@@ -375,6 +378,8 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.add(habit.id, DateTime.now());
     } else if (beforeCompleted && !habit.isCompleted) {
       // If someone decremented progress below target, treat as undo
       // ignore: unawaited_futures
@@ -382,6 +387,8 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.undo(habit.id, DateTime.now());
     }
     _persistAndNotify();
   }
@@ -407,6 +414,8 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.add(habit.id, DateTime.now());
     } else if (beforeCompleted && !habit.isCompleted) {
       // Same-day undo should deduct XP if it was awarded
       // ignore: unawaited_futures
@@ -414,6 +423,8 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.undo(habit.id, DateTime.now());
     }
     _persistAndNotify();
   }
@@ -439,6 +450,8 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.add(habit.id, DateTime.now());
     } else if (beforeCompleted && !habit.isCompleted) {
       // Completion undone (value dropped below target) -> deduct if awarded today
       // ignore: unawaited_futures
@@ -446,6 +459,8 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.undo(habit.id, DateTime.now());
     }
     _persistAndNotify();
   }
@@ -475,6 +490,7 @@ class HabitRepository extends ChangeNotifier {
           : HabitRepository.evaluateCompletionFromLog(habit, day);
       if (isDone == tick.done) continue;
       toggleSimpleForDate(tick.habitId, tick.date);
+      if (tick.done) await RhythmLog.instance.add(habit.id, tick.date);
       if (day != today && tick.done) {
         // It was ticked on that very day, only the app was not open.
         await GamificationRepository.instance.onHabitCompleted(
@@ -544,12 +560,16 @@ class HabitRepository extends ChangeNotifier {
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.add(habit.id, DateTime.now());
     } else if (beforeCompleted && !habit.isCompleted) {
       // ignore: unawaited_futures
       GamificationRepository.instance.onHabitCompletionUndone(
         habitId: habit.id,
         when: DateTime.now(),
       );
+      // ignore: unawaited_futures
+      RhythmLog.instance.undo(habit.id, DateTime.now());
     }
     _persistAndNotify();
   }

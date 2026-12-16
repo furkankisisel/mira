@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'live_rhythm_model.dart';
 import '../../../services/home_widget_service.dart';
+import 'rhythm_insights.dart';
+import 'rhythm_log.dart';
 
 /// Repository for managing live rhythm profile and state
 class LiveRhythmRepository extends ChangeNotifier {
@@ -24,6 +26,18 @@ class LiveRhythmRepository extends ChangeNotifier {
   /// Get current rhythm window
   RhythmWindow? get currentWindow => _profile?.getCurrentWindow();
 
+  /// The hours of [window] for this user, or the usual ones before the
+  /// rhythm test is done.
+  TimeRange rangeOf(RhythmWindow window) {
+    final p = _profile ?? RhythmProfile.defaultProfile();
+    return switch (window) {
+      RhythmWindow.focus => p.focusWindow,
+      RhythmWindow.energy => p.energyWindow,
+      RhythmWindow.light => p.lightWindow,
+      RhythmWindow.reflection => p.reflectionWindow,
+    };
+  }
+
   /// Initialize the repository
   Future<void> initialize() async {
     if (_initialized) return;
@@ -42,6 +56,9 @@ class LiveRhythmRepository extends ChangeNotifier {
       _profile = null;
     }
 
+    try {
+      await _readShift(await SharedPreferences.getInstance());
+    } catch (_) {}
     _initialized = true;
     notifyListeners();
   }
@@ -182,6 +199,76 @@ class LiveRhythmRepository extends ChangeNotifier {
     HomeWidgetService.instance.updateRhythmWidget();
   }
 
+  static const String _shiftKey = 'rhythm_last_shift_v1';
+
+  /// How the windows moved the last time they were learned: old and new
+  /// hours of each window that moved.
+  Map<RhythmWindow, (TimeRange, TimeRange)> get lastShift => _lastShift;
+  Map<RhythmWindow, (TimeRange, TimeRange)> _lastShift = {};
+
+  Future<void> _readShift(SharedPreferences prefs) async {
+    try {
+      final raw = prefs.getString(_shiftKey);
+      if (raw == null) return;
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      _lastShift = {
+        for (final e in json.entries)
+          if (RhythmWindow.values.asNameMap()[e.key] case final w?)
+            w: (
+              TimeRange.fromJson(
+                  (e.value as Map)['old'].cast<String, dynamic>()),
+              TimeRange.fromJson(
+                  (e.value as Map)['new'].cast<String, dynamic>()),
+            ),
+      };
+    } catch (_) {}
+  }
+
+  /// Moves the windows towards when the habits in them are really done,
+  /// at most once a week. Returns whether any window moved.
+  Future<bool> learn({
+    required Map<String, RhythmWindow> habitWindows,
+    bool force = false,
+  }) async {
+    await initialize();
+    if (_profile == null) return false;
+    final prefs = await SharedPreferences.getInstance();
+    _lastEvolutionDate ??=
+        DateTime.tryParse(prefs.getString(_evolutionDateKey) ?? '');
+    final now = DateTime.now();
+    if (!force &&
+        _lastEvolutionDate != null &&
+        now.difference(_lastEvolutionDate!).inDays < 7) {
+      return false;
+    }
+    await RhythmLog.instance.load();
+    final windows = {for (final w in RhythmWindow.values) w: rangeOf(w)};
+    final moved = RhythmInsights.learnWindows(
+      windows: windows,
+      habitWindows: habitWindows,
+      log: RhythmLog.instance.all,
+      now: now,
+    );
+    if (moved.isEmpty) {
+      await markEvolutionRan();
+      return false;
+    }
+    _lastShift = {
+      for (final e in moved.entries) e.key: (windows[e.key]!, e.value)
+    };
+    await prefs.setString(
+        _shiftKey,
+        jsonEncode({
+          for (final e in _lastShift.entries)
+            e.key.name: {
+              'old': e.value.$1.toJson(),
+              'new': e.value.$2.toJson()
+            },
+        }));
+    await applyEvolutionSuggestions(moved);
+    return true;
+  }
+
   /// Mark that evolution has been run
   Future<void> markEvolutionRan() async {
     _lastEvolutionDate = DateTime.now();
@@ -204,6 +291,8 @@ class LiveRhythmRepository extends ChangeNotifier {
     await prefs.remove(_profileKey);
     await prefs.remove(_behaviorLogKey);
     await prefs.remove(_evolutionDateKey);
+    await prefs.remove(_shiftKey);
+    _lastShift = {};
     _profile = null;
     _cachedLogs = [];
     _lastEvolutionDate = null;
