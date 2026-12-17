@@ -98,6 +98,10 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  config:
+    # The Firebase plugins ask for different versions of the iOS SDK, which
+    # Swift Package Manager cannot settle; CocoaPods takes it from firebase_core.
+    enable-swift-package-manager: false
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
