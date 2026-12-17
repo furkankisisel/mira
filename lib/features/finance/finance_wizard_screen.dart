@@ -606,6 +606,12 @@ class _FinanceWizardScreenState extends State<FinanceWizardScreen> {
           FactList(
             facts: [
               (l10n.nameLabel, name.isEmpty ? category : name, () => _goTo(0)),
+              // The amount on its own row, so changing it is one tap away.
+              (
+                l10n.amountLabel,
+                '${income ? '+' : '-'}$amount',
+                () => _goTo(0)
+              ),
               (
                 income ? l10n.incomeLabel : l10n.expenseLabel,
                 category,

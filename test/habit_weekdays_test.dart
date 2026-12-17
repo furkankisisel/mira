@@ -10,7 +10,6 @@ import 'package:mira/features/habit/domain/habit_types.dart';
 import 'package:mira/features/habit/domain/habit_weekdays.dart';
 import 'package:mira/features/habit/presentation/advanced_habit_wizard_screen.dart';
 import 'package:mira/features/habit/presentation/simple_habit_wizard_screen.dart';
-import 'package:mira/features/habit/presentation/widgets/active_goal_card.dart';
 import 'package:mira/features/onboarding/presentation/onboarding_story_widgets.dart';
 import 'package:mira/features/schedule/domain/weekly_schedule_repository.dart';
 import 'package:mira/features/social/domain/room_habit_model.dart';
@@ -83,10 +82,6 @@ void main() {
           final room = RoomHabit.fromHabit(h, createdBy: 'u');
           expect(dueDays(h.isScheduledForDate), [day]);
           expect(dueDays(room.isScheduledForDate), [day]);
-          expect(
-            dueDays((d) => ActiveGoalCard.isHabitScheduledForDate(h, d)),
-            [day],
-          );
           expect(
             dueDays(
               (d) => WeeklyScheduleRepository.isHabitScheduledForDate(h, d),

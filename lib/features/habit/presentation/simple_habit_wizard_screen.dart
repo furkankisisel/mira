@@ -5,6 +5,8 @@ import '../domain/habit_model.dart';
 import '../domain/habit_types.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
 import '../../../design_system/nature/nature_form.dart';
+import '../../../design_system/nature/nature.dart';
+import '../../../design_system/nature/nature_sheet.dart';
 import 'widgets/habit_form_parts.dart';
 import '../../../design_system/components/nature_date_picker.dart';
 import 'package:provider/provider.dart';
@@ -120,9 +122,7 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
 
   void _nextPage() {
     if (_currentPage < _totalPages - 1) {
-      if (_currentPage == 2 &&
-          !_editing &&
-          _selectedRhythmWindow == null) {
+      if (_currentPage == 2 && !_editing && _selectedRhythmWindow == null) {
         final optimalWindow = _determineOptimalRhythmWindow();
         final optimalTime = _determineOptimalReminderTime(optimalWindow);
         setState(() {
@@ -139,8 +139,6 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
       );
     }
   }
-
-
 
   void _previousPage() {
     if (_currentPage > 0) {
@@ -244,8 +242,9 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
         progressDate: dateStr,
         frequencyType: _selectedFrequency,
         frequency: freqText,
-        selectedWeekdays:
-            _selectedFrequency == 'weekly' ? (_weeklyDays.toList()..sort()) : null,
+        selectedWeekdays: _selectedFrequency == 'weekly'
+            ? (_weeklyDays.toList()..sort())
+            : null,
         selectedMonthDays:
             _selectedFrequency == 'monthly' ? _monthDays.toList() : null,
         periodicDays: _selectedFrequency == 'periodic' ? _periodicDays : null,
@@ -523,41 +522,7 @@ class _SimpleHabitWizardScreenState extends State<SimpleHabitWizardScreen> {
   }
 
   Future<void> _showCustomEmojiInput() async {
-    String? customEmoji;
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context).customEmoji),
-        content: TextField(
-          autofocus: true,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 32),
-          decoration: InputDecoration(
-            hintText: '😀',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-          onChanged: (value) {
-            if (value.characters.isNotEmpty) {
-              customEmoji = value.characters.first;
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(AppLocalizations.of(context).cancel),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (customEmoji != null) {
-                setState(() => _selectedEmoji = customEmoji!);
-              }
-              Navigator.pop(context);
-            },
-            child: Text(AppLocalizations.of(context).select),
-          ),
-        ],
-      ),
-    );
+    final typed = await askEmoji(context, color: NaturePalette(context).accent);
+    if (typed != null && mounted) setState(() => _selectedEmoji = typed);
   }
 }

@@ -22,7 +22,7 @@ import 'features/habit/presentation/habit_screen.dart';
 import 'features/timer/timer_screen.dart';
 import 'features/finance/finance_screen.dart';
 import 'features/future/presentation/future_screen.dart';
-import 'features/vision/presentation/vision_screen.dart';
+import 'features/dreams/dreams_screen.dart';
 import 'features/profile/profile_screen.dart';
 
 import 'features/profile/settings_screen.dart';
@@ -485,7 +485,23 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
     setState(() => _currentIndex = i);
   }
 
+  /// A home screen widget was tapped: its page comes to the front.
+  void _openWidgetPage() {
+    final page = HomeWidgetService.instance.openRequest.value;
+    if (page == null || !mounted) return;
+    HomeWidgetService.instance.openRequest.value = null;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _handleAssistantNavigation(page);
+  }
+
   void _handleAssistantNavigation(String command) {
+    if (command == 'mood') {
+      _onNavTap(0);
+      WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _habitKey.currentState?.openMoodScreen());
+      return;
+    }
+    if (command == 'rhythm') command = 'habits';
     if (command == 'habits' || command == 'schedule' || command == 'weekly') {
       _onNavTap(0);
       if (command == 'weekly' || command == 'schedule') {
@@ -497,12 +513,12 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
       _onNavTap(1);
     } else if (command == 'social' || command == 'rooms') {
       _onNavTap(2);
-    } else if (command == 'vision' || command == 'finance' || command == 'future') {
+    } else if (command == 'vision' || command == 'dreams') {
+      openDreams(context);
+    } else if (command == 'finance' || command == 'future') {
       _onNavTap(3);
       if (command == 'finance') {
         _futureKey.currentState?.switchToTab(1);
-      } else if (command == 'vision') {
-        _futureKey.currentState?.switchToTab(0);
       }
     } else if (command == 'profile') {
       _openProfile(context);
@@ -671,18 +687,7 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
       titleBar: titleBar,
       onViewModeChanged: (_) => setState(() {}),
       onDateChanged: (_) => setState(() {}),
-      onOpenGoals: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => VisionScreen(
-            variant: widget.currentVariant,
-            freeformNotifier: _visionFreeform,
-            roundCornersNotifier: _visionRoundCorners,
-            showTextNotifier: _visionShowText,
-            showProgressNotifier: _visionShowProgress,
-            boardBoundaryKey: _visionBoardKey,
-          ),
-        ),
-      ),
+      onOpenGoals: () => openDreams(context),
     );
   }
 
@@ -690,7 +695,8 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
   /// behind it.
   Widget _aboveBar(Widget page) => Builder(
         builder: (context) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
           child: MediaQuery.removePadding(
               context: context, removeBottom: true, child: page),
         ),
@@ -740,6 +746,9 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _currentIndex);
+    HomeWidgetService.instance.openRequest.addListener(_openWidgetPage);
+    // Mira was started by a tap on a widget.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openWidgetPage());
     // Listen to XP gains and show a small animated toast
     GamificationRepository.instance.initialize();
     _xpSub = GamificationRepository.instance.xpGains.listen((gain) {
@@ -751,6 +760,7 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
 
   @override
   void dispose() {
+    HomeWidgetService.instance.openRequest.removeListener(_openWidgetPage);
     _pageController.dispose();
     _xpSub.cancel();
     super.dispose();
@@ -865,4 +875,3 @@ class _PrototypeHomePageState extends State<PrototypeHomePage> {
     return AppColors.accentPurple;
   }
 }
-

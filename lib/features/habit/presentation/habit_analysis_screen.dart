@@ -13,6 +13,9 @@ import '../../../design_system/nature/nature_page.dart';
 import '../../../design_system/nature/nature_sheet.dart';
 import '../../rhythm/presentation/rhythm_shift_card.dart';
 import '../../rhythm/presentation/widgets/sky_painter.dart';
+import '../../memories/memory_repository.dart';
+import '../../memories/memory_widgets.dart';
+import '../../memories/moment_button.dart';
 
 class HabitAnalysisScreen extends StatefulWidget {
   final String habitTitle;
@@ -118,6 +121,22 @@ class _HabitAnalysisScreenState extends State<HabitAnalysisScreen> {
               children: [
                 _streaks(p, color),
                 if (_liveHabit case final habit?) RhythmShiftCard(habit: habit),
+                if (_liveHabit case final habit?)
+                  FormSection(
+                    title: _isTr ? 'Anlar' : 'Moments',
+                    detail: _isTr
+                        ? 'Yaptığın günlerden fotoğraflar. Ay sonunda kolajına girerler; uzun basarak silebilirsin.'
+                        : 'Photos from the days you did it. They go into your monthly collage; long press to remove.',
+                    child: ListenableBuilder(
+                      listenable: MemoryRepository.instance..load(),
+                      builder: (context, _) => MemoryStrip(
+                        photos: MemoryRepository.instance.momentsOf(habit.id),
+                        color: color,
+                        addLabel: _isTr ? 'Bugün' : 'Today',
+                        onAdd: () => addMoment(context, habit, DateTime.now()),
+                      ),
+                    ),
+                  ),
                 FormSection(
                   title: _isTr ? 'Takvim' : 'Calendar',
                   detail: _liveHabit == null

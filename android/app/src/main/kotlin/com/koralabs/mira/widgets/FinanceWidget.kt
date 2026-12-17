@@ -47,7 +47,7 @@ class FinanceWidget : GlanceAppWidget() {
     private fun WidgetScope.Content() {
         val balance = amount("finance_balance")
         val text = money(balance, if (balance < 0) "-" else "")
-        WidgetSurface(colors.surface, padding = 0.dp) {
+        WidgetSurface(colors.surface, "finance", padding = 0.dp) {
             Picture(LocalSize.current.height.value, null) {
                 themeSky(world.skyTop, world.skyBottom, colors.isDark)
                 light(w * .84f, h * .17f, h * .07f)

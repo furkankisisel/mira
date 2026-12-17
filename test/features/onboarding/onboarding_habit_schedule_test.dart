@@ -7,7 +7,6 @@ import 'package:mira/features/onboarding/domain/starter_plan.dart';
 import 'package:mira/features/habit/domain/ai_habit_dto.dart';
 import 'package:mira/features/habit/domain/habit_model.dart';
 import 'package:mira/features/habit/domain/habit_repository.dart';
-import 'package:mira/features/habit/presentation/widgets/active_goal_card.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -56,8 +55,8 @@ void main() {
       expect(habit.selectedWeekdays, isNotNull);
       // Ensure today's weekday was added so the habit is immediately visible
       expect(habit.selectedWeekdays, contains(now.weekday));
-      // And ActiveGoalCard scheduled check returns true for today
-      expect(ActiveGoalCard.isHabitScheduledForDate(habit, now), isTrue);
+      // And the habit is due today
+      expect(habit.isScheduledForDate(now), isTrue);
     });
 
     test('HabitRepository leaves the chosen weekdays alone on other days', () async {
@@ -92,7 +91,7 @@ void main() {
       final loaded = repo.findById('test_habit_weekly');
       expect(loaded, isNotNull);
       expect(loaded!.selectedWeekdays, [otherWeekday]);
-      expect(ActiveGoalCard.isHabitScheduledForDate(loaded, now), isFalse);
+      expect(loaded.isScheduledForDate(now), isFalse);
     });
   });
 }

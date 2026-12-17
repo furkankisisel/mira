@@ -145,7 +145,7 @@ class _TodayPageState extends State<TodayPage> {
     final names = isTr
         ? const [
             'Günün ritmi',
-            'Hedefin',
+            'Gök',
             'Bu hafta',
             'Ruh hali',
             'Örgü sepeti',
@@ -153,7 +153,7 @@ class _TodayPageState extends State<TodayPage> {
           ]
         : const [
             'Daily rhythm',
-            'Your goal',
+            'Sky',
             'This week',
             'Mood',
             'Knitting basket',

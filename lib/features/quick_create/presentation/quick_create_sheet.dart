@@ -20,8 +20,8 @@ import '../../habit/presentation/advanced_habit_wizard_screen.dart';
 import '../../habit/presentation/simple_habit_wizard_screen.dart';
 import '../../habit/presentation/widgets/daily_task_dialog.dart';
 import '../../habit/presentation/widgets/list_creation_dialog.dart';
-import '../../vision/data/vision_repository.dart';
-import '../../vision/presentation/vision_wizard_screen.dart';
+import '../../dreams/dream_create.dart';
+import '../../dreams/dream_model.dart';
 
 /// Available creation actions returned by the quick create modal sheet.
 enum QuickCreateAction {
@@ -166,13 +166,7 @@ Future<void> showQuickCreateSheet(
       break;
 
     case QuickCreateAction.vision:
-      if (!await requirePremium(context, source: 'quick_create')) return;
-      if (!context.mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => VisionWizardScreen(repo: VisionRepository.instance),
-        ),
-      );
+      await startDreamBoard(context, DreamSpace.sky);
       break;
 
     case QuickCreateAction.finance:
@@ -342,8 +336,8 @@ class _QuickCreateSheetState extends State<QuickCreateSheet> {
               const SizedBox(width: 12),
               Expanded(
                 child: _BigTile(
-                  title: isTr ? 'Vizyon' : 'Vision',
-                  subtitle: isTr ? 'Büyük bir hayal' : 'A big dream',
+                  title: DreamNames.of(DreamSpace.sky, isTr),
+                  subtitle: isTr ? 'Bir hayal as' : 'Hang a dream',
                   picture: const _DreamPainter(),
                   color: const Color(0xFF34405E),
                   plus: true,

@@ -22,8 +22,7 @@ import 'package:mira/features/profile/settings_screen.dart';
 import 'package:mira/features/schedule/presentation/weekly_schedule_screen.dart';
 import 'package:mira/features/schedule/presentation/widgets/event_sheet.dart';
 import 'package:mira/features/timer/timer_screen.dart';
-import 'package:mira/features/vision/data/vision_repository.dart';
-import 'package:mira/features/vision/presentation/vision_wizard_screen.dart';
+import 'package:mira/features/dreams/dreams_screen.dart';
 import 'package:mira/l10n/app_localizations.dart';
 import 'package:mira/providers/premium_provider.dart';
 import 'package:provider/provider.dart';
@@ -37,7 +36,7 @@ void main() {
   final screens = <String, Widget Function()>{
     'simple habit': () => const SimpleHabitWizardScreen(),
     'advanced habit': () => const AdvancedHabitWizardScreen(),
-    'vision': () => VisionWizardScreen(repo: VisionRepository.instance),
+    'dreams': () => const DreamsScreen(),
     'finance wizard': () => FinanceWizardScreen(
         repo: TransactionRepository(), catRepo: FinanceCategoryRepository()),
     'finance': () => const Scaffold(body: FinanceScreen()),

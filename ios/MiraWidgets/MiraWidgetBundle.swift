@@ -11,5 +11,6 @@ struct MiraWidgetBundle: WidgetBundle {
         SingleStreakWidget()
         AllStreaksWidget()
         FinanceWidget()
+        DreamsWidget()
     }
 }

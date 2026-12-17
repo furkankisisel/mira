@@ -114,7 +114,7 @@ class FriendsRaceWidget : GlanceAppWidget() {
         val panel = 66f + if (rows > 0) rows * 26f + 8 else 0f
         val scene = max(size.height.value - panel, 40f)
         val world = World.ofRoom(room?.emoji.orEmpty().ifEmpty { "🏠" })
-        WidgetSurface(colors.surface, padding = 0.dp) {
+        WidgetSurface(colors.surface, "rooms", padding = 0.dp) {
             Column(modifier = GlanceModifier.fillMaxSize()) {
                 Picture(scene, room, roundBottom = false) {
                     if (colors.isDark) dusk = .5f

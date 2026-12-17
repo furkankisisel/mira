@@ -17,7 +17,7 @@ struct SingleStreakWidgetView: View {
     let entry: MiraEntry
 
     var body: some View {
-        WidgetFrame(entry) { scope in
+        WidgetFrame(entry, opens: "habits") { scope in
             SingleStreak(scope: scope, habit: scope.streakHabit)
         } picture: { scope, landscape in
             let habit = scope.streakHabit

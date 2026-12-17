@@ -40,7 +40,7 @@ class AllStreaksWidget : GlanceAppWidget() {
         val running = habits.own.filter { it.streak > 0 }.sortedByDescending { it.streak }
         val streaks = running.take(7).map { it.streak }
         val ink = Color(SkyTone.at(hour).ink)
-        WidgetSurface(colors.surface, padding = 0.dp) {
+        WidgetSurface(colors.surface, "habits", padding = 0.dp) {
             Column(modifier = GlanceModifier.fillMaxSize()) {
                 Box {
                     val banner = if (LocalSize.current.height < 200.dp) 70f else 92f

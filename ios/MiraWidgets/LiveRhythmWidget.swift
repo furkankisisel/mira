@@ -6,7 +6,7 @@ struct LiveRhythmWidgetView: View {
     let entry: MiraEntry
 
     var body: some View {
-        WidgetFrame(entry) { scope in
+        WidgetFrame(entry, opens: "rhythm") { scope in
             LiveRhythm(scope: scope)
         } picture: { scope, landscape in
             let ground = min(66, landscape.h * 0.45)

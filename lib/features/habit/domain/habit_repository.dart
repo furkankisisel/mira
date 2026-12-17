@@ -10,6 +10,8 @@ import '../../gamification/gamification_repository.dart';
 import '../../notifications/services/notification_service.dart';
 import '../../../services/home_widget_service.dart';
 import '../../rhythm/domain/rhythm_log.dart';
+import '../../memories/memory_repository.dart';
+import '../../memories/moment_prompt.dart';
 
 class HabitRepository extends ChangeNotifier {
   HabitRepository._();
@@ -286,6 +288,8 @@ class HabitRepository extends ChangeNotifier {
 
   Future<void> removeHabit(String id) async {
     print('[HabitRepository] removeHabit called for id: $id');
+    // ignore: unawaited_futures
+    MemoryRepository.instance.forget(habitId: id);
     try {
       final habit = findById(id);
       if (habit != null) {
@@ -353,6 +357,7 @@ class HabitRepository extends ChangeNotifier {
       );
       // ignore: unawaited_futures
       RhythmLog.instance.add(habit.id, DateTime.now());
+      MomentPrompt.afterDone(habit);
     }
     _persistAndNotify();
   }
@@ -380,6 +385,7 @@ class HabitRepository extends ChangeNotifier {
       );
       // ignore: unawaited_futures
       RhythmLog.instance.add(habit.id, DateTime.now());
+      MomentPrompt.afterDone(habit);
     } else if (beforeCompleted && !habit.isCompleted) {
       // If someone decremented progress below target, treat as undo
       // ignore: unawaited_futures
@@ -416,6 +422,7 @@ class HabitRepository extends ChangeNotifier {
       );
       // ignore: unawaited_futures
       RhythmLog.instance.add(habit.id, DateTime.now());
+      MomentPrompt.afterDone(habit);
     } else if (beforeCompleted && !habit.isCompleted) {
       // Same-day undo should deduct XP if it was awarded
       // ignore: unawaited_futures
@@ -452,6 +459,7 @@ class HabitRepository extends ChangeNotifier {
       );
       // ignore: unawaited_futures
       RhythmLog.instance.add(habit.id, DateTime.now());
+      MomentPrompt.afterDone(habit);
     } else if (beforeCompleted && !habit.isCompleted) {
       // Completion undone (value dropped below target) -> deduct if awarded today
       // ignore: unawaited_futures
@@ -562,6 +570,7 @@ class HabitRepository extends ChangeNotifier {
       );
       // ignore: unawaited_futures
       RhythmLog.instance.add(habit.id, DateTime.now());
+      MomentPrompt.afterDone(habit);
     } else if (beforeCompleted && !habit.isCompleted) {
       // ignore: unawaited_futures
       GamificationRepository.instance.onHabitCompletionUndone(

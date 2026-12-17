@@ -19,6 +19,9 @@ import '../../social/presentation/room_detail_screen.dart';
 import '../data/notification_settings_repository.dart';
 import '../data/notification_sound.dart';
 import '../../rhythm/presentation/rhythm_week_screen.dart';
+import '../../dreams/dream_model.dart';
+import '../../dreams/dream_repository.dart';
+import '../../dreams/dreams_screen.dart';
 
 class NotificationService {
   NotificationService._();
@@ -137,6 +140,10 @@ class NotificationService {
     if (payload == 'rhythm_week') {
       navigatorKey.currentState?.push(
           MaterialPageRoute(builder: (_) => const RhythmWeekScreen()));
+    }
+    if (payload == 'dreams_compare') {
+      final context = navigatorKey.currentContext;
+      if (context != null) openDreams(context, space: DreamSpace.garden);
     }
     if (payload != null && payload.startsWith('room:')) {
       final roomId = payload.substring('room:'.length);
@@ -547,6 +554,7 @@ class NotificationService {
       }
       print('🔄 Rescheduled $count habit reminders');
       await scheduleWindowReminders();
+      await scheduleDreamReminder();
     } catch (e) {
       print('⚠️ Failed to reschedule habit reminders: $e');
     }
@@ -696,6 +704,76 @@ class NotificationService {
       );
     } catch (e) {
       debugPrint('⚠️ Could not schedule the weekly rhythm note: $e');
+    }
+  }
+
+  static const _dreamId = 880300;
+
+  /// When the next end-of-span note comes: the last day of the month at
+  /// seven in the evening, or on 28 December for the whole year.
+  static (DateTime, bool) nextDreamNote(DateTime now) {
+    for (var add = 0; add < 3; add++) {
+      final month = DateTime(now.year, now.month + add);
+      final year = month.month == 12;
+      final day = year ? 28 : DateTime(month.year, month.month + 1, 0).day;
+      final at = DateTime(month.year, month.month, day, 19);
+      if (at.isAfter(now)) return (at, year);
+    }
+    return (DateTime(now.year, now.month + 1, 28, 19), false);
+  }
+
+  /// At the end of each month, and of the year, a note to put what came
+  /// true next to the dream. Only once there is a dream in the sky.
+  Future<void> scheduleDreamReminder() async {
+    if (!_initialized) return;
+    await _plugin.cancel(_dreamId);
+    if (!_shouldShowNotification()) return;
+    await DreamRepository.instance.load();
+    if (DreamRepository.instance.of(DreamSpace.sky).isEmpty) return;
+    final tr = LanguageManager.isTr;
+    final (at, year) = nextDreamNote(DateTime.now());
+    final sky = DreamNames.of(DreamSpace.sky, tr);
+    final garden = DreamNames.of(DreamSpace.garden, tr);
+    final title = year
+        ? (tr ? '✨ ${at.year} bitiyor' : '✨ ${at.year} is ending')
+        : (tr ? '🪁 Ay bitiyor' : '🪁 The month is ending');
+    final body = year
+        ? (tr
+            ? 'Bu yıl gerçek olanları $garden’ye ek, $sky ile yan yana paylaş.'
+            : 'Plant what came true this year in your $garden and share it next to your $sky.')
+        : (tr
+            ? 'Bu ay neler gerçek oldu? $garden’ye ek, hayalinle karşılaştır.'
+            : 'What came true this month? Plant it in your $garden and compare.');
+    try {
+      await _plugin.zonedSchedule(
+        _dreamId,
+        title,
+        body,
+        tz.TZDateTime.from(at, tz.local),
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channelId(NotificationKind.habit),
+            _channelName(NotificationKind.habit),
+            channelDescription: _channelDescription(NotificationKind.habit),
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            icon: _notificationIcon,
+            color: _notificationColor,
+            playSound: _shouldPlaySound(),
+            sound: _androidSound(NotificationKind.habit),
+            enableVibration: _shouldVibrate(),
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: _shouldPlaySound(),
+            sound: _iosSound(NotificationKind.habit),
+          ),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: 'dreams_compare',
+      );
+    } catch (e) {
+      debugPrint('⚠️ Could not schedule the dream note: $e');
     }
   }
 

@@ -37,7 +37,7 @@ class SingleStreakWidget : GlanceAppWidget() {
             ?: habits.own.find { it.isFocus }
             ?: habits.own.maxByOrNull { it.streak }
         val done = habit != null && habit.isDue && habit.isDone
-        WidgetSurface(colors.surface, padding = 0.dp) {
+        WidgetSurface(colors.surface, "habits", padding = 0.dp) {
             Picture(LocalSize.current.height.value, done to habit?.streak) {
                 val ground = .78f
                 themeSky(world.skyTop, world.skyBottom, colors.isDark)

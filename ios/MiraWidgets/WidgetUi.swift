@@ -79,23 +79,35 @@ struct WidgetFrame<Content: View>: View {
     private let entry: MiraEntry
     private let content: (WidgetScope) -> Content
     private let picture: (WidgetScope, Landscape) -> Void
+    /// The page of Mira a tap opens, such as "mood".
+    private let page: String?
 
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     init(
         _ entry: MiraEntry,
+        opens page: String? = nil,
         @ViewBuilder content: @escaping (WidgetScope) -> Content,
         picture: @escaping (WidgetScope, Landscape) -> Void
     ) {
         self.entry = entry
+        self.page = page
         self.content = content
         self.picture = picture
     }
 
     var body: some View {
+        if let page, let url = URL(string: "mira://\(page)?homeWidget") {
+            frame.widgetURL(url)
+        } else {
+            frame
+        }
+    }
+
+    private var frame: some View {
         let isFlat = !showsBackground || renderingMode != .fullColor
-        GeometryReader { geometry in
+        return GeometryReader { geometry in
             content(WidgetScope(date: entry.date, size: geometry.size, isFlat: isFlat))
                 .frame(width: geometry.size.width, height: geometry.size.height)
         }
@@ -280,6 +292,9 @@ struct MoodFace: View {
     let score: Int
     let size: CGFloat
     let isFlat: Bool
+    /// The colour the mood was picked in on the app's strip; without it the
+    /// ball has the colour of its face.
+    var color: UInt32? = nil
 
     var body: some View {
         Canvas { context, size in
@@ -292,15 +307,25 @@ struct MoodFace: View {
     private static let stops: [UInt32] = [0xFF34304F, 0xFF4F6FA6, 0xFF79AE86, 0xFFF0B04A, 0xFFE0577E]
     private static let threads: [UInt32] = [0xFF6A6590, 0xFF3C547E, 0xFF5B8465, 0xFFB68538, 0xFFAA425F]
 
+    /// A shade darker, for the threads: a quarter of the way to black.
+    private static func darker(_ argb: UInt32) -> UInt32 {
+        func channel(_ shift: UInt32) -> UInt32 {
+            UInt32((Double((argb >> shift) & 0xFF) * 0.76).rounded()) << shift
+        }
+        return 0xFF00_0000 | channel(16) | channel(8) | channel(0)
+    }
+
     private func draw(in layer: GraphicsContext) {
         var layer = layer
         let i = min(max(score, 1), 5) - 1
         let ball = Path(ellipseIn: CGRect(x: 0, y: 0, width: 100, height: 100))
-        layer.fill(ball, with: .color(isFlat ? Tint.white.color : Tint(Self.stops[i]).color))
+        let wool = color ?? Self.stops[i]
+        layer.fill(ball, with: .color(isFlat ? Tint.white.color : Tint(wool).color))
         layer.clip(to: ball)
         // On a tinted home screen only the shape is left: cut the threads out.
         if isFlat { layer.blendMode = .destinationOut }
-        let thread = GraphicsContext.Shading.color(Tint(Self.threads[i]).color)
+        let thread = GraphicsContext.Shading.color(
+            Tint(color.map(Self.darker) ?? Self.threads[i]).color)
         let pen = StrokeStyle(lineWidth: isFlat ? 5 : 6, lineCap: .round)
         for (turn, shift) in [(0.5, 0.0), (-0.8, 9.0), (1.7, 18.0)] {
             var wound = layer

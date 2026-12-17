@@ -25,6 +25,7 @@
 		4D4952415749444745540203 /* LiveRhythmWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4952415749444745540103 /* LiveRhythmWidget.swift */; };
 		4D4952415749444745540204 /* MiraWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4952415749444745540104 /* MiraWidgetBundle.swift */; };
 		4D4952415749444745540205 /* MoodWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4952415749444745540105 /* MoodWidget.swift */; };
+		4D495241574944474554020E /* DreamsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D495241574944474554010E /* DreamsWidget.swift */; };
 		4D4952415749444745540206 /* PendingTicks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4952415749444745540106 /* PendingTicks.swift */; };
 		4D4952415749444745540207 /* SingleStreakWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4952415749444745540107 /* SingleStreakWidget.swift */; };
 		4D4952415749444745540208 /* TodayHabitsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4952415749444745540108 /* TodayHabitsWidget.swift */; };
@@ -107,6 +108,7 @@
 		4D4952415749444745540103 /* LiveRhythmWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRhythmWidget.swift; sourceTree = "<group>"; };
 		4D4952415749444745540104 /* MiraWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiraWidgetBundle.swift; sourceTree = "<group>"; };
 		4D4952415749444745540105 /* MoodWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoodWidget.swift; sourceTree = "<group>"; };
+		4D495241574944474554010E /* DreamsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DreamsWidget.swift; sourceTree = "<group>"; };
 		4D4952415749444745540106 /* PendingTicks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingTicks.swift; sourceTree = "<group>"; };
 		4D4952415749444745540107 /* SingleStreakWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleStreakWidget.swift; sourceTree = "<group>"; };
 		4D4952415749444745540108 /* TodayHabitsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayHabitsWidget.swift; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 				4D4952415749444745540103 /* LiveRhythmWidget.swift */,
 				4D4952415749444745540104 /* MiraWidgetBundle.swift */,
 				4D4952415749444745540105 /* MoodWidget.swift */,
+				4D495241574944474554010E /* DreamsWidget.swift */,
 				4D4952415749444745540106 /* PendingTicks.swift */,
 				4D4952415749444745540107 /* SingleStreakWidget.swift */,
 				4D4952415749444745540108 /* TodayHabitsWidget.swift */,
@@ -425,6 +428,7 @@
 				4D4952415749444745540203 /* LiveRhythmWidget.swift in Sources */,
 				4D4952415749444745540204 /* MiraWidgetBundle.swift in Sources */,
 				4D4952415749444745540205 /* MoodWidget.swift in Sources */,
+				4D495241574944474554020E /* DreamsWidget.swift in Sources */,
 				4D4952415749444745540206 /* PendingTicks.swift in Sources */,
 				4D4952415749444745540207 /* SingleStreakWidget.swift in Sources */,
 				4D4952415749444745540208 /* TodayHabitsWidget.swift in Sources */,

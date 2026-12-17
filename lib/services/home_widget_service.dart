@@ -14,7 +14,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/language_manager.dart';
+import '../features/dreams/dream_album.dart';
+import '../features/dreams/dream_model.dart';
+import '../features/dreams/dream_repository.dart';
+import '../features/dreams/dream_widget_data.dart';
+import '../features/dreams/dreams_screen.dart';
 import '../features/habit/domain/habit_model.dart';
+import '../features/notifications/services/notification_service.dart';
 import '../features/habit/domain/habit_repository.dart';
 import '../features/mood/presentation/mood_tone.dart';
 import '../features/mood/data/detailed_mood_repository.dart';
@@ -85,6 +91,10 @@ class HomeWidgetService {
   static const String keyMoodHasEntry = 'mood_has_entry';
   static const String keyMoodDate = 'mood_date';
 
+  /// The colour the day's mood was picked in, as #RRGGBB: the widget winds
+  /// its ball of yarn from it.
+  static const String keyMoodColor = 'mood_color';
+
   // 'tr' or 'en'. Android reads the app's own setting, iOS cannot.
   static const String keyWidgetLanguage = 'widget_language';
 
@@ -110,6 +120,8 @@ class HomeWidgetService {
 
       // Register for widget click callbacks
       HomeWidget.widgetClicked.listen(_onWidgetClicked);
+      unawaited(HomeWidget.initiallyLaunchedFromHomeWidget()
+          .then(_onWidgetClicked, onError: (_) {}));
 
       debugPrint('[HomeWidget] Service initialized');
       // Ticks first: they belong in the data the widgets are filled with
@@ -120,6 +132,8 @@ class HomeWidgetService {
       DetailedMoodRepository.changes.addListener(updateMoodWidget);
       _lifecycle ??= AppLifecycleListener(onResume: _onResume);
       RoomService.instance.addListener(_onRoomsChanged);
+      DreamRepository.instance.addListener(_onDreamsChanged);
+      DreamAlbum.instance.addListener(_onDreamsChanged);
     } catch (e) {
       debugPrint('[HomeWidget] Error initializing: $e');
     }
@@ -223,8 +237,141 @@ class HomeWidgetService {
   void _onWidgetClicked(Uri? uri) {
     if (uri == null) return;
     debugPrint('[HomeWidget] Widget clicked: $uri');
-    // Handle navigation based on URI
-    // e.g., mira://habit, mira://finance, mira://mood
+    if (uri.host == 'dreams') {
+      unawaited(_openDreams(uri));
+    } else if (pages.contains(uri.host)) {
+      // The same page twice in a row must still be opened.
+      openRequest.value = null;
+      openRequest.value = uri.host;
+    }
+  }
+
+  /// The pages a tap on a widget opens; the home page opens them and sets
+  /// [openRequest] back to null.
+  static const pages = {'mood', 'habits', 'finance', 'rooms', 'rhythm'};
+
+  /// The page a widget asked for and that is not open yet.
+  final ValueNotifier<String?> openRequest = ValueNotifier(null);
+
+  /// Opens the sky or the garden, once the app has a page to open it on.
+  /// The widget of the sky and the garden opens it to pick what it shows.
+  Future<void> _openDreams(Uri uri) async {
+    final query = uri.queryParameters;
+    final space = query['space'] == DreamSpace.garden.name
+        ? DreamSpace.garden
+        : DreamSpace.sky;
+    final pick = query.containsKey('widget') || query.containsKey('pick')
+        ? DreamWidgetPick(int.tryParse(query['widget'] ?? ''))
+        : null;
+    for (var i = 0; i < 20; i++) {
+      final context = NotificationService.navigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        await openDreams(context, space: space, pick: pick);
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
+  // ============ SKY AND GARDEN ============
+
+  Timer? _dreamsTimer;
+
+  void _onDreamsChanged() {
+    _dreamsTimer?.cancel();
+    _dreamsTimer = Timer(const Duration(seconds: 1), updateDreamsWidget);
+  }
+
+  /// The boards with a finished picture, for the widget of the sky and the
+  /// garden: it shows the picture picked for it, or else the newest board.
+  Future<void> updateDreamsWidget() async {
+    if (!_hasWidgets) return;
+    try {
+      final repo = DreamRepository.instance;
+      final album = DreamAlbum.instance;
+      await repo.load();
+      await album.load();
+      final boards = DreamWidgetData.boards(
+          repo.of(DreamSpace.sky), repo.of(DreamSpace.garden), album.entries);
+      await _saveData(DreamWidgetData.key, DreamWidgetData.encode(boards));
+      final newest = boards.firstOrNull;
+      if (newest == null) {
+        await _saveData(DreamWidgetData.newestKey, '');
+      } else {
+        final path = await _dreamFile(newest['path']!, 'newest', newest['id']!);
+        await _saveData(
+            DreamWidgetData.newestKey, jsonEncode({...newest, 'path': path}));
+      }
+      await _refreshDreamPicks(album.entries);
+      await _updateWidget('DreamsWidget');
+    } catch (e) {
+      debugPrint('[HomeWidget] Dreams widget error: $e');
+    }
+  }
+
+  /// Puts [entry] on a widget of the sky and the garden: on [widgetId] on
+  /// Android, on all of them on iOS.
+  Future<void> pickDreamForWidget(int? widgetId, AlbumEntry entry) async {
+    if (!_hasWidgets) return;
+    try {
+      final path = await _dreamFile(entry.path, 'pick', entry.id);
+      await _saveData(DreamWidgetData.pickKey(widgetId),
+          jsonEncode(DreamWidgetData.pick(entry, path)));
+      await _updateWidget('DreamsWidget');
+    } catch (e) {
+      debugPrint('[HomeWidget] Dream pick error: $e');
+    }
+  }
+
+  /// A board saved again gets a new picture and a deleted one none: the
+  /// picks follow the album.
+  Future<void> _refreshDreamPicks(List<AlbumEntry> album) async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(DreamWidgetData.pickKey(null))) continue;
+      Object? pick;
+      try {
+        pick = jsonDecode(prefs.getString(key) ?? '');
+      } catch (_) {}
+      final entry = DreamWidgetData.current(pick, album);
+      if (entry == null) {
+        await prefs.remove(key);
+        await HomeWidget.saveWidgetData<String>(key, null);
+        continue;
+      }
+      final path = await _dreamFile(entry.path, 'pick', entry.id);
+      final value = jsonEncode(DreamWidgetData.pick(entry, path));
+      if (value != prefs.getString(key)) await _saveData(key, value);
+    }
+  }
+
+  /// Where the widget can read the picture at [path]. An iOS widget reads
+  /// only the App Group's folder, so there it gets a copy, one per [role].
+  Future<String> _dreamFile(String path, String role, String id) async {
+    if (!_isIOS) return path;
+    final root = await _channel.invokeMethod<String>('getSharedFolder');
+    if (root == null) return path;
+    final dir = Directory('$root/widget_dreams');
+    await dir.create(recursive: true);
+    final name = '${role}_${id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '')}.png';
+    final copy = File('${dir.path}/$name');
+    if (!copy.existsSync()) await File(path).copy(copy.path);
+    await for (final f in dir.list()) {
+      final other = f.uri.pathSegments.last;
+      if (other.startsWith('${role}_') && other != name) await f.delete();
+    }
+    return copy.path;
+  }
+
+  /// After a pick, back to the home screen where the widget is (Android;
+  /// iOS lets no app leave by itself).
+  Future<void> leaveToHomeScreen() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _channel.invokeMethod('moveToBack');
+    } catch (e) {
+      debugPrint('[HomeWidget] Could not leave: $e');
+    }
   }
 
   /// Helper to save data to both SharedPreferences (for Android/Flutter) and HomeWidget (for iOS)
@@ -266,10 +413,10 @@ class HomeWidgetService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final storedVariant = prefs.getInt(_themeVariantKey) ?? 0;
-      variant ??= storedVariant >= 0 &&
-              storedVariant < ThemeVariant.values.length
-          ? ThemeVariant.values[storedVariant]
-          : ThemeVariant.cotton;
+      variant ??=
+          storedVariant >= 0 && storedVariant < ThemeVariant.values.length
+              ? ThemeVariant.values[storedVariant]
+              : ThemeVariant.cotton;
       isDark ??= prefs.getInt(_themeModeKey) == ThemeMode.dark.index;
 
       final config = variant.config;
@@ -509,9 +656,9 @@ class HomeWidgetService {
     try {
       final today = DateTime.now();
       // Newest first
-      final entry = (await DetailedMoodRepository()
-              .getMoodEntriesForDate(today))
-          .firstOrNull;
+      final entry =
+          (await DetailedMoodRepository().getMoodEntriesForDate(today))
+              .firstOrNull;
       await _saveData(keyMoodDate, habitWidgetDayKey(today));
 
       if (entry != null) {
@@ -520,6 +667,7 @@ class HomeWidgetService {
         await _saveData(keyMoodEmoji, _getMoodEmoji(entry.mood));
         await _saveData(keyMoodLabel, _getMoodLabel(entry.mood));
         await _saveData(keyMoodNote, entry.journalText);
+        await _saveData(keyMoodColor, _colorToHex(MoodTone.color(entry.value)));
       } else {
         await _saveData(keyMoodHasEntry, false);
         await _saveData(keyMoodValue, 0);
@@ -527,6 +675,7 @@ class HomeWidgetService {
         await _saveData(keyMoodLabel,
             LanguageManager.isTr ? 'Henüz kayıt yok' : 'No entry yet');
         await _saveData(keyMoodNote, '');
+        await _saveData(keyMoodColor, '');
       }
 
       await _updateWidget('MoodWidget');
@@ -709,8 +858,8 @@ class HomeWidgetService {
 
   Future<Uint8List?> _smallPicture(ImageProvider picture) async {
     final done = Completer<Uint8List?>();
-    final stream = ResizeImage(picture, width: 96)
-        .resolve(ImageConfiguration.empty);
+    final stream =
+        ResizeImage(picture, width: 96).resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener((info, _) async {
       final data = await info.image.toByteData(format: ImageByteFormat.png);
       info.dispose();
@@ -805,6 +954,7 @@ class HomeWidgetService {
     await updateFinanceWidget();
     await updateMoodWidget();
     await updateStreakWidgets();
+    await updateDreamsWidget();
     debugPrint('[HomeWidget] All widgets updated');
   }
 
@@ -817,6 +967,7 @@ class HomeWidgetService {
     await updateMoodWidget();
     await updateStreakWidgets();
     await _updateWidget('FriendsRaceWidget');
+    await _updateWidget('DreamsWidget');
   }
 
   // ============ PLATFORM-SPECIFIC UPDATES ============
@@ -830,6 +981,7 @@ class HomeWidgetService {
     'MoodWidget',
     'SingleStreakWidget',
     'AllStreaksWidget',
+    'DreamsWidget',
   ];
 
   Future<void> _updateWidget(String name) async {

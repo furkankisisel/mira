@@ -6,7 +6,7 @@ struct TodayHabitsWidgetView: View {
     let entry: MiraEntry
 
     var body: some View {
-        WidgetFrame(entry) { scope in
+        WidgetFrame(entry, opens: "habits") { scope in
             TodayHabits(scope: scope, due: scope.dueToday)
         } picture: { scope, landscape in
             let due = scope.dueToday

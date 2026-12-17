@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../domain/habit_model.dart';
 import '../../domain/habit_types.dart';
 import '../../domain/subtask_model.dart';
+import '../../../memories/moment_button.dart';
 
 /// Renders a single habit row in the timeline view matching the user's reference design:
 /// - Left: Time label (09:00, 12:30, 15:00) + vertical dashed timeline track + colored node dot.
@@ -24,6 +25,9 @@ class TimelineHabitRow extends StatefulWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onGoToRoom;
 
+  /// The day this row is for, when a photo of it can be kept: today.
+  final DateTime? momentDay;
+
   const TimelineHabitRow({
     super.key,
     required this.habit,
@@ -38,6 +42,7 @@ class TimelineHabitRow extends StatefulWidget {
     this.onAdvancedTap,
     this.onLongPress,
     this.onGoToRoom,
+    this.momentDay,
   });
 
   @override
@@ -826,6 +831,12 @@ class _TimelineHabitRowState extends State<TimelineHabitRow>
                                       ),
                                     ),
 
+                                    if (isDone && widget.momentDay != null)
+                                      MomentButton(
+                                        habit: habit,
+                                        day: widget.momentDay!,
+                                        color: onCompleted,
+                                      ),
                                     const SizedBox(width: 8),
 
                                     // Checkbox Badge with Sparkle / Ripple / Ring

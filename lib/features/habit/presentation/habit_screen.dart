@@ -41,7 +41,7 @@ import '../domain/daily_task_model.dart';
 
 import '../../vision/data/vision_repository.dart';
 import '../../vision/data/vision_model.dart';
-import '../../vision/presentation/vision_wizard_screen.dart';
+import '../../dreams/dreams_screen.dart';
 import '../../../ui/premium_gate.dart';
 import '../../rhythm/domain/live_rhythm_repository.dart';
 import '../../rhythm/domain/live_rhythm_model.dart';
@@ -3633,8 +3633,7 @@ class HabitScreenState extends State<HabitScreen>
   void _openGoals() {
     final open = widget.onOpenGoals;
     if (open != null) return open();
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => VisionWizardScreen(repo: VisionRepository.instance)));
+    openDreams(context);
   }
 
   /// A page without a scene at the top.
@@ -3796,6 +3795,7 @@ class HabitScreenState extends State<HabitScreen>
                                 isLast: habitIndex == habits.length - 1,
                                 currentProgress: dayProgress,
                                 isCompleted: dayCompleted,
+                                momentDay: isToday ? DateTime.now() : null,
                                 subtasks: displaySubtasks,
                                 onGoToRoom: habit.isRoomHabit &&
                                         habit.roomId != null

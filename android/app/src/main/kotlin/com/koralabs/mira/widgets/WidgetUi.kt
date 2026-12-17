@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
@@ -22,7 +23,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.appWidgetBackground
@@ -43,6 +44,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
+import es.antonborri.home_widget.actionStartActivity as openApp
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.koralabs.mira.MainActivity
@@ -151,10 +153,16 @@ internal fun GlanceModifier.rounded(color: Color, radius: Dp): GlanceModifier =
         )
     }
 
-/** The widget itself: one rounded surface that opens the app. */
+/** Opens [page] of Mira, such as "mood"; Flutter goes there on its own. */
+@Composable
+internal fun openPage(page: String): Action =
+    openApp<MainActivity>(LocalContext.current, Uri.parse("mira://$page"))
+
+/** The widget itself: one rounded surface that opens [page] of the app. */
 @Composable
 internal fun WidgetSurface(
     color: Color,
+    page: String,
     padding: Dp = 14.dp,
     content: @Composable () -> Unit,
 ) {
@@ -163,7 +171,7 @@ internal fun WidgetSurface(
             .fillMaxSize()
             .appWidgetBackground()
             .rounded(color, 24.dp)
-            .clickable(actionStartActivity<MainActivity>())
+            .clickable(openPage(page))
             .padding(padding),
         content = content,
     )
@@ -249,7 +257,7 @@ internal fun EmojiBadge(emoji: String, color: Color, size: Dp) {
 internal fun WidgetScope.CheckMark(habit: WidgetHabit, size: Dp = 28.dp) {
     val color = Color(habit.color)
     val action =
-        if (habit.canTick) tickHabit(habit, today) else actionStartActivity<MainActivity>()
+        if (habit.canTick) tickHabit(habit, today) else openPage("habits")
     Box(
         modifier = GlanceModifier.size(size + 16.dp).clickable(action),
         contentAlignment = Alignment.Center,

@@ -448,7 +448,15 @@ class _TransactionRow extends StatelessWidget {
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final detail = [
       if (name != null && name != tx.title) name,
-      if (tx.isRecurring) isTr ? 'Her ay' : 'Every month',
+      // A repeat for a set number of months, such as instalments, says how
+      // many; only one without an end repeats every month.
+      if (tx.isRecurring)
+        tx.recurringForever || (tx.recurringMonths ?? 0) <= 0
+            ? (isTr ? 'Her ay' : 'Every month')
+            : tx.recurringMonths == 1 && !isTr
+                ? '1 month'
+                : AppLocalizations.of(context)
+                    .durationMonths(tx.recurringMonths!),
     ].join(', ');
     return InkWell(
       onTap: onTap,

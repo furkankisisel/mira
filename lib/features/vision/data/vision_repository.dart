@@ -15,6 +15,7 @@ import 'vision_template.dart';
 
 import 'vision_model.dart';
 import 'vision_task_model.dart';
+import '../../memories/memory_repository.dart';
 
 class VisionRepository {
   static final instance = VisionRepository._();
@@ -1102,6 +1103,7 @@ class VisionRepository {
   Future<void> remove(String id) async {
     _items = _items.where((e) => e.id != id).toList();
     await _persist();
+    await MemoryRepository.instance.forget(goalId: id);
   }
 
   /// Force re-seeding of bundled vision templates.
@@ -1144,6 +1146,7 @@ class VisionRepository {
     // Remove the vision first
     _items.removeAt(i);
     await _persist();
+    await MemoryRepository.instance.forget(goalId: id);
     if (deleteLinkedHabits && v.linkedHabitIds.isNotEmpty) {
       final habitRepo = HabitRepository.instance;
       await habitRepo.initialize();

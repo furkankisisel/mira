@@ -2,6 +2,8 @@ package com.koralabs.mira.widgets
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,11 +54,35 @@ class MoodWidget : GlanceAppWidget() {
         return stored("mood_value").toIntOrNull()?.takeIf { it in 1..faces.size }
     }
 
+    /**
+     * The colour today's mood was picked in, on the app's strip of colours.
+     * Null for a mood ticked on the widget the app has not taken in yet: that
+     * one has the colour of its face.
+     */
+    private fun WidgetScope.todaysColor(): Color? {
+        if (PendingTicks.all(context)[PendingTicks.moodKey(today)] != null) return null
+        return try {
+            Color(android.graphics.Color.parseColor(stored("mood_color")))
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** A ball of yarn of [color], its threads a shade darker. */
+    @Composable
+    private fun Yarn(color: Color, size: Dp, description: String?) {
+        Box(modifier = GlanceModifier.size(size)) {
+            Icon(R.drawable.widget_yarn_ball, size, color, description)
+            Icon(R.drawable.widget_yarn_threads, size, lerp(color, Color.Black, 0.24f))
+        }
+    }
+
     @Composable
     private fun WidgetScope.Content() {
         val mood = todaysMood()
+        val color = todaysColor()
         val wide = LocalSize.current.width >= 270.dp
-        WidgetSurface(colors.surface, padding = 0.dp) {
+        WidgetSurface(colors.surface, "mood", padding = 0.dp) {
             Picture(LocalSize.current.height.value, mood) {
                 weather(mood, world, colors.isDark)
             }
@@ -66,7 +92,11 @@ class MoodWidget : GlanceAppWidget() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (mood != null && !wide) {
-                    Icon(faces[mood - 1].first, 64.dp, null)
+                    if (color != null) {
+                        Yarn(color, 64.dp, null)
+                    } else {
+                        Icon(faces[mood - 1].first, 64.dp, null)
+                    }
                     Spacer(GlanceModifier.height(8.dp))
                     Label(
                         string(faces[mood - 1].second),
@@ -90,7 +120,7 @@ class MoodWidget : GlanceAppWidget() {
                     )
                     Spacer(GlanceModifier.height(8.dp))
                     if (wide) {
-                        Faces(1..5, mood, 40.dp)
+                        Faces(1..5, mood, 40.dp, color)
                     } else {
                         Faces(1..3, null, 36.dp)
                         Faces(4..5, null, 36.dp)
@@ -101,7 +131,12 @@ class MoodWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun WidgetScope.Faces(scores: IntRange, picked: Int?, size: Dp) {
+    private fun WidgetScope.Faces(
+        scores: IntRange,
+        picked: Int?,
+        size: Dp,
+        pickedColor: Color? = null,
+    ) {
         Row {
             scores.forEach { score ->
                 val (face, name) = faces[score - 1]
@@ -111,12 +146,17 @@ class MoodWidget : GlanceAppWidget() {
                         .clickable(pickMood(score, today)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        face,
-                        if (picked == null || picked == score) size else size * 0.7f,
-                        null,
-                        string(name),
-                    )
+                    if (picked == score && pickedColor != null) {
+                        // Today's own colour, not the nearest of the five.
+                        Yarn(pickedColor, size, string(name))
+                    } else {
+                        Icon(
+                            face,
+                            if (picked == null || picked == score) size else size * 0.7f,
+                            null,
+                            string(name),
+                        )
+                    }
                 }
             }
         }

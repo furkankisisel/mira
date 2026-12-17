@@ -77,7 +77,7 @@ class LiveRhythmWidget : GlanceAppWidget() {
         val sky = SkyTone.at(hour)
         val ink = Color(sky.ink)
         val height = LocalSize.current.height.value
-        WidgetSurface(Color(sky.hillFront), padding = 0.dp) {
+        WidgetSurface(Color(sky.hillFront), "rhythm", padding = 0.dp) {
             Picture(height, null) {
                 val ground = min(66f, h * .45f)
                 sky(hour, ground)

@@ -13,7 +13,7 @@ struct AllStreaksWidgetView: View {
     let entry: MiraEntry
 
     var body: some View {
-        WidgetFrame(entry) { scope in
+        WidgetFrame(entry, opens: "habits") { scope in
             AllStreaks(scope: scope, running: scope.runningStreaks)
         } picture: { scope, landscape in
             let sky = landscape.upper(AllStreaks.banner(scope))

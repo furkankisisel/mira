@@ -37,7 +37,7 @@ class TodayHabitsWidget : GlanceAppWidget() {
         val progress = if (due.isEmpty()) 0f else done.toFloat() / due.size
         val banner = if (LocalSize.current.height < 200.dp) 78f else 96f
         val ink = Color(SkyTone.at(hour).ink)
-        WidgetSurface(colors.surface, padding = 0.dp) {
+        WidgetSurface(colors.surface, "habits", padding = 0.dp) {
             Column(modifier = GlanceModifier.fillMaxSize()) {
                 Box {
                     Picture(banner, progress, roundBottom = false) {

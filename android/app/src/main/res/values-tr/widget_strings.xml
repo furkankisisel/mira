@@ -70,4 +70,8 @@
     <string name="widget_race_done">Sen bitirdin, ekip yolda</string>
     <string name="widget_race_you">sen</string>
     <string name="widget_race_next_room">Sonraki oda</string>
+    <string name="widget_dreams_name">Gök &amp; Bahçe</string>
+    <string name="widget_dreams_description">Mira\'da seçtiğin pano ya da albüm resmi</string>
+    <string name="widget_dreams_empty">Henüz pano yok</string>
+    <string name="widget_dreams_empty_hint">Pano seçmek için dokun</string>
 </resources>

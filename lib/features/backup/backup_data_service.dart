@@ -22,6 +22,9 @@ import '../vision/data/freeform_image_repository.dart';
 import '../vision/data/freeform_text_repository.dart';
 import '../vision/data/vision_repository.dart';
 import '../rhythm/domain/rhythm_log.dart';
+import '../dreams/dream_album.dart';
+import '../dreams/dream_repository.dart';
+import '../memories/memory_repository.dart';
 
 /// Turns everything the user created into one JSON document and back.
 ///
@@ -140,6 +143,9 @@ class BackupDataService {
       'visionTexts': FreeformTextRepository.instance.initialize,
       'rhythm': LiveRhythmRepository.instance.reload,
       'rhythmLog': RhythmLog.instance.reload,
+      'memories': MemoryRepository.instance.reload,
+      'dreams': DreamRepository.instance.reload,
+      'dreamAlbum': DreamAlbum.instance.reload,
       'profile': ProfileRepository.instance.initialize,
       'settings': SettingsRepository.instance.reload,
       'notifications': NotificationSettingsRepository.instance.initialize,

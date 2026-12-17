@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A ball of yarn without its threads, tinted with the colour of the mood (MoodWidget.kt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <clip-path android:pathData="M0,50a50,50 0,1 0,100 0a50,50 0,1 0,-100 0z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M0,50a50,50 0,1 0,100 0a50,50 0,1 0,-100 0z" />
+</vector>

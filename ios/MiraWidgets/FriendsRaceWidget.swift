@@ -116,7 +116,7 @@ struct FriendsRaceWidgetView: View {
     let entry: MiraEntry
 
     var body: some View {
-        WidgetFrame(entry) { scope in
+        WidgetFrame(entry, opens: "rooms") { scope in
             RacePanel(scope: scope, race: Race(scope))
         } picture: { scope, landscape in
             let race = Race(scope)

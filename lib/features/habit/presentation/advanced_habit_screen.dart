@@ -11,6 +11,8 @@ import '../domain/habit_repository.dart';
 import '../domain/habit_types.dart';
 import '../domain/subtask_model.dart';
 import '../../../design_system/components/nature_date_picker.dart';
+import '../../../design_system/nature/nature_form.dart';
+import '../../../design_system/nature/nature_sheet.dart';
 
 /// Minimalist gelişmiş alışkanlık oluşturma ekranı.
 /// Sayısal ve zamanlayıcı destekli alışkanlıklar için.
@@ -699,27 +701,11 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
   Future<void> _confirmAndDeleteHabit() async {
     if (widget.existingHabit == null) return;
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(l10n.delete),
-        content: Text(l10n.deleteHabitConfirm(widget.existingHabit!.title)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.delete),
-          ),
-        ],
-      ),
+    final confirmed = await confirmNature(
+      context,
+      title: l10n.delete,
+      detail: l10n.deleteHabitConfirm(widget.existingHabit!.title),
+      action: l10n.delete,
     );
 
     if (confirmed == true) {
@@ -1181,87 +1167,31 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
     );
   }
 
-  void _showCustomEmojiDialog() {
+  Future<void> _showCustomEmojiDialog() async {
     _customEmojiController.clear();
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        final theme = Theme.of(ctx);
-        final colorScheme = theme.colorScheme;
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Text(
-            AppLocalizations.of(context).customEmoji,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                AppLocalizations.of(context).typeEmojiHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurface.withOpacity(0.6),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _customEmojiController,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 32),
-                maxLength: 2,
-                decoration: InputDecoration(
-                  hintText: '😀',
-                  hintStyle: TextStyle(
-                    color: colorScheme.onSurface.withOpacity(0.2),
-                  ),
-                  counterText: '',
-                  filled: true,
-                  fillColor: colorScheme.surfaceContainerHighest.withOpacity(
-                    0.4,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: _selectedColor, width: 2),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(
-                AppLocalizations.of(context).cancel,
-                style: TextStyle(color: colorScheme.onSurface.withOpacity(0.6)),
-              ),
-            ),
-            FilledButton(
-              onPressed: () {
-                final text = _customEmojiController.text.trim();
-                if (text.isNotEmpty) {
-                  setState(() {
-                    _selectedEmoji = text.characters.first;
-                    _emojiExpanded = false;
-                  });
-                }
-                Navigator.pop(ctx);
-              },
-              style: FilledButton.styleFrom(backgroundColor: _selectedColor),
-              child: Text(AppLocalizations.of(context).add),
-            ),
-          ],
-        );
-      },
+    final l10n = AppLocalizations.of(context);
+    final emoji = await showNatureSheet<String>(
+      context,
+      title: l10n.customEmoji,
+      detail: l10n.typeEmojiHint,
+      action: l10n.add,
+      onAction: () => _customEmojiController.text.trim(),
+      builder: (context, _) => LineField(
+        controller: _customEmojiController,
+        hint: '😀',
+        color: _selectedColor,
+        large: true,
+        maxLength: 2,
+      ),
     );
+    if (emoji != null && emoji.isNotEmpty && mounted) {
+      setState(() {
+        _selectedEmoji = emoji.characters.first;
+        _emojiExpanded = false;
+      });
+    }
   }
+
 
   Widget _buildColorPicker(ColorScheme colorScheme) {
     final theme = Theme.of(context);
@@ -1607,61 +1537,24 @@ class _AdvancedHabitScreenState extends State<AdvancedHabitScreen>
     );
   }
 
-  void _showCustomUnitDialog() {
+  Future<void> _showCustomUnitDialog() async {
     final customController = TextEditingController(text: _unitController.text);
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(l10n.customUnit),
-        content: TextField(
-          controller: customController,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: l10n.customUnitHint,
-            filled: true,
-            fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.4),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: _selectedColor, width: 2),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              l10n.cancel,
-              style: TextStyle(color: colorScheme.onSurface.withOpacity(0.6)),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              if (customController.text.trim().isNotEmpty) {
-                setState(
-                  () => _unitController.text = customController.text.trim(),
-                );
-              }
-              Navigator.pop(context);
-            },
-            child: Text(
-              l10n.ok,
-              style: TextStyle(
-                color: _selectedColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
+    final unit = await showNatureSheet<String>(
+      context,
+      title: l10n.customUnit,
+      action: l10n.ok,
+      onAction: () => customController.text.trim(),
+      builder: (context, _) => LineField(
+        controller: customController,
+        hint: l10n.customUnitHint,
+        color: _selectedColor,
       ),
     );
+    customController.dispose();
+    if (unit != null && unit.isNotEmpty && mounted) {
+      setState(() => _unitController.text = unit);
+    }
   }
 
   Widget _buildTargetTypeRow(ThemeData theme, ColorScheme colorScheme) {

@@ -28,6 +28,12 @@ struct WidgetTexts {
     var singleStreakName: String { pick("Alışkanlık Streak", "Habit Streak") }
     var allStreaksName: String { pick("Tüm Streak'ler", "All Streaks") }
     var raceName: String { pick("Arkadaş Yarışı", "Friends Race") }
+    var dreamsName: String { pick("Gök & Bahçe", "Sky & Garden") }
+    var dreamsDescription: String {
+        pick("Mira'da seçtiğin pano ya da albüm resmi", "The board or album picture you pick in Mira")
+    }
+    var dreamsEmpty: String { pick("Henüz pano yok", "No boards yet") }
+    var dreamsEmptyHint: String { pick("Pano seçmek için dokun", "Tap to pick a board") }
 
     var todayHabitsDescription: String {
         pick(

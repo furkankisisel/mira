@@ -127,6 +127,32 @@ Future<bool> confirmNature(
     ) ??
     false;
 
+/// Any emoji at all, typed from the keyboard; the first one typed, or null.
+Future<String?> askEmoji(BuildContext context, {required Color color}) async {
+  final l10n = AppLocalizations.of(context);
+  final isTr = l10n.localeName.startsWith('tr');
+  final controller = TextEditingController();
+  final typed = await showNatureSheet<String>(
+    context,
+    title: l10n.customEmoji,
+    detail: isTr
+        ? 'Klavyendeki emoji tuşuna dokun ve istediğin emojiyi seç.'
+        : 'Tap the emoji key on your keyboard and pick any emoji.',
+    action: isTr ? 'Seç' : 'Choose',
+    onAction: () => controller.text.trim(),
+    builder: (context, _) => LineField(
+      controller: controller,
+      hint: '😀',
+      color: color,
+      large: true,
+      maxLength: 8,
+    ),
+  );
+  controller.dispose();
+  if (typed == null || typed.isEmpty) return null;
+  return typed.characters.first;
+}
+
 /// A row of things that can be done, for [showNatureSheet].
 class SheetAction extends StatelessWidget {
   const SheetAction(

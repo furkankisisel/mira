@@ -1,21 +1,16 @@
 import 'dart:async';
-import 'dart:io' as io;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../design_system/nature/biome.dart';
 import '../../../../design_system/nature/nature.dart';
-import '../../../../design_system/nature/nature_form.dart';
-import '../../../../design_system/nature/nature_sheet.dart';
 import '../../../rhythm/presentation/widgets/sky_painter.dart';
 import '../../../schedule/domain/schedule_event.dart';
 import '../../../schedule/domain/weekly_schedule_repository.dart';
-import '../../../vision/data/vision_model.dart';
-import '../../../vision/data/vision_repository.dart';
-import '../../domain/habit_repository.dart';
+import '../../../dreams/dream_canvas.dart';
+import '../../../dreams/dream_model.dart';
+import '../../../dreams/dream_repository.dart';
 import 'today_widgets.dart';
 
 double _hourNow() {
@@ -23,47 +18,13 @@ double _hourNow() {
   return now.hour + now.minute / 60;
 }
 
-/// The goals that are still running.
-List<Vision> runningVisions(List<Vision> all) {
-  final today = DateUtils.dateOnly(DateTime.now());
-  return [
-    for (final goal in all)
-      if (goal.endDate == null ||
-          !DateUtils.dateOnly(goal.endDate!).isBefore(today))
-        goal
-  ];
-}
-
-/// How far a goal has come, from its habits and its steps. The same number
-/// as on the goals page.
-double visionProgress(Vision goal) =>
-    VisionRepository.instance.progressOf(goal);
-
-/// One goal on the Today page. Its plant grows with it. The person picks
-/// which goal stands here; a tap opens the goals.
+/// The newest dream board of the sky on the Today page, filling the scene.
+/// Before there is one, the night sky of the theme's place asks for it.
+/// A tap opens the sky and the garden.
 class VisionScene extends StatefulWidget {
   const VisionScene({super.key, required this.inset, required this.onOpen});
   final EdgeInsets inset;
   final VoidCallback onOpen;
-
-  static const _key = 'today_vision_id';
-
-  /// The goal that stands on the Today page, shared with the goals page.
-  static final chosen = ValueNotifier<String?>(null);
-  static bool _read = false;
-
-  /// Reads the stored choice once.
-  static Future<void> load() async {
-    if (_read) return;
-    _read = true;
-    chosen.value ??= (await SharedPreferences.getInstance()).getString(_key);
-  }
-
-  /// Puts [id] on the Today page.
-  static Future<void> show(String id) async {
-    chosen.value = id;
-    await (await SharedPreferences.getInstance()).setString(_key, id);
-  }
 
   /// Dreams are drawn in the night sky of the theme's place.
   static const _hour = 21.5;
@@ -78,121 +39,72 @@ class _VisionSceneState extends State<VisionScene> {
   @override
   void initState() {
     super.initState();
-    // The goals are read when their page is first opened; this may be first.
-    if (VisionRepository.instance.visions.isEmpty) {
-      unawaited(VisionRepository.instance.initialize());
-    }
-    unawaited(VisionScene.load());
-  }
-
-  Future<void> _choose(List<Vision> goals, Vision now) async {
-    final p = NaturePalette(context);
-    final isTr = Localizations.localeOf(context).languageCode == 'tr';
-    unawaited(HapticFeedback.selectionClick());
-    final picked = await showNatureSheet<String>(
-      context,
-      title: isTr ? 'Burada hangi hedef dursun?' : 'Which goal stands here?',
-      builder: (sheet, _) => ChoiceList<String>(
-        color: p.accent,
-        selected: now.id,
-        choices: [
-          for (final goal in goals)
-            FormChoice(goal.id, goal.title,
-                leading: GoalCover(goal: goal, size: 40)),
-        ],
-        onSelected: (id) => Navigator.pop(sheet, id),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    await VisionScene.show(picked);
+    unawaited(DreamRepository.instance.load());
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable:
-            Listenable.merge([HabitRepository.instance, VisionScene.chosen]),
-        builder: (context, _) => StreamBuilder<List<Vision>>(
-          stream: VisionRepository.instance.stream,
-          initialData: VisionRepository.instance.visions,
-          builder: (context, snap) => _scene(runningVisions(snap.data ?? [])),
-        ),
+        listenable: DreamRepository.instance,
+        builder: (context, _) => _scene(),
       );
 
-  Widget _scene(List<Vision> goals) {
+  Widget _scene() {
+    final repo = DreamRepository.instance;
+    final board = repo.of(DreamSpace.sky).firstOrNull;
+    if (board == null) return _empty();
+    return _BoardScene(
+      board: board,
+      real: repo.of(DreamSpace.garden).length,
+      inset: widget.inset,
+      onOpen: widget.onOpen,
+    );
+  }
+
+  /// No dream yet: the night sky of the place, asking for one.
+  Widget _empty() {
     final isTr = Localizations.localeOf(context).languageCode == 'tr';
     final seed = NaturePalette(context).seed;
     const ink = VisionScene.ink;
-    final goal = goals.isEmpty
-        ? null
-        : goals.firstWhere((g) => g.id == VisionScene.chosen.value,
-            orElse: () => goals.first);
-    final progress = goal == null ? 0.0 : visionProgress(goal);
-    final percent = (progress * 100).round();
     return Semantics(
       button: true,
-      label: goal == null
-          ? (isTr ? 'Bir hedef koy' : 'Set a goal')
-          : '${goal.title}, ${isTr ? '%$percent' : '$percent%'}',
+      label: isTr ? 'Bir hayal as' : 'Hang a dream',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onOpen,
         child: NatureClock(
           builder: (context, time) => CustomPaint(
-            painter: DreamPainter(
-                place: Biome.of(seed),
-                grown: goal == null ? 0 : progress,
-                time: time),
+            painter: DreamPainter(place: Biome.of(seed), grown: 0, time: time),
             child: Padding(
               padding: widget.inset.copyWith(left: 24, right: 24),
-              child: Stack(
-                children: [
-                  FractionallySizedBox(
-                    widthFactor: .66,
-                    child: ExcludeSemantics(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            goal?.title ??
-                                (isTr ? 'Bir hayal kur' : 'Dream something'),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: sceneTitle(ink),
-                          ),
-                          const SizedBox(height: 10),
-                          if (goal != null)
-                            Row(
-                              children: [
-                                GoalCover(goal: goal, size: 30),
-                                const SizedBox(width: 10),
-                                Text(
-                                  isTr ? '%$percent' : '$percent%',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                    color: ink.withValues(alpha: .82),
-                                  ),
-                                ),
-                              ],
-                            )
-                          else
-                            Icon(Icons.add_rounded,
-                                size: 28, color: ink.withValues(alpha: .8)),
-                        ],
+              child: FractionallySizedBox(
+                widthFactor: .7,
+                alignment: Alignment.topLeft,
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isTr ? 'Bir hayal as' : 'Hang a dream',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: sceneTitle(ink),
                       ),
-                    ),
+                      const SizedBox(height: 10),
+                      Text(
+                        isTr
+                            ? 'Bu yılın hayalini fotoğraflarla anlat.'
+                            : 'Tell this year’s dream in photos.',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: ink.withValues(alpha: .82),
+                        ),
+                      ),
+                    ],
                   ),
-                  if (goals.length > 1)
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: IconButton(
-                        tooltip: isTr ? 'Hedefi değiştir' : 'Change goal',
-                        onPressed: () => _choose(goals, goal!),
-                        icon: Icon(Icons.swap_horiz_rounded,
-                            color: ink.withValues(alpha: .8)),
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
           ),
@@ -202,39 +114,106 @@ class _VisionSceneState extends State<VisionScene> {
   }
 }
 
-class GoalCover extends StatelessWidget {
-  const GoalCover({super.key, required this.goal, required this.size});
-  final Vision goal;
-  final double size;
+/// The newest dream board fills the scene as it is: no words over it but
+/// the page's own. The board is taller than the scene, so it drifts slowly
+/// from top to foot and back, and the whole collage is seen.
+class _BoardScene extends StatelessWidget {
+  const _BoardScene({
+    required this.board,
+    required this.real,
+    required this.inset,
+    required this.onOpen,
+  });
+  final DreamBoard board;
+  final int real;
+  final EdgeInsets inset;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final emoji = (goal.emoji ?? '').isEmpty ? '🎯' : goal.emoji!;
-    final sign = Center(
-      child: Text(emoji,
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(fontSize: size * .5)),
-    );
-    final path = (goal.coverImage ?? '').trim();
-    final ImageProvider? cover = path.isEmpty
-        ? null
-        : path.startsWith('http')
-            ? NetworkImage(path)
-            : path.startsWith('assets/')
-                ? AssetImage(path)
-                : FileImage(io.File(path)) as ImageProvider;
-    return ClipOval(
-      child: ColoredBox(
-        color: Color(goal.colorValue).withValues(alpha: .3),
-        child: SizedBox.square(
-          dimension: size,
-          child: cover == null
-              ? sign
-              : Image(
-                  image: ResizeImage(cover, width: (size * 4).round()),
+    final isTr = Localizations.localeOf(context).languageCode == 'tr';
+    const ink = VisionScene.ink;
+    final garden = DreamNames.of(DreamSpace.garden, isTr);
+    return Semantics(
+      button: true,
+      label: '${board.title}, $garden: $real',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onOpen,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: board.background.first),
+            NatureClock(
+              period: const Duration(seconds: 36),
+              builder: (context, time) => AnimatedBuilder(
+                animation: time,
+                builder: (context, child) => FittedBox(
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => sign,
+                  // From the top of the board to its foot and back.
+                  alignment:
+                      Alignment(0, -math.cos(time.value * 2 * math.pi) * .9),
+                  child: child,
                 ),
+                child: IgnorePointer(
+                  child: DreamCanvas(
+                    board: board,
+                    size: const Size(DreamBoard.width, DreamBoard.height),
+                  ),
+                ),
+              ),
+            ),
+            // Shade under the clock and the page's title, and under the
+            // words at the foot, so both read on any photo.
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0, .34, .78, 1],
+                  colors: [
+                    Color(0x99000000),
+                    Color(0x00000000),
+                    Color(0x00000000),
+                    Color(0x59000000),
+                  ],
+                ),
+              ),
+            ),
+            // How much came true, small, out of the collage's way.
+            Positioned(
+              right: 16,
+              bottom: inset.bottom - 6,
+              child: ExcludeSemantics(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0x66000000),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          isTr
+                              ? '$garden: $real gerçek'
+                              : '$garden: $real came true',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: ink,
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded,
+                            size: 18, color: ink),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

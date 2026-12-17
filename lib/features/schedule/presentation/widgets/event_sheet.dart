@@ -245,6 +245,11 @@ Future<void> showEventSheet(
                   selected: emoji,
                   color: color,
                   onSelected: (value) => setState(() => emoji = value),
+                  onMore: () async {
+                    final typed = await askEmoji(context, color: color);
+                    if (typed != null) setState(() => emoji = typed);
+                  },
+                  moreLabel: AppLocalizations.of(context).customEmoji,
                 ),
                 const SizedBox(height: 16),
                 ColorChoice(

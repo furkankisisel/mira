@@ -70,4 +70,8 @@
     <string name="widget_race_done">You are done, the team is on its way</string>
     <string name="widget_race_you">you</string>
     <string name="widget_race_next_room">Next room</string>
+    <string name="widget_dreams_name">Sky &amp; Garden</string>
+    <string name="widget_dreams_description">The board or album picture you pick in Mira</string>
+    <string name="widget_dreams_empty">No boards yet</string>
+    <string name="widget_dreams_empty_hint">Tap to pick a board</string>
 </resources>

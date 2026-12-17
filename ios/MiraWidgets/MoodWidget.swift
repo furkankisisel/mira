@@ -10,6 +10,16 @@ extension WidgetScope {
         let mood = Int(number("mood_value"))
         return (1...5).contains(mood) ? mood : nil
     }
+
+    /// The colour today's mood was picked in on the app's strip. Nil for a
+    /// mood ticked on the widget the app has not taken in yet.
+    fileprivate var todaysColor: UInt32? {
+        guard PendingTicks.all()[PendingTicks.moodKey(day: today.key)] == nil,
+              todaysMood != nil else { return nil }
+        let hex = string("mood_color").replacingOccurrences(of: "#", with: "")
+        guard hex.count == 6, let rgb = UInt32(hex, radix: 16) else { return nil }
+        return 0xFF00_0000 | rgb
+    }
 }
 
 /// Today's mood; one tap on a face records it.
@@ -17,8 +27,8 @@ struct MoodWidgetView: View {
     let entry: MiraEntry
 
     var body: some View {
-        WidgetFrame(entry) { scope in
-            MoodContent(scope: scope, mood: scope.todaysMood)
+        WidgetFrame(entry, opens: "mood") { scope in
+            MoodContent(scope: scope, mood: scope.todaysMood, color: scope.todaysColor)
         } picture: { scope, landscape in
             landscape.weather(scope.todaysMood, scope.world, dark: scope.colors.isDark)
         }
@@ -28,13 +38,14 @@ struct MoodWidgetView: View {
 private struct MoodContent: View {
     let scope: WidgetScope
     let mood: Int?
+    let color: UInt32?
 
     var body: some View {
         let texts = scope.texts
         let colors = scope.colors
         VStack(spacing: 8) {
             if let mood, !scope.isWide {
-                MoodFace(score: mood, size: 64, isFlat: colors.isFlat)
+                MoodFace(score: mood, size: 64, isFlat: colors.isFlat, color: color)
                 VStack(spacing: 0) {
                     Text(texts.mood(mood)).look(17, colors.text, .bold)
                     Text(texts.today).look(12, colors.text)
@@ -64,7 +75,9 @@ private struct MoodContent: View {
                     MoodFace(
                         score: score,
                         size: mood == nil || mood == score ? size : size * 0.7,
-                        isFlat: scope.colors.isFlat
+                        isFlat: scope.colors.isFlat,
+                        // Today's own colour, not the nearest of the five.
+                        color: mood == score ? color : nil
                     )
                     .frame(width: size + 10, height: size + 10)
                     .contentShape(Rectangle())

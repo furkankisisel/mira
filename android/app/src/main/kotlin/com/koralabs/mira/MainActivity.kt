@@ -40,6 +40,11 @@ class MainActivity : FlutterFragmentActivity() {
                     PendingTicks.confirm(applicationContext, ticks)
                     result.success(null)
                 }
+                // After picking what a widget shows, back to the home screen
+                "moveToBack" -> {
+                    moveTaskToBack(true)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
