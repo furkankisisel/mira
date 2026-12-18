@@ -37,6 +37,9 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
   }
 
   void _loadAd() {
+    // No ads on iOS until Mira has an AdMob app there.
+    if (Platform.isIOS) return;
+
     // Production ID: ca-app-pub-1488047488796818/7215156593
     // Test Android ID: ca-app-pub-3940256099942544/6300978111
     

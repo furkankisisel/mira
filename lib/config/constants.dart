@@ -5,6 +5,10 @@ class AppConstants {
       'https://us-central1-mira-1fdc3.cloudfunctions.net';
 
   // ============= Subscription / IAP Configuration =============
+  /// Off for now: everyone has every Premium feature, nothing is sold and the
+  /// store is not contacted. Set to true to sell the subscription again.
+  static bool subscriptionsEnabled = false;
+
   static const String packageName = 'com.koralabs.mira';
   static const String subscriptionProductId = 'mira_plus';
 

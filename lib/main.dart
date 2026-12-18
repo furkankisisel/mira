@@ -56,6 +56,7 @@ import 'providers/premium_provider.dart';
 
 import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'config/constants.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,7 +74,10 @@ void main() async {
   );
 
   // Initialize Mobile Ads SDK
-  unawaited(MobileAds.instance.initialize());
+  // No ads on iOS until Mira has an AdMob app there.
+  if (defaultTargetPlatform != TargetPlatform.iOS) {
+    unawaited(MobileAds.instance.initialize());
+  }
 
   // In widget tests, Firebase may not be available; guard initialization.
   try {
@@ -182,7 +186,9 @@ class _MiraAppState extends State<MiraApp> {
       // Initialize premium manager (loads from SharedPreferences)
       await PremiumManager.instance.init();
       // Initialize IAP service (sets up Google Play billing)
-      await IAPService.instance.init();
+      if (AppConstants.subscriptionsEnabled) {
+        await IAPService.instance.init();
+      }
 
       // Sync Firebase Custom Claims with PremiumManager
       // This checks if admin granted premium via setCustomUserClaims

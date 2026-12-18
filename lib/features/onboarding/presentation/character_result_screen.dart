@@ -8,6 +8,8 @@ import '../../habit/domain/habit_types.dart';
 import '../../habit/domain/habit_weekdays.dart';
 import '../../habit/domain/habit_repository.dart';
 import '../../rhythm/presentation/rhythm_teaser_screen.dart';
+import '../../../config/constants.dart';
+import '../../rhythm/presentation/rhythm_onboarding_screen.dart';
 
 /// Character result screen showing personality type and habit recommendations
 class CharacterResultScreen extends StatefulWidget {
@@ -293,7 +295,10 @@ class _CharacterResultScreenState extends State<CharacterResultScreen> {
     // Navigate to Rhythm Teaser screen after personality test
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => const RhythmTeaserScreen(),
+        // The teaser sells Premium; without a subscription go on to the test.
+        builder: (_) => AppConstants.subscriptionsEnabled
+            ? const RhythmTeaserScreen()
+            : const RhythmOnboardingScreen(),
       ),
     );
   }

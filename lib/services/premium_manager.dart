@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config/constants.dart';
+
 /// Manages the premium entitlement status for the user.
 /// This is a singleton that acts as the single source of truth for premium status.
 ///
@@ -28,7 +30,10 @@ class PremiumManager {
   /// Whether the user currently has premium.
   bool _isPremium = false;
   bool get isPremium =>
-      _debugForcePremium || _checkPremiumValidity() || _hasBonus;
+      !AppConstants.subscriptionsEnabled ||
+      _debugForcePremium ||
+      _checkPremiumValidity() ||
+      _hasBonus;
 
   /// Premium days given as a gift (for joining or filling a room). They are
   /// kept apart from bought or admin-granted premium, so neither removes them.

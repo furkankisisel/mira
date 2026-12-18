@@ -29,6 +29,7 @@ import 'widgets/room_scene.dart';
 import 'widgets/room_today.dart';
 import 'widgets/room_world.dart';
 import 'package:intl/intl.dart';
+import '../../../config/constants.dart';
 
 /// Detail view for a social room — live dashboard + notes.
 class RoomDetailScreen extends StatelessWidget {
@@ -175,14 +176,16 @@ class RoomDetailScreen extends StatelessWidget {
                   .shareInvite(roomName: room.name, code: room.inviteCode);
             },
           ),
-          const SizedBox(height: 10),
-          Text(
-            LanguageManager.isTr
-                ? 'Katılan her arkadaş için sana 3 gün Premium.'
-                : '3 days of Premium for you for every friend who joins.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
-          ),
+          if (AppConstants.subscriptionsEnabled) ...[
+            const SizedBox(height: 10),
+            Text(
+              LanguageManager.isTr
+                  ? 'Katılan her arkadaş için sana 3 gün Premium.'
+                  : '3 days of Premium for you for every friend who joins.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 10),
           GameButton(
             icon: Icons.copy_rounded,

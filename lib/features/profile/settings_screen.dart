@@ -28,6 +28,7 @@ import 'package:provider/provider.dart';
 import '../../providers/premium_provider.dart';
 import '../../ui/premium_gate.dart';
 import 'widgets/theme_picker.dart';
+import '../../config/constants.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -85,7 +86,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         selected: widget.currentVariant ?? ThemeVariant.cotton,
         locked: (variant) => variant.isPremium && !premium,
         onSelected: (variant) async {
-          if (variant.isPremium && !premium && !await requirePremium(context, source: 'theme')) {
+          if (variant.isPremium &&
+              !premium &&
+              !await requirePremium(context, source: 'theme')) {
             return;
           }
           if (!context.mounted) return;
@@ -256,11 +259,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: l10n.backupRestore,
                 onTap: () => open(const BackupPage()),
               ),
-              _SettingsRow(
-                icon: Icons.workspace_premium_outlined,
-                title: l10n.manageSubscription,
-                onTap: () => open(const ManageSubscriptionScreen()),
-              ),
+              if (AppConstants.subscriptionsEnabled)
+                _SettingsRow(
+                  icon: Icons.workspace_premium_outlined,
+                  title: l10n.manageSubscription,
+                  onTap: () => open(const ManageSubscriptionScreen()),
+                ),
               _SettingsRow(
                 icon: Icons.shield_outlined,
                 title: l10n.privacySecurity,
@@ -282,7 +286,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: l10n.retakeRhythmTest,
                 detail: l10n.retakeRhythmTestDesc,
                 onTap: () async {
-                  if (!await requirePremium(context, source: 'rhythm') || !mounted) return;
+                  if (!await requirePremium(context, source: 'rhythm') ||
+                      !mounted) return;
                   open(const RhythmOnboardingScreen());
                 },
               ),

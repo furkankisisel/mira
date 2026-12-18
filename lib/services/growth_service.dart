@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/language_manager.dart';
+import '../config/constants.dart';
 
 /// What helps Mira grow: counting what people do (Firebase Analytics),
 /// asking for a store rating at a happy moment and sharing.
@@ -123,13 +124,16 @@ class GrowthService {
   /// Shares the invite code of a room with the store link.
   Future<void> shareInvite({required String roomName, required String code}) {
     final tr = LanguageManager.isTr;
+    final gift = !AppConstants.subscriptionsEnabled
+        ? ''
+        : tr
+            ? '\nKatılınca 3 gün Premium hediye.'
+            : '\nYou get 3 days of Premium for joining.';
     final text = tr
         ? 'Mira\'da "$roomName" odama katıl, alışkanlıklarımızı birlikte '
-            'takip edelim. Uygulamada Odalar > Odaya katıl, kod: $code\n'
-            'Katılınca 3 gün Premium hediye.'
+            'takip edelim. Uygulamada Odalar > Odaya katıl, kod: $code$gift'
         : 'Join my room "$roomName" on Mira and let\'s keep our habits '
-            'together. In the app: Rooms > Join a room, code: $code\n'
-            'You get 3 days of Premium for joining.';
+            'together. In the app: Rooms > Join a room, code: $code$gift';
     log('invite_share');
     return SharePlus.instance.share(ShareParams(text: '$text\n$storeLink'));
   }

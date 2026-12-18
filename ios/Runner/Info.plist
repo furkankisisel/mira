@@ -56,6 +56,12 @@
 		<true/>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+		<key>NSCameraUsageDescription</key>
+		<string>Fotoğraf çekip hayal panona ve anılarına eklemek için kamera erişimine ihtiyaç var.</string>
+		<!-- Google's sample app id: ads are not started on iOS yet, but the SDK
+		     stops the app at launch without one. Replace with Mira's iOS id. -->
+		<key>GADApplicationIdentifier</key>
+		<string>ca-app-pub-3940256099942544~1458002511</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Galeriden resim seçmek için fotoğraf erişimine ihtiyaç var.</string>
 		<key>UIStatusBarHidden</key>

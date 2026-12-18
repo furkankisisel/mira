@@ -2,8 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mira/services/growth_service.dart';
 import 'package:mira/services/premium_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mira/config/constants.dart';
 
 void main() {
+  // The rules of the subscription, as when it is on sale.
+  setUpAll(() => AppConstants.subscriptionsEnabled = true);
+  tearDownAll(() => AppConstants.subscriptionsEnabled = false);
+
   final now = DateTime(2026, 12, 15);
 
   bool ask({

@@ -5,6 +5,10 @@ import 'package:mira/services/premium_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // The rules of the subscription, as when it is on sale.
+  setUpAll(() => AppConstants.subscriptionsEnabled = true);
+  tearDownAll(() => AppConstants.subscriptionsEnabled = false);
+
   final premium = PremiumManager.instance;
 
   setUp(() async {
