@@ -74,10 +74,7 @@ void main() async {
   );
 
   // Initialize Mobile Ads SDK
-  // No ads on iOS until Mira has an AdMob app there.
-  if (defaultTargetPlatform != TargetPlatform.iOS) {
-    unawaited(MobileAds.instance.initialize());
-  }
+  unawaited(MobileAds.instance.initialize());
 
   // In widget tests, Firebase may not be available; guard initialization.
   try {

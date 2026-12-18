@@ -37,21 +37,21 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
   }
 
   void _loadAd() {
-    // No ads on iOS until Mira has an AdMob app there.
-    if (Platform.isIOS) return;
-
-    // Production ID: ca-app-pub-1488047488796818/7215156593
     // Test Android ID: ca-app-pub-3940256099942544/6300978111
     
-    final String adUnitId = widget.isProduction 
-        ? 'ca-app-pub-1488047488796818/7215156593'
+    // Each platform has its own ad unit.
+    final String adUnitId = widget.isProduction
+        ? (Platform.isIOS
+            ? 'ca-app-pub-1488047488796818/9526611896'
+            : 'ca-app-pub-1488047488796818/7215156593')
         : Platform.isAndroid
             ? 'ca-app-pub-3940256099942544/6300978111'
             : 'ca-app-pub-3940256099942544/2934735716';
 
     _bannerAd = BannerAd(
       adUnitId: adUnitId,
-      request: const AdRequest(),
+      // Mira does not ask to track on iOS, so ads there are not personalised.
+      request: AdRequest(nonPersonalizedAds: Platform.isIOS ? true : null),
       size: widget.adSize,
       listener: BannerAdListener(
         onAdLoaded: (ad) {

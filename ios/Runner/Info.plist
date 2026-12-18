@@ -58,10 +58,17 @@
 		<true/>
 		<key>NSCameraUsageDescription</key>
 		<string>Fotoğraf çekip hayal panona ve anılarına eklemek için kamera erişimine ihtiyaç var.</string>
-		<!-- Google's sample app id: ads are not started on iOS yet, but the SDK
-		     stops the app at launch without one. Replace with Mira's iOS id. -->
+		<!-- Mira's iOS app in AdMob; the SDK stops the app at launch without it. -->
 		<key>GADApplicationIdentifier</key>
-		<string>ca-app-pub-3940256099942544~1458002511</string>
+		<string>ca-app-pub-1488047488796818~3152775239</string>
+		<!-- Lets Google count installs without tracking the user. -->
+		<key>SKAdNetworkItems</key>
+		<array>
+			<dict>
+				<key>SKAdNetworkIdentifier</key>
+				<string>cstr6suwn9.skadnetwork</string>
+			</dict>
+		</array>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Galeriden resim seçmek için fotoğraf erişimine ihtiyaç var.</string>
 		<key>UIStatusBarHidden</key>
