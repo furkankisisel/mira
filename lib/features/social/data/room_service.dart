@@ -1,3 +1,4 @@
+import 'moderation.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -458,7 +459,7 @@ class RoomService extends ChangeNotifier {
     final code = _generateInviteCode();
     final room = Room(
       id: '',
-      name: name.trim(),
+      name: Moderation.clean(name.trim()),
       emoji: emoji,
       inviteCode: code,
       ownerId: uid,
@@ -864,7 +865,7 @@ class RoomService extends ChangeNotifier {
       authorUid: uid,
       authorName: _displayName,
       authorAvatarUrl: _avatarUrl,
-      content: text.trim(),
+      content: Moderation.clean(text.trim()),
       createdAt: DateTime.now(),
     );
     await _repo.addPost(roomId, post);
@@ -946,7 +947,7 @@ class RoomService extends ChangeNotifier {
           ? (LanguageManager.isTr
               ? '💪 $_displayName seni dürtüyor! Alışkanlıklarını tamamla!'
               : '💪 $_displayName is nudging you! Complete your habits!')
-          : message,
+          : Moderation.clean(message),
       createdAt: DateTime.now(),
     );
     await _repo.sendNudge(roomId, nudge);

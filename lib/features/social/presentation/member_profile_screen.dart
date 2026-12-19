@@ -2,7 +2,9 @@ import 'dart:io' as io;
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../data/moderation.dart';
 import '../data/room_service.dart';
+import 'widgets/moderation_actions.dart';
 import '../domain/room_habit_model.dart';
 import '../domain/room_member_model.dart';
 import '../domain/room_progress_models.dart';
@@ -72,7 +74,7 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>
       appBar: AppBar(
         title: Text(widget.member.displayName),
         actions: [
-          if (!_isCurrentUser)
+          if (!_isCurrentUser) ...[
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilledButton.tonalIcon(
@@ -84,6 +86,15 @@ class _MemberProfileScreenState extends State<MemberProfileScreen>
                 ),
               ),
             ),
+            ListenableBuilder(
+              listenable: Moderation.instance,
+              builder: (context, _) => ModerationMenu(
+                roomId: widget.roomId,
+                authorUid: widget.member.uid,
+                authorName: widget.member.displayName,
+              ),
+            ),
+          ],
         ],
       ),
       body: _loading

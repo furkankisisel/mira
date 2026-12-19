@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../data/moderation.dart';
 import '../data/room_service.dart';
 import '../../../core/language_manager.dart';
 import '../../../services/growth_service.dart';
@@ -21,6 +22,7 @@ import '../../habit/presentation/widgets/habit_card.dart';
 import 'member_profile_screen.dart';
 import '../../../design_system/components/banner_ad_widget.dart';
 import '../../../l10n/app_localizations.dart';
+import 'widgets/moderation_actions.dart';
 import 'widgets/room_arena.dart';
 import 'widgets/room_card.dart';
 import 'widgets/room_date_selector_bar.dart';
@@ -81,7 +83,8 @@ class RoomDetailScreen extends StatelessWidget {
     );
   }
 
-  void _addNote(BuildContext context) {
+  Future<void> _addNote(BuildContext context) async {
+    if (!await ensureRoomRules(context) || !context.mounted) return;
     final ctrl = TextEditingController();
     final l10n = AppLocalizations.of(context);
     final isTr = l10n.localeName.startsWith('tr');
@@ -1156,16 +1159,15 @@ class _NudgeBanner extends StatelessWidget {
     return StreamBuilder<List<RoomNudge>>(
       stream: RoomService.instance.streamMyNudges(roomId),
       builder: (ctx, snap) {
-        final nudges = snap.data ?? [];
-        if (nudges.isEmpty) return const SizedBox.shrink();
-
-        return Column(
-          children: nudges
-              .map((nudge) => _NudgeCard(
-                    nudge: nudge,
-                    roomId: roomId,
-                  ))
-              .toList(),
+        return ListenableBuilder(
+          listenable: Moderation.instance,
+          builder: (context, _) => Column(
+            children: [
+              for (final nudge in snap.data ?? const <RoomNudge>[])
+                if (!Moderation.instance.isBlocked(nudge.fromUid))
+                  _NudgeCard(nudge: nudge, roomId: roomId),
+            ],
+          ),
         );
       },
     );
@@ -1253,17 +1255,27 @@ class _NotesFeedState extends State<_NotesFeed> {
         if (snap.connectionState == ConnectionState.waiting) {
           return const SizedBox(height: 120);
         }
-        final posts = snap.data ?? const <RoomPost>[];
-        if (posts.isEmpty) {
-          return GameNotice(
-            title: isTr ? 'Duvar henüz boş' : 'The wall is empty',
-            message: isTr
-                ? 'İlk notu sen yaz, ekibin burada görsün.'
-                : 'Write the first note for your team.',
-          );
-        }
-        return Column(
-          children: [for (final p in posts) _NoteCard(post: p)],
+        return ListenableBuilder(
+          listenable: Moderation.instance,
+          builder: (context, _) {
+            final posts = [
+              for (final p in snap.data ?? const <RoomPost>[])
+                if (!Moderation.instance.isBlocked(p.authorUid) &&
+                    !Moderation.instance.isHidden(p.id))
+                  p,
+            ];
+            if (posts.isEmpty) {
+              return GameNotice(
+                title: isTr ? 'Duvar henüz boş' : 'The wall is empty',
+                message: isTr
+                    ? 'İlk notu sen yaz, ekibin burada görsün.'
+                    : 'Write the first note for your team.',
+              );
+            }
+            return Column(
+              children: [for (final p in posts) _NoteCard(post: p)],
+            );
+          },
         );
       },
     );
@@ -1284,7 +1296,7 @@ class _NoteCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
       child: GamePanel(
         radius: 20,
-        padding: EdgeInsets.fromLTRB(14, 14, isMine ? 4 : 14, 14),
+        padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1320,7 +1332,7 @@ class _NoteCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(post.content,
+                  Text(Moderation.clean(post.content),
                       style: theme.textTheme.bodyMedium?.copyWith(height: 1.4)),
                 ],
               ),
@@ -1332,6 +1344,14 @@ class _NoteCard extends StatelessWidget {
                     size: 20, color: cs.onSurfaceVariant),
                 onPressed: () =>
                     RoomService.instance.deletePost(post.roomId, post.id),
+              )
+            else
+              ModerationMenu(
+                roomId: post.roomId,
+                authorUid: post.authorUid,
+                authorName: post.authorName,
+                postId: post.id,
+                content: post.content,
               ),
           ],
         ),

@@ -2,7 +2,7 @@
     "name": "mira-functions",
     "description": "Cloud Functions for deleting account by email and cleaning Firestore.",
     "engines": {
-        "node": "20"
+        "node": "22"
     },
     "scripts": {
         "lint": "eslint .",

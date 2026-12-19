@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/room_service.dart';
+import 'widgets/moderation_actions.dart';
 import '../../../l10n/app_localizations.dart';
 import 'widgets/room_game_ui.dart';
 
@@ -44,6 +45,7 @@ class _JoinRoomDialogState extends State<JoinRoomDialog> {
           () => _error = AppLocalizations.of(context).invalidCodeLengthError);
       return;
     }
+    if (!await ensureRoomRules(context) || !mounted) return;
     HapticFeedback.lightImpact();
     setState(() {
       _loading = true;

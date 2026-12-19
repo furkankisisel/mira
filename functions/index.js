@@ -19,6 +19,7 @@ try {
 }
 
 const db = admin.firestore();
+const { removeFromRooms } = require('./account_cleanup');
 
 // Helper to delete a collection in batches
 async function deleteCollection(collectionRef, batchSize = 200) {
@@ -67,17 +68,8 @@ exports.deleteAccount = functions.https.onRequest((req, res) => {
                 return res.status(401).json({ error: 'Unauthorized' });
             }
 
-            // Firestore cleanup (adjust to your app schema)
-            // Example structure:
-            // users/{uid} + subcollections; habits/{uid}_*, visions/{uid}_*, transactions owned by uid, etc.
-            // Below we clean a typical structure: users doc + all subcollections
-            const userDocRef = db.collection('users').doc(uid);
-            await deleteDocumentRecursive(userDocRef);
-
-            // If you store per-user docs in other top-level collections, delete them here as well.
-            // Example: await deleteCollection(db.collection('habits').where('uid', '==', uid));
-            // Example: await deleteCollection(db.collection('visions').where('uid', '==', uid));
-            // Example: await deleteCollection(db.collection('transactions').where('uid', '==', uid));
+            await removeFromRooms(db, uid);
+            await deleteDocumentRecursive(db.collection('users').doc(uid));
 
             // Delete from Auth last
             await admin.auth().deleteUser(uid);

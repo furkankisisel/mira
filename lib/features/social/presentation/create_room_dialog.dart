@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/room_service.dart';
+import 'widgets/moderation_actions.dart';
 import '../../../l10n/app_localizations.dart';
 import 'widgets/room_game_ui.dart';
 import 'widgets/room_scene.dart';
@@ -45,6 +46,7 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
   Future<void> _create() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
+    if (!await ensureRoomRules(context) || !mounted) return;
     HapticFeedback.lightImpact();
     setState(() => _loading = true);
 
