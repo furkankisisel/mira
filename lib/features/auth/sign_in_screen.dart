@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../core/language_manager.dart';
 import '../profile/auth_repository.dart';
+import 'apple_sign_in_button.dart';
 import 'package:mira/l10n/app_localizations.dart';
 
 /// First-run sign-in screen that requires Google account login
@@ -23,8 +25,7 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!mounted) return;
     if (acc == null) {
       setState(() {
-        _error =
-            AuthRepository.instance.lastError ??
+        _error = AuthRepository.instance.lastError ??
             AppLocalizations.of(context).signInFailed;
         _loading = false;
       });
@@ -52,7 +53,9 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                AppLocalizations.of(context).signInWithGoogleTitle,
+                offersAppleSignIn
+                    ? (LanguageManager.isTr ? 'Giriş yap' : 'Sign in')
+                    : AppLocalizations.of(context).signInWithGoogleTitle,
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -60,7 +63,11 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                AppLocalizations.of(context).signInWithGoogleDesc,
+                offersAppleSignIn
+                    ? (LanguageManager.isTr
+                        ? 'Odalar için giriş yap ya da misafir olarak devam et.'
+                        : 'Sign in to use rooms, or continue as a guest.')
+                    : AppLocalizations.of(context).signInWithGoogleDesc,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -76,6 +83,10 @@ class _SignInScreenState extends State<SignInScreen> {
                     textAlign: TextAlign.center,
                   ),
                 ),
+              if (offersAppleSignIn) ...[
+                const AppleSignInButton(),
+                const SizedBox(height: 12),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(

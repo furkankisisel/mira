@@ -29,6 +29,7 @@ import '../../providers/premium_provider.dart';
 import '../../ui/premium_gate.dart';
 import 'widgets/theme_picker.dart';
 import '../../config/constants.dart';
+import '../auth/apple_sign_in_button.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -136,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _handleDeleteAccount(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final email = AuthRepository.instance.account?.email ?? '';
+    final email = AuthRepository.instance.email ?? '';
     final confirm = await confirmNature(
       context,
       title: l10n.confirmDeleteAccount,
@@ -191,7 +192,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l10n = AppLocalizations.of(context);
     final isTr = l10n.localeName.startsWith('tr');
     final p = NaturePalette(context);
-    final signedIn = AuthRepository.instance.account != null;
+    final signedIn = AuthRepository.instance.hasAccount;
     void open(Widget screen) => Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => screen));
 
@@ -296,6 +297,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _SettingsSection(
             title: l10n.account,
             children: [
+              if (!signedIn && offersAppleSignIn)
+                _SettingsRow(
+                  icon: Icons.apple,
+                  title: isTr ? 'Apple ile giriş yap' : 'Sign in with Apple',
+                  onTap: () => signInWithApple(context),
+                ),
               if (!signedIn)
                 _SettingsRow(
                   icon: Icons.login_rounded,

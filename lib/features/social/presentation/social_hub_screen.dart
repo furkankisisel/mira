@@ -13,6 +13,7 @@ import 'widgets/room_card.dart';
 import 'widgets/room_game_ui.dart';
 import 'widgets/room_today.dart';
 import 'widgets/room_world.dart';
+import '../../auth/apple_sign_in_button.dart';
 
 void _createRoom(BuildContext context) => showDialog<void>(
     context: context, builder: (_) => const CreateRoomDialog());
@@ -69,6 +70,10 @@ class SocialHubScreen extends StatelessWidget {
               // The world closest to the place of the theme.
               world: RoomWorld.at(context),
               actions: [
+                if (offersAppleSignIn) ...[
+                  const AppleSignInButton(),
+                  const SizedBox(height: 10),
+                ],
                 GameButton(
                   label: l10n.signInWithGoogle,
                   onTap: () => _signIn(context),

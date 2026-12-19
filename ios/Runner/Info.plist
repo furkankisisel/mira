@@ -22,6 +22,12 @@
 		<string>????</string>
 		<key>CFBundleURLTypes</key>
 	<array>
+			<dict>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>com.googleusercontent.apps.593291053883-jngmu7luvem85sjm7523501jeeurto11</string>
+				</array>
+			</dict>
 		<dict>
 			<key>CFBundleURLName</key>
 			<string>com.koralabs.mira.widgets</string>
@@ -56,6 +62,9 @@
 		<true/>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+		<!-- Google sign-in on iOS. -->
+		<key>GIDClientID</key>
+		<string>593291053883-jngmu7luvem85sjm7523501jeeurto11.apps.googleusercontent.com</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Fotoğraf çekip hayal panona ve anılarına eklemek için kamera erişimine ihtiyaç var.</string>
 		<!-- Mira's iOS app in AdMob; the SDK stops the app at launch without it. -->
