@@ -67,6 +67,27 @@
 		<string>593291053883-jngmu7luvem85sjm7523501jeeurto11.apps.googleusercontent.com</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Fotoğraf çekip hayal panona ve anılarına eklemek için kamera erişimine ihtiyaç var.</string>
+		<key>UIApplicationSceneManifest</key>
+		<dict>
+			<key>UIApplicationSupportsMultipleScenes</key>
+			<false/>
+			<key>UISceneConfigurations</key>
+			<dict>
+				<key>UIWindowSceneSessionRoleApplication</key>
+				<array>
+					<dict>
+						<key>UISceneClassName</key>
+						<string>UIWindowScene</string>
+						<key>UISceneDelegateClassName</key>
+						<string>FlutterSceneDelegate</string>
+						<key>UISceneConfigurationName</key>
+						<string>flutter</string>
+						<key>UISceneStoryboardFile</key>
+						<string>Main</string>
+					</dict>
+				</array>
+			</dict>
+		</dict>
 		<!-- Mira's iOS app in AdMob; the SDK stops the app at launch without it. -->
 		<key>GADApplicationIdentifier</key>
 		<string>ca-app-pub-1488047488796818~3152775239</string>
