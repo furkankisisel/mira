@@ -35,78 +35,49 @@
 ## 📱 Visual Showcase
 
 <div align="center">
-  <h3>🧬 Core Flow & Circadian Intelligence</h3>
   <table>
     <tr>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/01_today_habits.jpg" alt="Circadian Habit Flow" width="250" /><br/>
-        <b>🧬 Circadian Today & Habits</b><br/>
-        <sub>Dynamic biorhythm cards, AI micro-nudges & habit checks</sub>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel1.jpeg" alt="Dream it, hang it, share it" width="200" /><br/>
+        <b>Dream it, hang it, share it</b><br/>
+        <sub>Sky, Garden and Album: vision boards you can share side by side with what you lived</sub>
       </td>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/02_vision_board.jpg" alt="Infinite Vision Board" width="250" /><br/>
-        <b>🎨 Infinite Vision Canvas</b><br/>
-        <sub>Freeform interactive canvas linking visual dreams to daily routines</sub>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel2.jpeg" alt="Climb to the top with friends" width="200" /><br/>
+        <b>Climb to the top with friends</b><br/>
+        <sub>Private rooms with a shared summit, ranking and wall</sub>
       </td>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/03_circadian_timing.jpg" alt="Biorhythm Windows" width="250" /><br/>
-        <b>⏰ Biorhythm Time Windows</b><br/>
-        <sub>Focus, Energy, Light, and Reflection circadian scheduling</sub>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel3.jpeg" alt="Every habit is a stitch" width="200" /><br/>
+        <b>Every habit is a stitch</b><br/>
+        <sub>Habits knit a garment; skip a day and nothing unravels</sub>
       </td>
-    </tr>
-  </table>
-
-  <h3>📊 Mood & Deep Analytics</h3>
-  <table>
-    <tr>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/06_mood_tracker.jpg" alt="Mood Tracker" width="250" /><br/>
-        <b>🧠 Granular Mood Tracker</b><br/>
-        <sub>Multi-tier emotional tracking & psychological state maps</sub>
-      </td>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/07_weekly_reports.jpg" alt="Weekly Reports" width="250" /><br/>
-        <b>📊 Weekly Intelligence Reports</b><br/>
-        <sub>Financial discipline audits & cross-habit consistency logs</sub>
-      </td>
-    </tr>
-  </table>
-
-  <h3>🎮 Gamification, Design System & Cloud Architecture</h3>
-  <table>
-    <tr>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/05_gamification_profile.jpg" alt="Gamification Profile" width="250" /><br/>
-        <b>🎮 Gamification & XP Progression</b><br/>
-        <sub>Level progression, streak counters & milestone achievement badges</sub>
-      </td>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/08_theme_variations.jpg" alt="Theme Variations" width="250" /><br/>
-        <b>🎨 Design System Engine</b><br/>
-        <sub>8+ curated adaptive palettes (Sunset, Forest, Midnight, Blush, etc.)</sub>
-      </td>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/09_cloud_backup.jpg" alt="Google Drive Backup" width="250" /><br/>
-        <b>☁️ Google Drive Cloud Backup</b><br/>
-        <sub>Automated 24h cloud synchronization & instant JSON restore</sub>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel4.jpeg" alt="Can't decide? Crack an egg" width="200" /><br/>
+        <b>Can't decide? Crack an egg</b><br/>
+        <sub>A small nudge when you cannot pick the next habit</sub>
       </td>
     </tr>
     <tr>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/10_circadian_onboarding.jpg" alt="Circadian Onboarding" width="250" /><br/>
-        <b>🌙 Chronotype Profiling</b><br/>
-        <sub>Sleep-wake circadian rhythm intake & questionnaire</sub>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel5.jpeg" alt="Your whole week on one screen" width="200" /><br/>
+        <b>Your whole week on one screen</b><br/>
+        <sub>Weekly view of habits, tasks and plans</sub>
       </td>
-      <td align="center" width="33%">
-        <img src="docs/screenshots/11_rhythm_calculation.jpg" alt="Rhythm Calculation" width="250" /><br/>
-        <b>⚡ Real-Time Calibration</b><br/>
-        <sub>Mathematical biorhythm solver calculating peak focus phases</sub>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel6.jpeg" alt="Track your mood like the weather" width="200" /><br/>
+        <b>Track your mood like the weather</b><br/>
+        <sub>A monthly mood sky with yarn-ball days</sub>
       </td>
-      <td align="center" width="33%">
-        <!-- Empty placeholder cell for alignment -->
-        <br/><br/>
-        <b>✨ Crafted for Performance</b><br/>
-        <sub>Clean Architecture • 60 FPS • Offline-First</sub>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel7.jpeg" alt="See where your money goes" width="200" /><br/>
+        <b>See where your money goes</b><br/>
+        <sub>Monthly and yearly finance overview with a daily budget</sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="store/iosen/tel8.jpeg" alt="Eight themes, eight landscapes" width="200" /><br/>
+        <b>Eight themes, eight landscapes</b><br/>
+        <sub>Hand-drawn landscapes, from Cotton to Nordic Fjord</sub>
       </td>
     </tr>
   </table>
