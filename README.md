@@ -142,7 +142,7 @@ functions/               # Firebase Cloud Functions (account deletion, cleanup)
 ## ⚡ Engineering Highlights
 
 ### 1. 🧶 Forgiving streaks
-The knitting model never unravels on a missed day: the garment simply waits, and progress is derived from completed habits rather than a fragile counter.
+Habits and focus time knit a garment one day at a time. A missed day never unravels it, and the first habit of the day counts most, so nobody gets ahead by ticking off a long list.
 
 ### 2. 🧩 Widgets that write back
 Ticks made on the home screen widgets are collected through a native channel and applied to the habit data when the app opens, on both Android and iOS.
