@@ -1,13 +1,13 @@
-# 🌟 Mira — Circadian Life & Habit Intelligence System
+# 🌟 Mira — Habits, Mood, Dreams & Money, in One Calm Place
 
 <div align="center">
 
   <img src="assets/icons/miralogo.png" alt="Mira Logo" width="120" style="border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);" />
 
-  <h3>Harmonize your daily life with your biological clock and AI.</h3>
+  <h3>Small daily habits, a hand-drawn world that grows with you.</h3>
 
   <p>
-    A production-grade, offline-first personal wellness & habit management ecosystem built with <b>Flutter</b>, <b>Clean Architecture</b>, and <b>AI-driven Circadian Rhythm Intelligence</b>.
+    A personal habit, mood, dream and budget tracker for iOS and Android, built with <b>Flutter</b>. Offline-first, with optional private rooms to keep habits together with friends.
   </p>
 
   <p>
@@ -19,13 +19,11 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Flutter-3.24+-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
+    <img src="https://img.shields.io/badge/Flutter-3.47-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
     <img src="https://img.shields.io/badge/Dart-3.5+-0175C2?style=for-the-badge&logo=dart&logoColor=white" alt="Dart" />
-    <img src="https://img.shields.io/badge/Architecture-Feature--First%20Clean-6366F1?style=for-the-badge" alt="Architecture" />
-    <img src="https://img.shields.io/badge/CI-Passing-success?style=for-the-badge&logo=githubactions&logoColor=white" alt="CI Status" />
     <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License" />
     <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS-orange?style=for-the-badge" alt="Platform" />
-    <img src="https://img.shields.io/badge/i18n-15%2B%20Languages-teal?style=for-the-badge" alt="i18n" />
+    <img src="https://img.shields.io/badge/i18n-14%20Languages-teal?style=for-the-badge" alt="i18n" />
   </p>
 
 </div>
@@ -87,56 +85,55 @@
 
 ## ✨ Key Features
 
-- **🧬 Circadian Rhythm (Biorhythm) Intelligence:** Calculates dynamic daily energy windows (`Focus`, `Energy`, `Light`, `Reflection`) tailored to individual biological clocks.
-- **🌱 Personality Test:** Twelve questions turned into a detailed, on-device result with starter habits. No answers leave the phone for AI processing.
-- **🛡️ Advanced Habit Tracker:** Supports yes/no, numeric progress, custom drag-to-set streaks, subtasks, frequency schedules (specific weekdays, periodic intervals), and time-based goals.
-- **🎨 Infinite Vision Board:** Interactive drag-and-drop canvas linking visual dreams directly to daily executable habits.
-- **⏱️ Multimodal Focus Timer:** Pomodoro, Countdown, Stopwatch, Hourglass, and Football Stopwatch themes with background execution support (`flutter_background_service`).
-- **👥 Social Circles & Hub:** Real-time room competitions, leaderboards, and collaborative habit progress powered by Cloud Firestore.
-- **🎮 Anti-Cheat Gamification:** Streak protection mechanics ("Ice" freeze shields, verification taps, cheat-proof timestamp validation).
-- **💳 StoreKit & Google Play Billing:** In-App Purchase and entitlement management for Mira Plus with free-trial logic.
-- **📱 Home Screen Widget:** Android & iOS home screen widgets displaying daily progress using `home_widget`.
-- **🌍 Scalable Localization:** Full native support for 15+ languages including Turkish, English, German, French, Japanese, Arabic, and Spanish.
+- **🌤️ Habits that grow a world:** Yes/no, numeric and time-based habits with subtasks, weekday and interval schedules. Every habit is a stitch in a knitted garment; skipping a day never unravels it.
+- **🪄 Live Rhythm:** A daily rhythm that learns from when you actually complete things.
+- **🌌 Sky, Garden & Album:** Dream boards you can hang, restyle with ready-made layouts, and share side by side with what you really lived.
+- **🧠 Mood like the weather:** A monthly mood sky with a yarn-ball for every day.
+- **💸 Finance:** Monthly and yearly overview, a daily budget and installments, all stored on the device.
+- **🥚 Decision eggs, coin flip & wheel:** Small helpers for when you cannot pick the next thing.
+- **🗓️ Weekly view & quick create:** Your habits, tasks and plans on one screen.
+- **👥 Private rooms:** Shared summits, rankings, a wall and nudges with friends. Rooms have rules, and members can report and block each other.
+- **🧩 Home screen widgets:** Android and iOS widgets for habits, vision boards, mood and dreams, tappable straight into the app.
+- **🎨 Eight hand-drawn themes** and a personality test that suggests starter habits, computed on the device.
+- **☁️ Backup:** Optional backup to the user's own Google Drive.
+- **🗑️ Account deletion:** Deleting the account removes the user's rooms data and profile server-side.
+- **🌍 Localization:** 14 languages including Turkish, English, German, French, Japanese, Arabic and Spanish.
 
 ---
 
 ## 🏗️ Architecture & Tech Stack
 
-Mira is structured according to **Feature-First Clean Architecture** principles, prioritizing modularity, maintainability, and testability.
+Mira is structured as **feature-first** modules, each with its own models, repositories and screens.
 
 ```
 lib/
-├── config/              # App configuration, routes, environment definitions
-├── core/                # Core helpers, shared constants, API configurations
-├── design_system/       # Atomic UI components, tokens, pastel theme variations
-├── features/            # Feature-driven modular domain slices
-│   ├── habit/           # Domain models, repositories, interactive cards & wizard
-│   ├── rhythm/          # Circadian rhythm mathematical analyzer & models
-│   ├── vision/          # Freeform canvas, draggable text & sticker repositories
-│   ├── timer/           # Foreground/background animated timers & dashboard cards
-│   ├── mood/            # Emotional timeline, mood statistics & repositories
-│   ├── social/          # Room member models, leaderboard & Firestore streams
-│   ├── gamification/    # XP, level progression & anti-cheat validator
-│   ├── onboarding/      # Personality test, on-device result & starter plan
-│   ├── profile/         # Account management, backup & security settings
-│   └── schedule/        # Weekly calendar projection models
-├── l10n/                # 15 ARB localization bundles and generated delegates
-├── models/              # Core DTOs and cross-feature domain entities
-├── providers/           # State management via Provider
-├── services/            # In-App Purchase, AdMob, Widgets, Local Storage
-└── main.dart            # Application entrypoint & initialization orchestration
+├── config/              # App configuration and constants
+├── core/                # Shared helpers
+├── design_system/       # UI components, tokens and the eight themes
+├── features/            # Feature modules
+│   ├── habit/  knitting/  rhythm/  schedule/  timer/  quick_create/
+│   ├── dreams/  vision/  memories/  future/
+│   ├── mood/  finance/  games/  gamification/
+│   ├── social/          # Rooms, ranking, wall, report and block
+│   ├── auth/  onboarding/  profile/  backup/  notifications/
+├── l10n/                # 14 ARB localization bundles
+├── models/  providers/  services/  ui/
+└── main.dart
+ios/MiraWidgets/         # iOS home screen widgets (WidgetKit)
+functions/               # Firebase Cloud Functions (account deletion, cleanup)
 ```
 
 ### 🧰 Technology Matrix
 
 | Layer | Technologies / Packages |
 |---|---|
-| **Framework** | [Flutter](https://flutter.dev/) (SDK ^3.5.0, Dart ^3.5.0) |
+| **Framework** | [Flutter](https://flutter.dev/) (Dart ^3.5.0) |
 | **State Management** | [Provider](https://pub.dev/packages/provider) |
 | **Local Storage** | `shared_preferences`, `flutter_secure_storage` |
-| **Cloud & Backend** | `firebase_core`, `firebase_auth`, `cloud_firestore` |
-| **Monetization** | `in_app_purchase`, `google_mobile_ads` |
-| **Background & OS** | `flutter_background_service`, `flutter_local_notifications`, `home_widget` |
+| **Cloud & Backend** | `firebase_core`, `firebase_auth`, `cloud_firestore`, `firebase_messaging`, Cloud Functions |
+| **Sign-in** | Sign in with Apple, Google Sign-In |
+| **Ads** | `google_mobile_ads` (one banner in the rooms area) |
+| **Background & OS** | `flutter_local_notifications`, `home_widget`, `wakelock_plus` |
 | **Graphics & Motion** | `lottie`, `fl_chart`, `flutter_staggered_animations` |
 | **Quality & Tests** | `flutter_test`, `mocktail`, `flutter_lints` |
 
@@ -144,14 +141,20 @@ lib/
 
 ## ⚡ Engineering Highlights
 
-### 1. 🛡️ Anti-Cheat & Streak Mathematical Integrity
-Habit streaks and gamification XP are protected against client-side system clock manipulation. Completion recalculations verify historical timestamp continuity and implement "Ice Shield" tap-challenge mechanisms before breaking or continuing streaks.
+### 1. 🧶 Forgiving streaks
+The knitting model never unravels on a missed day: the garment simply waits, and progress is derived from completed habits rather than a fragile counter.
 
-### 2. 🧬 Circadian Biorhythm Scheduling
-Instead of rigid time-of-day reminders, habits can bind directly to calculated **Circadian Windows** (`Focus`, `Energy`, `Light`, `Reflection`), recalculating optimum performance slots based on sleep-wake cycles.
+### 2. 🧩 Widgets that write back
+Ticks made on the home screen widgets are collected through a native channel and applied to the habit data when the app opens, on both Android and iOS.
 
-### 3. 🔒 Zero-Leak Security Protocol
-All third-party AI keys and production identifiers are decoupled from version control. Sensitive configurations are injected at compile time via `--dart-define` parameters, preventing secrets from leaking into public repositories.
+### 3. 🛡️ Moderation built in
+Room notes, nudges and room names are filtered, rules must be accepted before posting, and any member can report or block another. Account deletion removes the user's posts, nudges, progress and membership, and hands a room over to another member when its owner leaves.
+
+### 4. 🔒 Zero-leak security
+Third-party keys and production identifiers are kept out of version control and injected at build time.
+
+### 5. 📱 iOS UIScene lifecycle
+The iOS runner uses the UIScene lifecycle required by the iOS 27 SDK.
 
 ---
 
@@ -159,8 +162,8 @@ All third-party AI keys and production identifiers are decoupled from version co
 
 Code quality is enforced via automated CI/CD pipelines on every Pull Request and branch push:
 
-- **Static Analysis:** `flutter analyze` passes with **0 warnings / 0 errors**.
-- **Automated Tests:** 100% pass rate across Unit & Widget test suites (Anti-cheat, Recalculation, Mocked Provider states).
+- **Static Analysis:** `flutter analyze` runs on every push and pull request.
+- **Automated Tests:** unit and widget tests (streaks, rhythm, moderation, repositories, widgets) run with `flutter test`.
 
 To run verification locally:
 
